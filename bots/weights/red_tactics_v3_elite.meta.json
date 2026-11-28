@@ -1,0 +1,517 @@
+{
+  "weights_file": "bots/weights/red_tactics_v3_elite.txt",
+  "sha256": "09990d46a17c0de5328b53041df663eec9a1c3957883f87c091c7f4ea7af4458",
+  "bytes": 5070,
+  "training_rounds": [
+    "r1 (36 teacher self-play matches)",
+    "r2 (29 V3-r1 vs teacher matches)",
+    "r2-eval (14 V3-r2 vs teacher matches)"
+  ],
+  "dataset_logs": 158,
+  "dataset_logs_by_mode": {
+    "bgj-ff-sabers": 24,
+    "c3-ctf": 20,
+    "jhs-ff": 18,
+    "nar-nf": 24,
+    "oasis-ff": 24,
+    "oasis-ff-fair": 24,
+    "oasis-nf": 24
+  },
+  "dataset_rows_v3": 47243,
+  "hyperparams": {
+    "epochs": 1500,
+    "lr": 0.01,
+    "l2": 0.0002,
+    "temperature": 2.0,
+    "max_weight": 3.0,
+    "teacher_anchor": 0.5,
+    "seed": 20261128,
+    "surgery_head7_bias_delta": 8000000
+  },
+  "train_metrics": {
+    "format": "RED_TACTICS_V3",
+    "version": 3,
+    "device": "cuda",
+    "cuda_name": "NVIDIA GeForce RTX 5070 Ti",
+    "rows": 47243,
+    "epochs": 1500,
+    "final_loss": 0.03783,
+    "reward_mean": 0.0134,
+    "reward_std": 0.5015,
+    "heads": {
+      "pickup_vs_fight": {
+        "rows": 47243,
+        "vs_action": 0.9637,
+        "vs_teacher": 0.9693,
+        "act_pos_rate": 0.82,
+        "pred_pos_rate": 0.8104
+      },
+      "saber_aggression": {
+        "rows": 47243,
+        "vs_action": 0.9921,
+        "vs_teacher": 0.993,
+        "act_pos_rate": 0.1954,
+        "pred_pos_rate": 0.1979
+      },
+      "force_offense_bias": {
+        "rows": 47243,
+        "vs_action": 0.9932,
+        "vs_teacher": 0.995,
+        "act_pos_rate": 0.5839,
+        "pred_pos_rate": 0.5842
+      },
+      "carrier_evade_sprint": {
+        "rows": 47243,
+        "vs_action": 0.9997,
+        "vs_teacher": 1.0,
+        "act_pos_rate": 0.0156,
+        "pred_pos_rate": 0.0159
+      },
+      "defensive_saber_block": {
+        "rows": 47243,
+        "vs_action": 0.9945,
+        "vs_teacher": 0.995,
+        "act_pos_rate": 0.0293,
+        "pred_pos_rate": 0.0296
+      },
+      "midair_fire_commit": {
+        "rows": 47243,
+        "vs_action": 0.9751,
+        "vs_teacher": 0.9706,
+        "act_pos_rate": 0.5468,
+        "pred_pos_rate": 0.5611
+      },
+      "trap_bait_bias": {
+        "rows": 47243,
+        "vs_action": 0.98,
+        "vs_teacher": 0.9808,
+        "act_pos_rate": 0.213,
+        "pred_pos_rate": 0.2178
+      },
+      "force_sight_upkeep": {
+        "rows": 47243,
+        "vs_action": 0.9858,
+        "vs_teacher": 0.9756,
+        "act_pos_rate": 0.0244,
+        "pred_pos_rate": 0.0207
+      }
+    },
+    "quant_sign_agreement": {
+      "pickup_vs_fight": 1.0,
+      "saber_aggression": 1.0,
+      "force_offense_bias": 1.0,
+      "carrier_evade_sprint": 1.0,
+      "defensive_saber_block": 1.0,
+      "midair_fire_commit": 1.0,
+      "trap_bait_bias": 1.0,
+      "force_sight_upkeep": 1.0
+    },
+    "min_quant_sign_agreement": 1.0,
+    "sha256": "2b22b161b565b77c0726f37b769bea8aaf9e8a984dbe4ce340baf896057db033"
+  },
+  "quantized_eval_all_rows": {
+    "pickup_vs_fight": {
+      "accuracy": 0.9692,
+      "precision": 0.9869,
+      "recall": 0.9754,
+      "f1": 0.9811,
+      "tp": 37764,
+      "fp": 501,
+      "fn": 953,
+      "tn": 8025
+    },
+    "saber_aggression": {
+      "accuracy": 0.993,
+      "precision": 0.9775,
+      "recall": 0.9867,
+      "f1": 0.9821,
+      "tp": 9141,
+      "fp": 210,
+      "fn": 123,
+      "tn": 37769
+    },
+    "force_offense_bias": {
+      "accuracy": 0.995,
+      "precision": 0.996,
+      "recall": 0.9954,
+      "f1": 0.9957,
+      "tp": 27487,
+      "fp": 111,
+      "fn": 126,
+      "tn": 19519
+    },
+    "carrier_evade_sprint": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 751,
+      "fp": 0,
+      "fn": 0,
+      "tn": 46492
+    },
+    "defensive_saber_block": {
+      "accuracy": 0.9951,
+      "precision": 0.9107,
+      "recall": 0.9225,
+      "f1": 0.9165,
+      "tp": 1274,
+      "fp": 125,
+      "fn": 107,
+      "tn": 45737
+    },
+    "midair_fire_commit": {
+      "accuracy": 0.9706,
+      "precision": 0.9585,
+      "recall": 0.9889,
+      "f1": 0.9734,
+      "tp": 25409,
+      "fp": 1101,
+      "fn": 286,
+      "tn": 20447
+    },
+    "trap_bait_bias": {
+      "accuracy": 0.9807,
+      "precision": 0.9347,
+      "recall": 0.9759,
+      "f1": 0.9549,
+      "tp": 9623,
+      "fp": 672,
+      "fn": 238,
+      "tn": 36710
+    },
+    "force_sight_upkeep": {
+      "accuracy": 0.9709,
+      "precision": 0.5856,
+      "recall": 0.7785,
+      "f1": 0.6684,
+      "tp": 1385,
+      "fp": 980,
+      "fn": 394,
+      "tn": 44484
+    }
+  },
+  "inspect": {
+    "format": "RED_TACTICS_V3",
+    "version": 3,
+    "sha256": "09990d46a17c0de5328b53041df663eec9a1c3957883f87c091c7f4ea7af4458",
+    "in_dim": 24,
+    "hid_dim": 32,
+    "num_heads": 8,
+    "active_hidden_units": 32,
+    "heads": {
+      "pickup_vs_fight": {
+        "head_index": 0,
+        "bias": 599155,
+        "w2_l1": 43354,
+        "top_features": [
+          [
+            "enemy_dist_mm",
+            83.8047
+          ],
+          [
+            "carrying_flag",
+            36.7743
+          ],
+          [
+            "unseen_ms",
+            30.8687
+          ],
+          [
+            "sight_active",
+            21.3137
+          ],
+          [
+            "enemy_dz_mm",
+            20.8776
+          ],
+          [
+            "saber_only",
+            18.9925
+          ],
+          [
+            "mana",
+            18.9223
+          ],
+          [
+            "wet",
+            16.1992
+          ]
+        ]
+      },
+      "saber_aggression": {
+        "head_index": 1,
+        "bias": -1333109,
+        "w2_l1": 126972,
+        "top_features": [
+          [
+            "enemy_dist_mm",
+            141.585
+          ],
+          [
+            "carrying_flag",
+            119.6412
+          ],
+          [
+            "ammo",
+            85.6531
+          ],
+          [
+            "sight_active",
+            76.5797
+          ],
+          [
+            "weapon",
+            75.6675
+          ],
+          [
+            "mana",
+            73.4892
+          ],
+          [
+            "unseen_ms",
+            69.4147
+          ],
+          [
+            "saber_only",
+            67.1585
+          ]
+        ]
+      },
+      "force_offense_bias": {
+        "head_index": 2,
+        "bias": 1113439,
+        "w2_l1": 117296,
+        "top_features": [
+          [
+            "carrying_flag",
+            114.9708
+          ],
+          [
+            "mana",
+            109.1812
+          ],
+          [
+            "enemy_dist_mm",
+            91.0894
+          ],
+          [
+            "sight_active",
+            68.4799
+          ],
+          [
+            "saber_only",
+            64.6656
+          ],
+          [
+            "unseen_ms",
+            62.7411
+          ],
+          [
+            "enemy_trap_dist_mm",
+            60.8114
+          ],
+          [
+            "wet",
+            54.3317
+          ]
+        ]
+      },
+      "carrier_evade_sprint": {
+        "head_index": 3,
+        "bias": -1546236,
+        "w2_l1": 133533,
+        "top_features": [
+          [
+            "carrying_flag",
+            171.3884
+          ],
+          [
+            "enemy_dist_mm",
+            109.469
+          ],
+          [
+            "saber_only",
+            81.8554
+          ],
+          [
+            "sight_active",
+            76.1626
+          ],
+          [
+            "mana",
+            72.9721
+          ],
+          [
+            "incoming_deflectable",
+            65.8495
+          ],
+          [
+            "has_heavy_gun",
+            64.4716
+          ],
+          [
+            "force_enabled",
+            55.9563
+          ]
+        ]
+      },
+      "defensive_saber_block": {
+        "head_index": 4,
+        "bias": -595158,
+        "w2_l1": 132266,
+        "top_features": [
+          [
+            "carrying_flag",
+            131.7237
+          ],
+          [
+            "enemy_dist_mm",
+            89.3287
+          ],
+          [
+            "incoming_deflectable",
+            84.9821
+          ],
+          [
+            "mana",
+            82.2535
+          ],
+          [
+            "saber_only",
+            82.1194
+          ],
+          [
+            "sight_active",
+            81.2694
+          ],
+          [
+            "has_heavy_gun",
+            72.1481
+          ],
+          [
+            "wet",
+            65.2359
+          ]
+        ]
+      },
+      "midair_fire_commit": {
+        "head_index": 5,
+        "bias": 2634122,
+        "w2_l1": 81429,
+        "top_features": [
+          [
+            "carrying_flag",
+            97.9905
+          ],
+          [
+            "enemy_dist_mm",
+            71.8335
+          ],
+          [
+            "has_heavy_gun",
+            51.4681
+          ],
+          [
+            "saber_only",
+            50.9355
+          ],
+          [
+            "enemy_trap_dist_mm",
+            43.4639
+          ],
+          [
+            "mana",
+            43.3834
+          ],
+          [
+            "sight_active",
+            40.5595
+          ],
+          [
+            "ammo",
+            40.2131
+          ]
+        ]
+      },
+      "trap_bait_bias": {
+        "head_index": 6,
+        "bias": -817688,
+        "w2_l1": 89736,
+        "top_features": [
+          [
+            "carrying_flag",
+            106.6879
+          ],
+          [
+            "enemy_dist_mm",
+            100.454
+          ],
+          [
+            "enemy_trap_dist_mm",
+            71.2026
+          ],
+          [
+            "saber_only",
+            57.7941
+          ],
+          [
+            "sight_active",
+            50.3124
+          ],
+          [
+            "mana",
+            49.0959
+          ],
+          [
+            "unseen_ms",
+            48.2523
+          ],
+          [
+            "wet",
+            35.5687
+          ]
+        ]
+      },
+      "force_sight_upkeep": {
+        "head_index": 7,
+        "bias": 7641771,
+        "w2_l1": 91326,
+        "top_features": [
+          [
+            "carrying_flag",
+            99.4886
+          ],
+          [
+            "enemy_dist_mm",
+            88.9174
+          ],
+          [
+            "sight_active",
+            69.2566
+          ],
+          [
+            "saber_only",
+            60.7774
+          ],
+          [
+            "mana",
+            58.3476
+          ],
+          [
+            "enemy_trap_dist_mm",
+            53.7147
+          ],
+          [
+            "unseen_ms",
+            42.4556
+          ],
+          [
+            "wet",
+            38.4709
+          ]
+        ]
+      }
+    }
+  }
+}
