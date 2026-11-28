@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v142.patch"
-CANDIDATE_SHA="6e9a69768cce0dac871cefa33032c9b6055fe0208e8f579a4be2f550c597a5ab"
+CANDIDATE=NATIVE/"candidate/candidate-v143.patch"
+CANDIDATE_SHA="6cc54532dca7cc70d982f9ee8be0c6e68f775bbc0c7918f200d7fdeef13fb918"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v142: unified JHS nav (entrance/chutes/grates/transporter) + C3 MTRIGELEV plate/cross, airlock & pit-guard + saber tracking + RED_TACTICS_V2 multi-head policy (2026-11-28)",
+                    candidate_note="candidate v143: elite combat/movement/perception (no pickup autoswitch, mid-air firing & gravity lead, defensive saber block, NF/FF angled strafe-run jumps, Canyon Oasis lightning trap arming/baiting, opt-in fair perception + Force Sight) + RED_TACTICS_V3 24x32x8 policy (2026-11-28)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()
