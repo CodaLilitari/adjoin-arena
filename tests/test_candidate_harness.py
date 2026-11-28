@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from scripts.bot_development.legacy import native_force_observation as obs
 from scripts.bot_development.legacy import native_red_match as red
 from scripts.bot_development.train_matches import match_command
 
@@ -70,6 +71,39 @@ class ResolveCandidateTests(unittest.TestCase):
                                            transfer=True, candidate=True)
         self.assertEqual(client, build_dir / "jk-bot-client")
         self.assertEqual(build["binary_sha256"], receipt["binary_sha256"])
+
+
+class WallDeadlineTests(unittest.TestCase):
+    def test_default_wall_deadline_preserves_legacy_and_scales_for_1x_long_matches(self):
+        self.assertEqual(obs.default_wall_deadline(75, None), 172)
+        self.assertEqual(obs.default_wall_deadline(120, 1), 240)
+        self.assertEqual(obs.default_wall_deadline(600, 1), 720)
+        self.assertEqual(obs.default_wall_deadline(600, 0), 247)
+        self.assertEqual(obs.default_wall_deadline(180, 0), 172)
+        self.assertEqual(obs.default_wall_deadline(600, 8), 195)
+        self.assertEqual(obs.default_wall_deadline(60, 8), 172)
+
+    def test_train_matches_forwards_wall_deadline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            args = fake_args("candidate", out)
+            args.wall_deadline = 900
+            joined = " ".join(match_command(args, 0, out / "match-0000"))
+            self.assertIn("--wall-deadline", joined)
+            self.assertIn("900", joined)
+
+    def test_train_matches_forwards_tactics_v2(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            args = fake_args("candidate", out)
+            args.tactics_side = "alternate"
+            args.tactics_model = out / "v2.weights"
+            j0 = " ".join(match_command(args, 0, out / "match-0000"))
+            j2 = " ".join(match_command(args, 2, out / "match-0002"))
+            self.assertIn("--tactics-side", j0)
+            self.assertIn("'dark'", j0)
+            self.assertIn("'light'", j2)
+            self.assertIn("--tactics-model", j0)
 
 
 if __name__ == "__main__":

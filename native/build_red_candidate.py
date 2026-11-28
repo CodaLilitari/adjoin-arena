@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v140.patch"
-CANDIDATE_SHA="a8db41e8047f92bd19ca2a0dc93080db9d3a15d261b801012548020613692322"
+CANDIDATE=NATIVE/"candidate/candidate-v142.patch"
+CANDIDATE_SHA="6e9a69768cce0dac871cefa33032c9b6055fe0208e8f579a4be2f550c597a5ab"
 
 
 def build(args):
@@ -54,8 +54,8 @@ def build(args):
         for patch in (overlay,NATIVE/"red-policy.patch",NATIVE/"red-transfer.patch",NATIVE/"red-custom.patch",
                       WADING,C3DOOR,CANDIDATE):
             run(["patch","--quiet","--batch","--fuzz=0","-p1","-i",patch],cwd=src)
-        final_shas={name:sha(src/"src/AI"/name) for name in ("jkBot.c","jkBotNavigation.inc","jkBotNavigate.inc","jkBotTactics.inc","jkBotRunJump.inc")}
-        for name in ("red_policy.inc","red_transfer.inc","red_nav_recall.h","red_custom.h"):
+        final_shas={name:sha(src/"src/AI"/name) for name in ("jkBot.c","jkBotCombat.inc","jkBotNavigation.inc","jkBotNavigate.inc","jkBotTactics.inc","jkBotTraps.inc","jkBotRunJump.inc","jkBotRouteHints.inc")}
+        for name in ("red_policy.inc","red_tactics_v2.inc","red_transfer.inc","red_nav_recall.h","red_custom.h"):
             shutil.copyfile(NATIVE/name,src/"src/AI"/name)
         shutil.copyfile(args.globals_header,inc/"globals.h")
         with tarfile.open(archive) as tar: tar.extractall(objdir,filter="data")
@@ -88,8 +88,9 @@ def build(args):
                     custom_builder_sha256=sha(Path(__file__)),binary_sha256=sha(binary),rebuilt_objects=rebuilt,
                     wading_patch_sha256=sha(WADING),c3door_patch_sha256=sha(C3DOOR),
                     candidate_patch_sha256=sha(CANDIDATE),
+                    tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v140: v139 + standoff hold counts only near base (2026-11-27)",
+                    candidate_note="candidate v142: unified JHS nav (entrance/chutes/grates/transporter) + C3 MTRIGELEV plate/cross, airlock & pit-guard + saber tracking + RED_TACTICS_V2 multi-head policy (2026-11-28)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

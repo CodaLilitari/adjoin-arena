@@ -80,8 +80,13 @@ def match_command(args, index: int, out_dir: Path) -> list[str]:
         if args.client_kind in ("transfer", "competitive", "custom", "candidate"):
             harness += ["--trial-scope", rule_scope(args), "--trial-map-sha256", args.map_sha256,
                         "--trial-weights-sha256", args.weights_digest]
+    if getattr(args, "tactics_side", None) and getattr(args, "tactics_model", None):
+        tside = (("dark", "light")[(index // 2) % 2] if args.tactics_side == "alternate" else args.tactics_side)
+        harness += ["--tactics-side", tside, "--tactics-model", str(args.tactics_model)]
     if args.swap_join_order and index % 2:
         harness += ["--jan-first"]
+    if getattr(args, "wall_deadline", None) is not None:
+        harness += ["--wall-deadline", str(args.wall_deadline)]
     harness += args.harness_extra
     inner = "ip link set lo up && exec " + " ".join(
         "'" + part.replace("'", "'\\''") + "'" for part in harness)
@@ -207,6 +212,7 @@ def main() -> int:
     parser.add_argument("--rate", type=int, choices=RATES, default=0,
                         help="Pace rate; 0 = uncapped (fastest measured lane)")
     parser.add_argument("--duration", type=int, default=120, help="Requested game seconds")
+    parser.add_argument("--wall-deadline", type=int, help="Optional wall-clock deadline override passed to native harness")
     parser.add_argument("--map", default="m10.jkl")
     parser.add_argument("--brain-edge-model", type=Path)
     parser.add_argument("--model-side", choices=("dark", "light", "alternate"))
@@ -217,6 +223,8 @@ def main() -> int:
     parser.add_argument("--fit-next", action="store_true",
                         help="Fit and export a candidate from persisted practice evidence after this batch.")
     parser.add_argument("--policy-weights", type=Path)
+    parser.add_argument("--tactics-side", choices=("dark", "light", "alternate", "both"))
+    parser.add_argument("--tactics-model", type=Path)
     parser.add_argument("--mode", choices=("ffa", "tdm", "ctf"), default="ffa")
     parser.add_argument("--weapons", choices=("guns", "sabers"), default="guns")
     parser.add_argument("--force", choices=("on", "off"), default="on")
@@ -234,6 +242,8 @@ def main() -> int:
         args.harness_extra = args.harness_extra[1:]
     if (args.model_side is None) != (args.policy_weights is None):
         parser.error("--model-side and --policy-weights require each other")
+    if (args.tactics_side is None) != (args.tactics_model is None):
+        parser.error("--tactics-side and --tactics-model require each other")
     if args.client_kind in ("transfer", "competitive", "custom", "candidate") and not all(
             (args.episode_file, args.episode_sha256, args.map_sha256)):
         parser.error("Transfer, competitive, custom and candidate clients require --episode-file/--episode-sha256/--map-sha256")
@@ -274,6 +284,8 @@ def main() -> int:
     if args.policy_weights:
         args.policy_weights = args.policy_weights.resolve(strict=True)
         args.weights_digest = hashlib.sha256(args.policy_weights.read_bytes()).hexdigest()
+    if args.tactics_model:
+        args.tactics_model = args.tactics_model.resolve(strict=True)
     default_jobs = 1 if args.rate == 1 or args.split == "holdout" else max(1, (os.cpu_count() or 4) // 4)
     jobs = args.jobs or default_jobs
     args.out.mkdir(parents=True)
