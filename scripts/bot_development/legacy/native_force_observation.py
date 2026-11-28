@@ -32,6 +32,7 @@ FLAGS = {"SDL_VIDEODRIVER": "offscreen", "SDL_VIDEO_DRIVER": "offscreen",
          "EGL_PLATFORM": "surfaceless", "LIBGL_ALWAYS_SOFTWARE": "1",
          "ALSOFT_DRIVERS": "null", "SDL_AUDIODRIVER": "dummy", "LP_NUM_THREADS": "2"}
 START = time.monotonic()
+WALL_DEADLINE = 172
 STOP = []
 CHILDREN = {}
 READERS = {}
@@ -42,10 +43,19 @@ class Failure(Exception):
     """A public error string assembled only from non-sensitive fields."""
 
 
+def default_wall_deadline(duration, pace_rate=None):
+    """Compute a wall-clock safety deadline that scales cleanly with 1x and long matches."""
+    if pace_rate is None:
+        return max(172, int(duration) + 97)
+    if pace_rate == 0:
+        return max(172, int(duration) // 4 + 97)
+    return max(172, int(math.ceil(duration / pace_rate)) + 120)
+
+
 def check():
     if STOP:
         raise Failure("interrupted_signal_%d" % STOP[0])
-    if time.monotonic() - START >= 172:
+    if time.monotonic() - START >= WALL_DEADLINE:
         raise Failure("overall_deadline")
 
 
@@ -352,6 +362,8 @@ def run(args, receipt, tmp):
             receipt["kind"] = "adjoin-arena-stock-red-policy"
             receipt["red_policy"] = {"build":build, "elite":True, "model_side":args.model_side,
                                      "weights_sha256":digest(args.policy_weights) if args.policy_weights else None,
+                                     "tactics_v2_side":args.tactics_side,
+                                     "tactics_v2_sha256":digest(args.tactics_model) if args.tactics_model else None,
                                      "verifier_sha256":digest(Path(red_tools.__file__))}
         else:
             receipt["planner_experiment"] = {"mode": "on", "build": build}
@@ -530,6 +542,9 @@ def run(args, receipt, tmp):
                     if args.transfer_build:
                         env.update(ADJOIN_RED_MODEL_SCOPE=f"{args.mode}/{args.weapons}/"+("force" if args.force=="on" else "noforce"),
                                    ADJOIN_RED_MODEL_MAP_SHA256=hashes[map_key])
+                if args.tactics_model and args.tactics_side in (side, "both"):
+                    env.update(ADJOIN_TACTICS_MODEL=str(args.tactics_model.resolve()),
+                               ADJOIN_TACTICS_MODEL_SHA256=receipt["red_policy"]["tactics_v2_sha256"])
             args_bot = ["-headless","-botConnect",f"127.0.0.1:{port}","-botName",p["name"],
                         "-botSkin",p["model"],"-botSound",p["sound"]]
             bots[side]["argv"] = args_bot
@@ -651,6 +666,8 @@ def main():
     parser.add_argument("--scratch-root", type=Path, help="Fresh private match staging under this Linux directory or ADJOIN_MATCH_SCRATCH.")
     parser.add_argument("--map", default="m2.jkl")
     parser.add_argument("--duration",type=int,default=75,choices=range(1,3601),metavar="1..3600")
+    parser.add_argument("--wall-deadline", type=int, metavar="SECONDS",
+                        help="Override the overall wall-clock safety deadline (defaults to a duration/rate-scaled budget >= 172s).")
     parser.add_argument("--arena-baseline", action="store_true",
                         help="Require a private loopback-only network namespace and hash the tested inputs.")
     parser.add_argument("--record", action="store_true",
@@ -713,9 +730,17 @@ def main():
     parser.add_argument("--model-side", choices=("dark", "light"),
                         help="Apply a frozen decision model on this owner in an ungated Red policy match.")
     parser.add_argument("--policy-weights", type=Path, help="Frozen decision weights for --model-side.")
+    parser.add_argument("--tactics-side", choices=("dark", "light", "both"),
+                        help="Apply a frozen RED_TACTICS_V2 multi-head model on this owner.")
+    parser.add_argument("--tactics-model", type=Path, help="Frozen RED_TACTICS_V2 weights for --tactics-side.")
     parser.add_argument("--camera", choices=("follow", "rifle-overlook"),
                         help="Record the selected native camera (implies --record).")
     args = parser.parse_args()
+    if args.wall_deadline is not None and args.wall_deadline < 30:
+        parser.error("--wall-deadline must be at least 30 seconds")
+    global WALL_DEADLINE
+    WALL_DEADLINE = args.wall_deadline if args.wall_deadline is not None else default_wall_deadline(
+        args.duration, args.pace_rate)
     if args.competitive_build:
         if any((args.hint_build, args.custom_build, args.platform_build, args.transfer_build, args.candidate_build)):
             parser.error("--competitive-build selects a single stock-mode client")
@@ -756,6 +781,8 @@ def main():
         parser.error("custom maps, additional mode settings and registry selection require --transfer-build")
     if ((args.model_side is None) != (args.policy_weights is None) or args.model_side and not args.red_policy_build):
         parser.error("--model-side and --policy-weights require each other and --red-policy-build")
+    if ((args.tactics_side is None) != (args.tactics_model is None) or args.tactics_side and not args.red_policy_build):
+        parser.error("--tactics-side and --tactics-model require each other and --red-policy-build")
     if args.red_policy_build and (not args.arena_baseline or not args.pace_build or args.ready_gate
             or args.controlled_opening or args.observe_repeater or args.planner_quarantine or args.planner_client):
         parser.error("--red-policy-build requires a paced arena baseline with ordinary stock spawns")

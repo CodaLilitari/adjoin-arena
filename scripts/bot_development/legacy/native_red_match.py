@@ -64,7 +64,7 @@ def resolve_client(repo, directory, pace_build, digest, *, transfer=False, custo
                      "native/red-custom.patch": "custom_patch_sha256",
                      "native/red_custom.h": "custom_source_sha256",
                      "native/build_red_candidate.py": "custom_builder_sha256",
-                     "native/candidate/candidate-v140.patch": "candidate_patch_sha256",
+                     "native/candidate/candidate-v142.patch": "candidate_patch_sha256",
                      "web_bots/shallow-wading.patch": "wading_patch_sha256",
                      "web_bots/candidate/c3-door-access.patch": "c3door_patch_sha256"})
     if platform_build:
