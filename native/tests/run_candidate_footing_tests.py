@@ -16,10 +16,12 @@ typedef struct {SithSector *sector;} SithAdjoin;
 typedef struct {int flags; SithAdjoin *pAdjoin; SithSector *pSector;} SithSurface;
 typedef struct {int type; rdVector3 hitNorm; SithSurface *surface; SithThing *pThingCollided;
                 float distance;} SithCollision;
-enum {SITH_SECTOR_FALLDEATH=1, SITH_SECTOR_NOACTORENTER=2, SITH_TF_STANDABLE=4};
+enum {SITH_SECTOR_FALLDEATH=1, SITH_SECTOR_NOACTORENTER=2, SITH_TF_STANDABLE=4,
+      SITH_SECTOR_UNDERWATER=8, SITH_SECTOR_USETHRUST=16, SITH_SECTOR_NOGRAVITY=32};
 enum {SITHCOLLISION_ADJOINCROSS=1,SITHCOLLISION_WORLD=2,SITHCOLLISION_THING=4};
 enum {RAYCAST_200=0x200,RAYCAST_800=0x800,RAYCAST_2000=0x2000,RAYCAST_10=0x10,
-      SITH_SURFACE_WATER=1,SITH_SURFACE_VERYDEEPWATER=2};
+      SITH_SURFACE_FLOOR=1,SITH_SURFACE_HAS_COLLISION=2,SITH_SURFACE_WATER=4,
+      SITH_SURFACE_VERYDEEPWATER=8,SITH_SURFACE_ICY=16,SITH_SURFACE_VERYICY=32};
 #define BOT_FOOT_HEIGHT 0.075f
 static struct World {SithThing aThings[2];} world;
 static struct {struct World *world;} bot={&world};
@@ -67,7 +69,8 @@ if __name__ == "__main__":
     parser.add_argument("--cc", default="cc")
     args = parser.parse_args()
     core = (args.source / "src/AI/jkBot.c").read_text()
-    start = core.index("static int Bot_StandingFloor(")
+    marker = "static int Bot_ShallowBed(" if "static int Bot_ShallowBed(" in core else "static int Bot_StandingFloor("
+    start = core.index(marker)
     end = core.index("static int Bot_ForceReady(", start)
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "footing.c"

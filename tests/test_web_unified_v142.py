@@ -12,7 +12,8 @@ class WebUnifiedV142Tests(unittest.TestCase):
         self.assertTrue(builder.UNIFIED_PATCH.is_file())
         self.assertEqual(builder.digest(builder.UNIFIED_PATCH), builder.UNIFIED_PATCH_SHA)
         text = builder.UNIFIED_PATCH.read_text(encoding="utf-8")
-        for needle in ("Bot_LiftTrigger", "Bot_BindBreakable", "Bot_GuardGround", "jkBotRouteHints.inc"):
+        for needle in ("Bot_LiftTrigger", "Bot_BindBreakable", "Bot_GuardGround", "jkBotRouteHints.inc",
+                       "BOT_TRAP_MANUAL_TURRET", "BOT_TRAP_CONSOLE", "Bot_TrapStandThing"):
             self.assertIn(needle, text)
 
     def test_rejects_archive_mismatch(self):

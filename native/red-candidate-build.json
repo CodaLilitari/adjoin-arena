@@ -6,7 +6,7 @@
   "base_patch_sha256": "6950c859f9e82aca8285daac011e1b72cb2a57644f01d2a465987312100ac52d",
   "archive_sha256": "ca63beaa5c3a283639950be045df0d5ffa5a2fb39cc259db479c3deee4a4a123",
   "base_binary_sha256": "862e566209dae8fab218243a47455b5a5616bf98fb8d1f09fa65969f9c8519aa",
-  "binary_sha256": "f51c85c3841f6d3852b49e9ed0feab2b435bed5026c20f327d381fdd51f6e3f3",
+  "binary_sha256": "c11462830e2d00c77b71635613bc579c9f3a1446e37df1b2f19799885f44268d",
   "gns_sha256": "8246a869b1d72115ecc849309629aa1abbce0bf1a0f23cc70deaded98d82d8e9",
   "policy_patch_sha256": "fc145360f65c45ee2d937db7dcacc11c7daa23f631bb32f2d93a1aebaee9b73a",
   "policy_source_sha256": "b6a4277bed85ac1ad3aeb54b4d1ebdcdfb5013c14f34d7d69d4c6a8da407b098",
@@ -51,12 +51,12 @@
     "-Werror=implicit-function-declaration"
   ],
   "rebuilt_objects": {
-    "AI/jkBot": "d28a4e79a75c43a9b66ef1f908125e256289ae9e82fc1bc06b6d112ef8c128c2",
+    "AI/jkBot": "d21c098b4c98edf18c081789378013d02939756fe3a28b207fda3e6625d2b21f",
     "Devices/sithControl": "5e66f96e086f38da20b8d608ea87e832dc1404d3bd6dca2fbd2f1cbf7c4774a7",
     "Gui/jkGUIMultiplayer": "c67a5f9d775a9cbdfde1ca657078090287e0ab62cddefef2485422137a023018"
   },
   "dependencies": {
-    "src/AI/jkBot.c": "7d1bab9031a2347bb141ee4f0aa7b921ac034ae267e0ee034f203787132fb1ee",
+    "src/AI/jkBot.c": "2d78b9919b22cf33c969196c98127a639a2b3303a224f824b0ff632b2970b6d6",
     "src/AI/jkBot.h": "49d0478d709b532ef10fd0bc6721d0474a3df45c674f45d244f0c5c907c00bf4",
     "src/AI/jkBotBehavior.h": "59ff972747fb3aa9514fae11c003e803da8b40f1e42b68801db969414a2416df",
     "src/AI/jkBotBehavior.inc": "734075a19f4b2b14be525f941a5586494cdf49a9b4b3f3aeeaab8ac05ca9ab26",
@@ -68,14 +68,14 @@
     "src/AI/jkBotForce.inc": "c31d323d0e2681b1c5a948b34d7242f903d0264852d9f6d9a9df756eecf4ad68",
     "src/AI/jkBotHearing.inc": "7fe0d477b9f43a9317f0405de3eade5796c193ea1753dc4d9c80e1558120ba6f",
     "src/AI/jkBotLoadout.h": "aab6d025bb9ec2c431beb2d6bd559992b664e9ce075fcaa9c1103ae9ed5dcdc1",
-    "src/AI/jkBotNavigate.inc": "e9b0a0588057f4336fd85e60c2d1357167677ad170179a90d0f0e5b3134b4ee0",
+    "src/AI/jkBotNavigate.inc": "3037d34de589912cf3af63dfbcabb76eb667cce211e3d2b6c8b115a55a54c52a",
     "src/AI/jkBotNavigation.inc": "aea992dc80b7430d180a35cfa810f745ef99e85b29b2d9097b1e595183c24a62",
     "src/AI/jkBotOrdnance.inc": "aa3ae8c206afbcc5dd453ceb7fa26cad96e1beb065c48a3efd6dd63e6891da66",
     "src/AI/jkBotPersona.h": "e193097d937ed22400fe84d86a1e9e7f18884cc2be876fb1540627bee96e0bfb",
-    "src/AI/jkBotRouteHints.inc": "677d0c620601670f5e2abb6f52c97dbc81dbecd32741c558b927b3d576680492",
+    "src/AI/jkBotRouteHints.inc": "4386df809243dd91816353b6203634e1b4203d64720869e2a8660814258a6086",
     "src/AI/jkBotRunJump.inc": "a7f8f65c1f629c6e49444f926d5ba33a5accbdb6a7686c2e4bc641442be5dcfc",
     "src/AI/jkBotTactics.inc": "d0ac4c753e25042ea0cb273e38326e4685b2570b75c6a96279ccfc38cf487d94",
-    "src/AI/jkBotTraps.inc": "9d45c733bd883ad5668037c36df2ed835bc2cefbc8d7bd8b4f7c3223c8cba383",
+    "src/AI/jkBotTraps.inc": "9931e1c46ed23d93c466fc84d6e511ecbd8018b5319d649c682ee8da878d0065",
     "src/AI/jkBotWaterExit.inc": "2d1b36d679222c48936b8d4e920991da87fda6e536010e783ea54232dc241383",
     "src/AI/red_custom.h": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
     "src/AI/red_nav_recall.h": "fa4cfd06343249e059991926ece8edcbb87b1d6eac7410f94a2b6bbc01f509bf",
@@ -181,20 +181,20 @@
   "transfer_binary_sha256": "d48abd9b8d7e01facacfe8cc47ed27d1a6768b8122a6c9bbcefed17a8dc8196d",
   "custom_patch_sha256": "b2405f6d4887201225d53acc07cd87eaf3fdb4e8aba8d54fc0c2fbfe81100163",
   "custom_source_sha256": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
-  "custom_builder_sha256": "aec35f464bf3031d1da212c695b6ec87d18596b5577f5af55554b3257f2c5b4e",
+  "custom_builder_sha256": "6b485668357fb8f9aaa4f11de37b167ced80961e401c238c79904f88ba54a1c3",
   "wading_patch_sha256": "5712e415aa58b162e008e30e5ae30ddca98d345b2dc9eac2a1759f45b9ccec55",
   "c3door_patch_sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d",
-  "candidate_patch_sha256": "118f58ced6145e04c730e6b30a8c3374c4dcfd6426928c55641b99171df833fc",
+  "candidate_patch_sha256": "6e9a69768cce0dac871cefa33032c9b6055fe0208e8f579a4be2f550c597a5ab",
   "tactics_v2_source_sha256": "95c83fafd2d1c4d5ee09928761bf268d0962d0a5dc73f1753736d6ca51f23d31",
   "candidate_final_shas": {
-    "jkBot.c": "7d1bab9031a2347bb141ee4f0aa7b921ac034ae267e0ee034f203787132fb1ee",
+    "jkBot.c": "2d78b9919b22cf33c969196c98127a639a2b3303a224f824b0ff632b2970b6d6",
     "jkBotCombat.inc": "202a89f64a98a2529e4a20371fd04ebd99199a38f885b2da42577fdde8598006",
     "jkBotNavigation.inc": "aea992dc80b7430d180a35cfa810f745ef99e85b29b2d9097b1e595183c24a62",
-    "jkBotNavigate.inc": "e9b0a0588057f4336fd85e60c2d1357167677ad170179a90d0f0e5b3134b4ee0",
+    "jkBotNavigate.inc": "3037d34de589912cf3af63dfbcabb76eb667cce211e3d2b6c8b115a55a54c52a",
     "jkBotTactics.inc": "d0ac4c753e25042ea0cb273e38326e4685b2570b75c6a96279ccfc38cf487d94",
-    "jkBotTraps.inc": "9d45c733bd883ad5668037c36df2ed835bc2cefbc8d7bd8b4f7c3223c8cba383",
+    "jkBotTraps.inc": "9931e1c46ed23d93c466fc84d6e511ecbd8018b5319d649c682ee8da878d0065",
     "jkBotRunJump.inc": "a7f8f65c1f629c6e49444f926d5ba33a5accbdb6a7686c2e4bc641442be5dcfc",
-    "jkBotRouteHints.inc": "677d0c620601670f5e2abb6f52c97dbc81dbecd32741c558b927b3d576680492"
+    "jkBotRouteHints.inc": "4386df809243dd91816353b6203634e1b4203d64720869e2a8660814258a6086"
   },
   "candidate_note": "candidate v142: unified JHS nav (entrance/chutes/grates/transporter) + C3 MTRIGELEV plate/cross, airlock & pit-guard + saber tracking + RED_TACTICS_V2 multi-head policy (2026-11-28)"
 }

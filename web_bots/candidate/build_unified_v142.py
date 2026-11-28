@@ -13,7 +13,7 @@ REPO = HERE.parents[1]
 BOT_OBJ = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
 C3_DOOR_PATCH = HERE / "c3-door-access.patch"
 UNIFIED_PATCH = HERE / "unified-v142.patch"
-UNIFIED_PATCH_SHA = "c036c21f627ea5fc7c9f07060972b94910c0ec84283162da73e5f6441c236269"
+UNIFIED_PATCH_SHA = "6ee27c3d3cce746f0394ab7a89a52610866c41c6122c6037cbb27d1e1fb79a32"
 
 
 def digest(path: Path) -> str:
