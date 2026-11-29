@@ -30,6 +30,7 @@ static int flags, count;
 static SithSector *Bot_SectorAt(rdVector3 *p,SithSector *hint) {return hint;}
 static int Bot_SectorSafe(SithSector *s) {return s && !s->flags;}
 static int Bot_StaticFixture(SithThing *thing) {return thing!=NULL;}
+static int Bot_StandableFloorDoor(const SithThing *thing) {(void)thing; return 0;}
 static void sithCollision_SearchForCollisions(SithSector *s,void *self,rdVector3 *p,rdVector3 *v,
                                               float depth,float radius,int rays) {flags=rays;count=1;}
 static SithCollision *sithCollision_PopStack(void) {return count-->0 ? &next : NULL;}

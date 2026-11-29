@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v144.patch"
-CANDIDATE_SHA="6d350d15934f2f3db7577670a978369b680da1218b3fb8e4e390c7a4d9d00b8e"
+CANDIDATE=NATIVE/"candidate/candidate-v145.patch"
+CANDIDATE_SHA="8dc5f871437d136f65ab398f316c4602fd800ba0d0e80bafff3ff8ea18e52e17"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v144: Bespin mastery (reactor-rim 16-dir escape, narrow unrailed catwalk safety, under-deck lift-pit exclusion & threshold exit, sec 15 step-up jump assist, sec 102 NF dead-end drop escape, BOT_TRAP_REACTOR safe alcove hold & press, air/ledge recoil pit guard) + Oasis trap-bait preemption + Head-0 duel commitment + saber 0x2000 guard-break timing & tap-to-reblock (2026-11-28)",
+                    candidate_note="candidate v145: Bespin 70/70 full reachability (standable floor doors, walkable under-lift tunnels, foot-tuck crate/ledge jumps, ceiling-skimming Force Jump, drop-across-gap + reserved vertical bridges, floor-door jump-detach) + under-bridge Force Jump/NF drop escape + continuous strafe-running & Force Speed with lethal-abyss catwalk guard + reactive-only Force Sight revert + FF spawn Saber over Bryar + airborne/proactive Bespin reactor escape & wider upper-deck triggers + out-of-LOS lift/choke sequencer mines (2026-11-28)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()
