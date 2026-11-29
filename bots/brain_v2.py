@@ -116,6 +116,7 @@ _DUEL_LINE = re.compile(
 )
 _BOT_MOVE_LINE = re.compile(r"BOT_MOVE\s+name=(\S+)\s+t=([0-9.]+)\s+(.*)")
 _BOT_TRAP_LINE = re.compile(r"BOT_TRAP\s+name=(\S+)\s+(.*)")
+_BOT_CONFINED_LINE = re.compile(r"BOT_CONFINED\s+name=(\S+)\s+t=([0-9.]+)\s+(.*)")
 _KV_RE = re.compile(r"([a-zA-Z0-9_]+)=([^\s]+)")
 
 TModel = TypeVar("TModel", bound="_BaseTacticsModel")
@@ -428,21 +429,30 @@ def extract_rows_from_logs(
     window: float = 5.0,
     include_legacy_duel: bool = True,
     version: int | None = None,
+    credit_halflife: float = 0.0,
+    pit_death_penalty: float = 4.5,
 ) -> list[dict]:
     """Parse BOT_TACTICS_V3, BOT_TACTICS_V2, and legacy BOT_DUEL rows with same-life outcomes.
 
     Same-life outcome rewards:
-    - kills (+3.0), deaths (-3.0), damage taken (-0.02/HP), weapon pickups (+1.0)
-    - bonus shaping when logged in BOT_TRAP / BOT_MOVE:
-      * trap springs (+0.75), trap baits (+0.50), trap hurt (-0.50)
+    - kills (+3.0), combat deaths (-3.0), pit/self-fall deaths (-pit_death_penalty, default -4.5),
+      damage taken (-0.02/HP), weapon pickups (+1.0)
+    - bonus/penalty shaping when logged in BOT_TRAP / BOT_CONFINED / BOT_MOVE:
+      * trap springs (+0.75, +1.00 for reactor traps), trap baits (+0.50), trap hurt (-0.50)
+      * confined/rim freezes (-0.75 per BOT_CONFINED, capped at -1.5 per BOT_MOVE window)
       * mid-air firing (+0.5/sec, capped at +1.5 per BOT_MOVE window)
       * defensive saber blocking (+0.6/sec + 0.25/draw, capped at +1.5 per BOT_MOVE window)
+      * saber guard-break/flank swings (+0.40/flank_swing + 0.15/guard_wait, capped at +1.5 per BOT_MOVE window)
+    - optional temporal credit propagation (``credit_halflife > 0``) discounting discrete same-life
+      outcome rewards across preceding tactical frames within ``min(window, 2.5 * credit_halflife)``.
 
     When ``version`` is None, automatically returns V3 (24-feature / 8-head) rows if any
     ``BOT_TACTICS_V3`` line is present, and V2 (16-feature / 4-head) rows otherwise.
     """
     if version not in (None, 2, 3):
         raise ValueError(f"Unsupported version {version!r}; expected 2, 3, or None")
+    if credit_halflife < 0.0:
+        raise ValueError(f"credit_halflife must be >= 0.0, got {credit_halflife}")
 
     # Parse all files first so version=None can auto-detect V3 across a mixed log set.
     parsed_files: list[dict] = []
@@ -451,22 +461,23 @@ def extract_rows_from_logs(
     for path in log_paths:
         text = Path(path).read_text(encoding="utf-8", errors="ignore")
         lines = text.splitlines()
-        states: dict[str, list[tuple[float, int, int, int, int, int, int]]] = {}
+        states: dict[str, list[tuple[float, int, int, int, int, int, int, int]]] = {}
         v3_events: dict[str, list[tuple[float, int, list[int], list[int], list[int]]]] = {}
         v2_events: dict[str, list[tuple[float, int, list[int], list[int], list[int]]]] = {}
         duel_events: dict[str, list[tuple[float, int, list[int], int, int]]] = {}
-        trap_events: dict[str, list[tuple[float, int, str]]] = {}
-        move_events: dict[str, list[tuple[float, int, float, float, int, int, int]]] = {}
+        trap_events: dict[str, list[tuple[float, int, str, str]]] = {}
+        confined_events: dict[str, list[tuple[float, int]]] = {}
+        move_events: dict[str, list[tuple[float, int, float, float, int, int, int, int, int, int]]] = {}
         last_ts_life: dict[str, tuple[float, int]] = {}
 
         for line in lines:
             ms = _RED_STATE_LINE.search(line)
             if ms:
-                name, ts, life, hp, shields, weps, kills, deaths, _dead = ms.groups()
+                name, ts, life, hp, shields, weps, kills, deaths, dead = ms.groups()
                 ts_f, life_i = float(ts), int(life)
                 last_ts_life[name] = (ts_f, life_i)
                 states.setdefault(name, []).append(
-                    (ts_f, life_i, int(hp), int(shields), int(weps, 16), int(kills), int(deaths))
+                    (ts_f, life_i, int(hp), int(shields), int(weps, 16), int(kills), int(deaths), int(dead))
                 )
                 continue
 
@@ -517,7 +528,7 @@ def extract_rows_from_logs(
                 name, tail = mt.groups()
                 kv = _parse_kv(tail)
                 ev = kv.get("event", "")
-                if ev in ("spring", "arm", "armed", "bait", "hurt"):
+                if ev in ("spring", "sprung", "arm", "armed", "bait", "hurt"):
                     if "t" in kv:
                         try:
                             ts_f = float(kv["t"])
@@ -527,7 +538,17 @@ def extract_rows_from_logs(
                         ts_f = last_ts_life.get(name, (0.0, 0))[0]
                     life_i = _safe_int(kv, "life") if "life" in kv else last_ts_life.get(name, (0.0, 0))[1]
                     if life_i > 0:
-                        trap_events.setdefault(name, []).append((ts_f, life_i, ev))
+                        trap_events.setdefault(name, []).append((ts_f, life_i, ev, kv.get("kind", "")))
+                continue
+
+            mc = _BOT_CONFINED_LINE.search(line)
+            if mc:
+                name, ts, tail = mc.groups()
+                kv = _parse_kv(tail)
+                ts_f = float(ts)
+                life_i = _safe_int(kv, "life") if "life" in kv else last_ts_life.get(name, (0.0, 0))[1]
+                if life_i > 0:
+                    confined_events.setdefault(name, []).append((ts_f, life_i))
                 continue
 
             mm = _BOT_MOVE_LINE.search(line)
@@ -540,10 +561,33 @@ def extract_rows_from_logs(
                 block_draws = _safe_int(kv, "saber_block_draws", "saber_blocks_drawn")
                 traps_sprung = _safe_int(kv, "traps")
                 trap_baits = _safe_int(kv, "trap_baits")
-                if air_fire > 0.0 or block_sec > 0.0 or block_draws > 0 or traps_sprung > 0 or trap_baits > 0:
+                confined = _safe_int(kv, "confined")
+                saber_flank = _safe_int(kv, "saber_flank_swings", "saber_flank")
+                saber_guard_waits = _safe_int(kv, "saber_guard_waits")
+                if (
+                    air_fire > 0.0
+                    or block_sec > 0.0
+                    or block_draws > 0
+                    or traps_sprung > 0
+                    or trap_baits > 0
+                    or confined > 0
+                    or saber_flank > 0
+                    or saber_guard_waits > 0
+                ):
                     life_i = _safe_int(kv, "life") if "life" in kv else last_ts_life.get(name, (0.0, 0))[1]
                     move_events.setdefault(name, []).append(
-                        (ts_f, life_i, air_fire, block_sec, block_draws, traps_sprung, trap_baits)
+                        (
+                            ts_f,
+                            life_i,
+                            air_fire,
+                            block_sec,
+                            block_draws,
+                            traps_sprung,
+                            trap_baits,
+                            confined,
+                            saber_flank,
+                            saber_guard_waits,
+                        )
                     )
                 continue
 
@@ -553,6 +597,7 @@ def extract_rows_from_logs(
             "v2_events": v2_events,
             "duel_events": duel_events,
             "trap_events": trap_events,
+            "confined_events": confined_events,
             "move_events": move_events,
         })
 
@@ -562,6 +607,7 @@ def extract_rows_from_logs(
     for pf in parsed_files:
         states = pf["states"]
         trap_events = pf["trap_events"]
+        confined_events = pf["confined_events"]
         move_events = pf["move_events"]
 
         def _attribute(name: str, evs: list[tuple], *, is_v3_row: bool = False) -> list[float]:
@@ -571,45 +617,137 @@ def extract_rows_from_logs(
                 return rewards
             times = [e[0] for e in evs]
 
-            # 1. Core same-life outcome rewards from BOT_RED_STATE
+            def _add_point_reward(pos: int, life_i: int, floor_t: float, delta: float) -> None:
+                if delta == 0.0 or pos < 0:
+                    return
+                if credit_halflife <= 0.0:
+                    rewards[pos] += delta
+                    return
+                t_anchor = times[pos]
+                max_dt = min(window, 2.5 * credit_halflife)
+                for i in range(pos, -1, -1):
+                    if evs[i][1] != life_i or times[i] < floor_t:
+                        break
+                    dt = t_anchor - times[i]
+                    if dt > max_dt:
+                        break
+                    rewards[i] += delta * (0.5 ** (dt / credit_halflife))
+
+            # 1. Core same-life outcome rewards from BOT_RED_STATE (including SITH_SECTOR_FALLDEATH pit deaths)
             if pts:
                 life_start = pts[0][0]
+                precharged_deaths = 0
+                pending_dead_ts: float | None = None
                 for prev, curr in zip(pts, pts[1:]):
                     if curr[1] != prev[1] or curr[5] < prev[5] or curr[6] < prev[6]:
+                        # Catch pit/delayed deaths whose death counter only incremented at respawn
+                        if curr[1] != prev[1] and curr[6] > prev[6]:
+                            dd_respawn = curr[6] - prev[6]
+                            covered = min(dd_respawn, precharged_deaths)
+                            uncovered = dd_respawn - covered
+                            if uncovered > 0:
+                                death_t = pending_dead_ts if pending_dead_ts is not None else prev[0]
+                                floor_t = max(life_start, death_t - window)
+                                pos = bisect_left(times, death_t) - 1
+                                if pos >= 0 and times[pos] >= floor_t and evs[pos][1] == prev[1]:
+                                    is_pit = prev[2] > 0 or (
+                                        is_v3_row and evs[pos][2][14] == 0 and evs[pos][2][16] <= -3000
+                                    )
+                                    pen = pit_death_penalty if is_pit else 3.0
+                                    _add_point_reward(pos, prev[1], floor_t, -pen * uncovered)
                         life_start = curr[0]
+                        precharged_deaths = 0
+                        pending_dead_ts = None
                         continue
-                    pos = bisect_left(times, curr[0]) - 1
-                    if pos < 0 or times[pos] < max(life_start, curr[0] - window):
-                        continue
-                    if evs[pos][1] != curr[1]:
-                        continue
+
                     dk = max(0, curr[5] - prev[5])
                     dd = max(0, curr[6] - prev[6])
                     dtaken = max(0, prev[2] - curr[2])
-                    new_weps = (curr[4] & ~prev[4] & 0x7FE).bit_count() if dd == 0 else 0
-                    rewards[pos] += 3.0 * dk - 3.0 * dd - 0.02 * dtaken + 1.0 * new_weps
+                    dead_edge = prev[7] == 0 and curr[7] == 1
+
+                    # SITH_SECTOR_FALLDEATH sets dead=1 while hp>0 before deaths ticks on respawn
+                    pit_fall_now = dead_edge and curr[2] > 0 and dd == 0 and precharged_deaths == 0
+                    if dead_edge and dd == 0 and not pit_fall_now:
+                        pending_dead_ts = curr[0]
+
+                    eff_dd = 0
                     if dd > 0:
+                        covered = min(dd, precharged_deaths)
+                        precharged_deaths -= covered
+                        eff_dd = dd - covered
+
+                    attr_t = (
+                        pending_dead_ts
+                        if (eff_dd > 0 and pending_dead_ts is not None and dtaken == 0 and dk == 0)
+                        else curr[0]
+                    )
+                    floor_t = max(life_start, attr_t - window)
+                    pos = bisect_left(times, attr_t) - 1
+                    if pos >= 0 and times[pos] >= floor_t and evs[pos][1] == curr[1]:
+                        new_weps = (curr[4] & ~prev[4] & 0x7FE).bit_count() if (dd == 0 and not dead_edge) else 0
+                        if dtaken > 0:
+                            rewards[pos] -= 0.02 * dtaken
+                        discrete_delta = 3.0 * dk + 1.0 * new_weps
+                        if pit_fall_now:
+                            discrete_delta -= pit_death_penalty
+                        elif eff_dd > 0:
+                            is_fall = curr[2] > 0 or (
+                                is_v3_row and evs[pos][2][14] == 0 and evs[pos][2][16] <= -3000
+                            )
+                            discrete_delta -= (pit_death_penalty if is_fall else 3.0) * eff_dd
+                        if discrete_delta != 0.0:
+                            _add_point_reward(pos, curr[1], floor_t, discrete_delta)
+
+                    if pit_fall_now:
+                        precharged_deaths += 1
+                        life_start = curr[0]
+                    elif dd > 0:
+                        pending_dead_ts = None
                         life_start = curr[0]
 
             # 2. Trap event bonuses/penalties from BOT_TRAP (exact timestamped or stream-aligned)
             traps_for_bot = sorted(trap_events.get(name, []), key=lambda t: t[0])
-            for ts_f, life_i, ev_kind in traps_for_bot:
+            for ts_f, life_i, ev_kind, trap_kind in traps_for_bot:
                 pos = bisect_left(times, ts_f + 1e-6) - 1
-                if pos < 0 or times[pos] < ts_f - window:
+                floor_t = ts_f - window
+                if pos < 0 or times[pos] < floor_t:
                     continue
                 if evs[pos][1] != life_i:
                     continue
-                if ev_kind in ("spring", "arm", "armed"):
-                    rewards[pos] += 0.75
+                if ev_kind in ("spring", "sprung", "arm", "armed"):
+                    delta = 1.00 if trap_kind == "reactor" else 0.75
+                    _add_point_reward(pos, life_i, floor_t, delta)
                 elif ev_kind == "bait":
-                    rewards[pos] += 0.50
+                    _add_point_reward(pos, life_i, floor_t, 0.50)
                 elif ev_kind == "hurt":
-                    rewards[pos] -= 0.50
+                    _add_point_reward(pos, life_i, floor_t, -0.50)
 
-            # 3. Periodic BOT_MOVE bonuses for air fire, defensive saber block, and unlogged traps
+            # 2b. Confined / reactor-rim freeze penalties from BOT_CONFINED
+            confined_for_bot = sorted(confined_events.get(name, []), key=lambda c: c[0])
+            for ts_f, life_i in confined_for_bot:
+                pos = bisect_left(times, ts_f + 1e-6) - 1
+                floor_t = ts_f - window
+                if pos < 0 or times[pos] < floor_t:
+                    continue
+                if evs[pos][1] != life_i:
+                    continue
+                _add_point_reward(pos, life_i, floor_t, -0.75)
+
+            # 3. Periodic BOT_MOVE bonuses/penalties for air fire, saber block, guard-break swings, confined, traps
             moves_for_bot = sorted(move_events.get(name, []), key=lambda m: m[0])
             prev_move_t = 0.0
-            for ts_f, life_i, air_fire, block_sec, block_draws, traps_sprung, trap_baits in moves_for_bot:
+            for (
+                ts_f,
+                life_i,
+                air_fire,
+                block_sec,
+                block_draws,
+                traps_sprung,
+                trap_baits,
+                confined,
+                saber_flank,
+                saber_guard_waits,
+            ) in moves_for_bot:
                 lo_t = max(prev_move_t, ts_f - max(window, 10.5))
                 hi_t = ts_f + 1e-6
                 # Candidate indices in this BOT_MOVE interval belonging to the active life
@@ -644,6 +782,22 @@ def extract_rows_from_logs(
                     share = bonus / len(targets)
                     for i in targets:
                         rewards[i] += share
+
+                if saber_flank > 0 or saber_guard_waits > 0:
+                    bonus = min(1.5, 0.40 * saber_flank + 0.15 * saber_guard_waits)
+                    matched = [
+                        i for i in in_win
+                        if evs[i][2][7] == 10 or evs[i][2][10] == 1
+                    ]
+                    targets = matched if matched else [in_win[-1]]
+                    share = bonus / len(targets)
+                    for i in targets:
+                        rewards[i] += share
+
+                has_explicit_confined = any(lo_t <= c[0] <= hi_t for c in confined_for_bot)
+                if not has_explicit_confined and confined > 0:
+                    penalty = min(1.5, 0.75 * confined)
+                    rewards[in_win[-1]] -= penalty
 
                 # Only apply BOT_MOVE trap counts if no BOT_TRAP event was already logged in [lo_t, hi_t]
                 has_explicit_trap = any(lo_t <= t[0] <= hi_t for t in traps_for_bot)
@@ -801,6 +955,61 @@ def quantize_mlp_v3(
     return _quantize_mlp(TacticsV3Model, centers, scales, w1_f, b1_f, w2_f, b2_f)
 
 
+def _resolve_head_values(
+    default: float,
+    overrides: Sequence[float] | dict[int | str, float] | None,
+    head_names: Sequence[str],
+    *,
+    lo: float = 0.0,
+    hi: float = 1.0,
+    param_name: str = "param",
+) -> list[float]:
+    """Resolve scalar default + optional per-head overrides (by index or head name)."""
+    num_heads = len(head_names)
+    if not (lo <= float(default) <= hi):
+        raise ValueError(f"{param_name} default {default} out of [{lo}, {hi}]")
+    vals = [float(default)] * num_heads
+    if overrides is None:
+        return vals
+    if isinstance(overrides, dict):
+        for raw_key, raw_val in overrides.items():
+            if isinstance(raw_key, int):
+                idx = raw_key
+            elif isinstance(raw_key, str) and raw_key.isdigit():
+                idx = int(raw_key)
+            elif raw_key in head_names:
+                idx = head_names.index(raw_key)
+            else:
+                raise ValueError(f"Unknown head {raw_key!r} for {param_name}")
+            if not (0 <= idx < num_heads):
+                raise ValueError(f"Head index {idx} out of range for {param_name}")
+            v = float(raw_val)
+            if not (lo <= v <= hi):
+                raise ValueError(f"{param_name}[{idx}]={v} out of [{lo}, {hi}]")
+            vals[idx] = v
+        return vals
+    if len(overrides) != num_heads:
+        raise ValueError(f"Expected {num_heads} values for {param_name}, got {len(overrides)}")
+    for idx, raw_val in enumerate(overrides):
+        v = float(raw_val)
+        if not (lo <= v <= hi):
+            raise ValueError(f"{param_name}[{idx}]={v} out of [{lo}, {hi}]")
+        vals[idx] = v
+    return vals
+
+
+def _parse_head_override_args(pairs: Sequence[str]) -> dict[str, float] | None:
+    if not pairs:
+        return None
+    out: dict[str, float] = {}
+    for item in pairs:
+        key, sep, val = item.partition("=")
+        if not sep or not key.strip():
+            raise ValueError(f"Expected HEAD=VALUE override, got {item!r}")
+        out[key.strip()] = float(val.strip())
+    return out
+
+
 def _train_tactics(
     model_cls: type[TModel],
     rows: Sequence[dict],
@@ -811,6 +1020,10 @@ def _train_tactics(
     temperature: float = 1.5,
     max_weight: float = 8.0,
     teacher_anchor: float = 0.25,
+    head_teacher_anchors: Sequence[float] | dict[int | str, float] | None = None,
+    class_balance: float = 0.0,
+    head_class_balance: Sequence[float] | dict[int | str, float] | None = None,
+    max_pos_weight: float = 4.0,
     seed: int = 20261128,
     device: str | None = None,
 ) -> tuple[TModel, dict]:
@@ -821,6 +1034,8 @@ def _train_tactics(
 
     if not rows:
         raise ValueError(f"Cannot train {model_cls.FORMAT_HEADER} on empty dataset")
+    if max_pos_weight < 1.0:
+        raise ValueError(f"max_pos_weight must be >= 1.0, got {max_pos_weight}")
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -828,6 +1043,13 @@ def _train_tactics(
     hid_dim = model_cls.HID_DIM
     num_heads = model_cls.NUM_HEADS
     head_names = model_cls.HEAD_NAMES
+
+    anchors = _resolve_head_values(
+        teacher_anchor, head_teacher_anchors, head_names, lo=0.0, hi=1.0, param_name="teacher_anchor"
+    )
+    balances = _resolve_head_values(
+        class_balance, head_class_balance, head_names, lo=0.0, hi=1.0, param_name="class_balance"
+    )
 
     torch.manual_seed(seed)
     if device.startswith("cuda"):
@@ -865,13 +1087,40 @@ def _train_tactics(
     denom_heads = active_heads.sum().clamp_min(1.0)
     safe_counts = head_counts.clamp_min(1.0)
 
+    anchor_t = torch.tensor(anchors, dtype=torch.float32, device=device).unsqueeze(0)
+    act_cw = torch.ones_like(act)
+    tch_cw = torch.ones_like(teacher)
+    applied_class_weights: dict[str, dict[str, float]] = {}
+    for m, hname in enumerate(head_names):
+        alpha = balances[m]
+        hm = mask[:, m] > 0.5
+        if alpha <= 0.0 or not bool(hm.any()):
+            applied_class_weights[hname] = {"alpha": round(alpha, 4), "pos_w": 1.0, "neg_w": 1.0}
+            continue
+        for target_tensor, cw_tensor, record in ((act, act_cw, True), (teacher, tch_cw, False)):
+            p = float(target_tensor[hm, m].mean().item())
+            p_clamped = max(1e-3, min(1.0 - 1e-3, p))
+            w_pos = max(1.0 / max_pos_weight, min(max_pos_weight, (0.5 / p_clamped) ** alpha))
+            w_neg = max(1.0 / max_pos_weight, min(max_pos_weight, (0.5 / (1.0 - p_clamped)) ** alpha))
+            mean_w = p * w_pos + (1.0 - p) * w_neg
+            if mean_w > 1e-6:
+                w_pos /= mean_w
+                w_neg /= mean_w
+            cw_tensor[:, m] = torch.where(target_tensor[:, m] > 0.5, w_pos, w_neg)
+            if record:
+                applied_class_weights[hname] = {
+                    "alpha": round(alpha, 4),
+                    "pos_w": round(w_pos, 4),
+                    "neg_w": round(w_neg, 4),
+                }
+
     total_loss = torch.tensor(0.0, device=device)
     for _ in range(epochs):
         opt.zero_grad(set_to_none=True)
         logits = net(z)
-        bce_act = F.binary_cross_entropy_with_logits(logits, act, reduction="none")
-        bce_tch = F.binary_cross_entropy_with_logits(logits, teacher, reduction="none")
-        per_elem = (1.0 - teacher_anchor) * (awr_w.unsqueeze(1) * bce_act) + teacher_anchor * bce_tch
+        bce_act = F.binary_cross_entropy_with_logits(logits, act, reduction="none") * act_cw
+        bce_tch = F.binary_cross_entropy_with_logits(logits, teacher, reduction="none") * tch_cw
+        per_elem = (1.0 - anchor_t) * (awr_w.unsqueeze(1) * bce_act) + anchor_t * bce_tch
         loss = (per_elem * mask).sum(dim=0) / safe_counts
         total_loss = (loss * active_heads).sum() / denom_heads
         total_loss.backward()
@@ -881,24 +1130,37 @@ def _train_tactics(
     with torch.no_grad():
         logits = net(z)
         float_pred = (logits >= 0).to(torch.float32)
+        in_duel = x_int[:, 3] < 20000
         per_head_acc = {}
         for m, hname in enumerate(head_names):
             hm = mask[:, m] > 0.5
+            dm = hm & in_duel
             if bool(hm.any()):
-                per_head_acc[hname] = {
+                entry = {
                     "rows": int(hm.sum().item()),
                     "vs_action": round(float((float_pred[hm, m] == act[hm, m]).float().mean().item()), 4),
                     "vs_teacher": round(float((float_pred[hm, m] == teacher[hm, m]).float().mean().item()), 4),
                     "act_pos_rate": round(float(act[hm, m].mean().item()), 4),
+                    "teacher_pos_rate": round(float(teacher[hm, m].mean().item()), 4),
                     "pred_pos_rate": round(float(float_pred[hm, m].mean().item()), 4),
+                    "duel_rows": int(dm.sum().item()),
+                    "duel_act_pos_rate": round(float(act[dm, m].mean().item()), 4) if bool(dm.any()) else None,
+                    "duel_teacher_pos_rate": round(float(teacher[dm, m].mean().item()), 4) if bool(dm.any()) else None,
+                    "duel_pred_pos_rate": round(float(float_pred[dm, m].mean().item()), 4) if bool(dm.any()) else None,
                 }
+                per_head_acc[hname] = entry
             else:
                 per_head_acc[hname] = {
                     "rows": 0,
                     "vs_action": None,
                     "vs_teacher": None,
                     "act_pos_rate": None,
+                    "teacher_pos_rate": None,
                     "pred_pos_rate": None,
+                    "duel_rows": 0,
+                    "duel_act_pos_rate": None,
+                    "duel_teacher_pos_rate": None,
+                    "duel_pred_pos_rate": None,
                 }
 
         lin1, _, lin2 = net
@@ -939,6 +1201,8 @@ def _train_tactics(
         "final_loss": round(float(total_loss.item()), 5),
         "reward_mean": round(float(rew.mean().item()), 4),
         "reward_std": round(float(rew.std(unbiased=False).item()), 4),
+        "head_teacher_anchors": {head_names[m]: round(anchors[m], 4) for m in range(num_heads)},
+        "class_weights": applied_class_weights,
         "heads": per_head_acc,
         "quant_sign_agreement": quant_fidelity,
         "min_quant_sign_agreement": min(quant_fidelity.values()),
@@ -956,6 +1220,10 @@ def train_tactics_v2(
     temperature: float = 1.5,
     max_weight: float = 8.0,
     teacher_anchor: float = 0.25,
+    head_teacher_anchors: Sequence[float] | dict[int | str, float] | None = None,
+    class_balance: float = 0.0,
+    head_class_balance: Sequence[float] | dict[int | str, float] | None = None,
+    max_pos_weight: float = 4.0,
     seed: int = 20261128,
     device: str | None = None,
 ) -> tuple[TacticsV2Model, dict]:
@@ -969,6 +1237,10 @@ def train_tactics_v2(
         temperature=temperature,
         max_weight=max_weight,
         teacher_anchor=teacher_anchor,
+        head_teacher_anchors=head_teacher_anchors,
+        class_balance=class_balance,
+        head_class_balance=head_class_balance,
+        max_pos_weight=max_pos_weight,
         seed=seed,
         device=device,
     )
@@ -983,6 +1255,10 @@ def train_tactics_v3(
     temperature: float = 1.5,
     max_weight: float = 8.0,
     teacher_anchor: float = 0.25,
+    head_teacher_anchors: Sequence[float] | dict[int | str, float] | None = None,
+    class_balance: float = 0.0,
+    head_class_balance: Sequence[float] | dict[int | str, float] | None = None,
+    max_pos_weight: float = 4.0,
     seed: int = 20261128,
     device: str | None = None,
 ) -> tuple[TacticsV3Model, dict]:
@@ -996,6 +1272,10 @@ def train_tactics_v3(
         temperature=temperature,
         max_weight=max_weight,
         teacher_anchor=teacher_anchor,
+        head_teacher_anchors=head_teacher_anchors,
+        class_balance=class_balance,
+        head_class_balance=head_class_balance,
+        max_pos_weight=max_pos_weight,
         seed=seed,
         device=device,
     )
@@ -1014,7 +1294,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_train.add_argument("--lr", type=float, default=1e-2)
     p_train.add_argument("--l2", type=float, default=1e-3)
     p_train.add_argument("--temperature", type=float, default=1.5)
+    p_train.add_argument("--max-weight", type=float, default=8.0)
     p_train.add_argument("--teacher-anchor", type=float, default=0.25)
+    p_train.add_argument("--head-teacher-anchor", action="append", default=[], help="Per-head override HEAD=VAL (index or name)")
+    p_train.add_argument("--class-balance", type=float, default=0.0, help="Global class balancing strength in [0, 1]")
+    p_train.add_argument("--head-class-balance", action="append", default=[], help="Per-head class balancing override HEAD=VAL")
+    p_train.add_argument("--max-pos-weight", type=float, default=4.0, help="Cap on class balancing weight multiplier")
+    p_train.add_argument("--credit-halflife", type=float, default=0.0, help="Optional temporal reward credit half-life in seconds")
+    p_train.add_argument("--pit-death-penalty", type=float, default=4.5, help="Penalty for pit/self-fall deaths")
     p_train.add_argument("--seed", type=int, default=20261128)
     p_train.add_argument("--device", default=None)
     p_train.add_argument("--no-legacy-duel", action="store_true")
@@ -1042,6 +1329,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             expanded,
             include_legacy_duel=not args.no_legacy_duel,
             version=args.version,
+            credit_halflife=args.credit_halflife,
+            pit_death_penalty=args.pit_death_penalty,
         )
         trainer = train_tactics_v3 if args.version == 3 else train_tactics_v2
         model, metrics = trainer(
@@ -1050,7 +1339,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             lr=args.lr,
             l2=args.l2,
             temperature=args.temperature,
+            max_weight=args.max_weight,
             teacher_anchor=args.teacher_anchor,
+            head_teacher_anchors=_parse_head_override_args(args.head_teacher_anchor),
+            class_balance=args.class_balance,
+            head_class_balance=_parse_head_override_args(args.head_class_balance),
+            max_pos_weight=args.max_pos_weight,
             seed=args.seed,
             device=args.device,
         )

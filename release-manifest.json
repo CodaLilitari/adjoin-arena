@@ -98,7 +98,7 @@
     },
     "bots/brain_v2.py": {
       "mode": 420,
-      "sha256": "fcf6426fff3496774bfce0821be17c2010802457b6150848e0befe1f18d248ca"
+      "sha256": "c0ebfd348c8dafc07b2dad5395c5b8540f7b7b8b8e628919b63ba32291387dd3"
     },
     "bots/coach.py": {
       "mode": 420,
@@ -282,11 +282,11 @@
     },
     "bots/weights/red_tactics_v3_elite.meta.json": {
       "mode": 420,
-      "sha256": "314a86c28cfb135b82e0dbfc40ce86b6eb0a6465507ee6f6b8d1393733495172"
+      "sha256": "765b9831cf6790423a189778ff3ee3f1d8fca1122eee33835d70470b8da731d4"
     },
     "bots/weights/red_tactics_v3_elite.txt": {
       "mode": 420,
-      "sha256": "09990d46a17c0de5328b53041df663eec9a1c3957883f87c091c7f4ea7af4458"
+      "sha256": "852de6043e70d4344317bcbe0cc5f8c71351a37170b7a3faf5ebe35196fcc39c"
     },
     "directplay/Makefile": {
       "mode": 420,
@@ -391,6 +391,10 @@
     "docs/CANDIDATE_V143.md": {
       "mode": 420,
       "sha256": "6f527196e2f46c4c8952dbb1db8f8610e7b1c00de938ce5ec135695e43fd0cd9"
+    },
+    "docs/CANDIDATE_V144.md": {
+      "mode": 420,
+      "sha256": "833cd04aaf11fde9a50bb40f218e3dcb25e6da2d90a89a64b4249f8c55382567"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -958,7 +962,7 @@
     },
     "native/build_red_candidate.py": {
       "mode": 420,
-      "sha256": "9c281c173be34b3b5bbe0c6943f0ec2d887051ffc937159ee103cbb511232917"
+      "sha256": "f4440d346a06734fb94c25ebadb1f2c816d321336a862fd09372be44a91dd82a"
     },
     "native/build_red_custom.py": {
       "mode": 420,
@@ -1011,6 +1015,10 @@
     "native/candidate/candidate-v143.patch": {
       "mode": 420,
       "sha256": "6cc54532dca7cc70d982f9ee8be0c6e68f775bbc0c7918f200d7fdeef13fb918"
+    },
+    "native/candidate/candidate-v144.patch": {
+      "mode": 420,
+      "sha256": "6d350d15934f2f3db7577670a978369b680da1218b3fb8e4e390c7a4d9d00b8e"
     },
     "native/candidate/competitive-navigation.patch": {
       "mode": 420,
@@ -1098,7 +1106,7 @@
     },
     "native/red-candidate-build.json": {
       "mode": 420,
-      "sha256": "706bb30cb8b628915862d31d03abcf739906001a0bcbed0be2919799349bf4fb"
+      "sha256": "ea28e6e959ef7e997148c67ce3cba01eb294a10cc835754729f2d28355a7ff08"
     },
     "native/red-custom-build.json": {
       "mode": 420,
@@ -3110,7 +3118,7 @@
     },
     "scripts/bot_development/legacy/native_red_match.py": {
       "mode": 420,
-      "sha256": "48321e8c17ee1e59612aaa4e6e60a4de30e945b0c8c769e43783782b048bfb3b"
+      "sha256": "1c15fcb9f3b41e15f3a105619fa71e0f2dfd581d11ea093a9043efdba41f97c0"
     },
     "scripts/bot_development/legacy/rebuild_native_pair.py": {
       "mode": 420,
@@ -3298,7 +3306,7 @@
     },
     "tests/test_brain_v2.py": {
       "mode": 420,
-      "sha256": "03484d2b23d12452a29c75805dafe38fc5334476eed466b68bfb0a8a8a481826"
+      "sha256": "65a518d4e509d9b3f6aa9e3987b36a6aceebb0bf252a5f2e28ef4e9ee701d078"
     },
     "tests/test_c3_door_access.py": {
       "mode": 420,
@@ -3640,6 +3648,10 @@
       "mode": 420,
       "sha256": "aa00519f1d9804b95f50644e620bfc142e8866c0e45e276249ac63b3cb833ff3"
     },
+    "web_bots/candidate/build_unified_v144.py": {
+      "mode": 420,
+      "sha256": "3ba90d23d508fb2e8bb5a5c321e8ea143d8b09be2ab652e65bcb1d9d70002035"
+    },
     "web_bots/candidate/c3-door-access.patch": {
       "mode": 420,
       "sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d"
@@ -3687,6 +3699,10 @@
     "web_bots/candidate/unified-v143.patch": {
       "mode": 420,
       "sha256": "34eb663410556fd82a27a864e19e73c26119ca90e3789c457c68834f380bdc7a"
+    },
+    "web_bots/candidate/unified-v144.patch": {
+      "mode": 420,
+      "sha256": "7cca5de5d5547d708b1d8b8f3718f22543ef09da0e78b79e84f58b0c961f003f"
     },
     "web_bots/client.js": {
       "mode": 420,

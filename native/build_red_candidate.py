@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v143.patch"
-CANDIDATE_SHA="6cc54532dca7cc70d982f9ee8be0c6e68f775bbc0c7918f200d7fdeef13fb918"
+CANDIDATE=NATIVE/"candidate/candidate-v144.patch"
+CANDIDATE_SHA="6d350d15934f2f3db7577670a978369b680da1218b3fb8e4e390c7a4d9d00b8e"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v143: elite combat/movement/perception (no pickup autoswitch, mid-air firing & gravity lead, defensive saber block, NF/FF angled strafe-run jumps, Canyon Oasis lightning trap arming/baiting, opt-in fair perception + Force Sight) + RED_TACTICS_V3 24x32x8 policy (2026-11-28)",
+                    candidate_note="candidate v144: Bespin mastery (reactor-rim 16-dir escape, narrow unrailed catwalk safety, under-deck lift-pit exclusion & threshold exit, sec 15 step-up jump assist, sec 102 NF dead-end drop escape, BOT_TRAP_REACTOR safe alcove hold & press, air/ledge recoil pit guard) + Oasis trap-bait preemption + Head-0 duel commitment + saber 0x2000 guard-break timing & tap-to-reblock (2026-11-28)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()
