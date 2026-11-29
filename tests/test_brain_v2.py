@@ -217,6 +217,98 @@ class BrainV2Tests(unittest.TestCase):
             self.assertEqual(rows[1]["x"][V3_FEATURES.index("has_heavy_gun")], 1)
             self.assertEqual(rows[1]["mask"], [1, 1, 1, 1, 0, 0, 0, 0])
 
+    def test_log_extraction_bespin_pit_deaths_confined_reactor_and_saber_flank(self):
+        log_text = "\n".join([
+            # Life 1: Bespin SITH_SECTOR_FALLDEATH pit death (dead=0->1 with hp=100, deaths increments only on respawn life=2!)
+            "BOT_RED_STATE name=Bot_A t=1.0000 life=1 game_ms=1000 mono_ns=1 hp=100 shields=50 weapons=0x444 weapon=9 energy=100 power=50 rails=0 thermal=0 seqcharges=0 kills=0 deaths=0 target=1 dead=0",
+            "BOT_TACTICS_V3 name=Bot_A t=1.5000 seq=1 life=1 f=100,50,120,1200,0,0,1500,9,3,80,0,1,0,0,0,2,-500,0,0,20000,20000,1,0,1 logits=1024,-1024,1024,-1024,-1024,1024,-1024,1024 act=1,0,1,0,0,1,0,1 teacher=1,0,1,0,0,1,0,1 model=teacher game_ms=1500",
+            "BOT_TACTICS_V3 name=Bot_A t=2.0000 seq=2 life=1 f=100,50,120,1200,0,0,1500,9,3,80,0,1,0,0,0,2,-1800,0,0,20000,20000,1,0,1 logits=1024,-1024,1024,-1024,-1024,1024,-1024,1024 act=1,0,1,0,0,1,0,1 teacher=1,0,1,0,0,1,0,1 model=teacher game_ms=2000",
+            "BOT_RED_STATE name=Bot_A t=2.2000 life=1 game_ms=2200 mono_ns=2 hp=100 shields=50 weapons=0x444 weapon=9 energy=100 power=50 rails=0 thermal=0 seqcharges=0 kills=0 deaths=0 target=-1 dead=1",
+            "BOT_RED_STATE name=Bot_A t=3.5000 life=2 game_ms=3500 mono_ns=3 hp=100 shields=100 weapons=0x406 weapon=2 energy=50 power=0 rails=0 thermal=0 seqcharges=0 kills=0 deaths=1 target=-1 dead=0",
+            # Life 2: Reactor trap event=sprung (+1.00), live event=bait (+0.50), BOT_CONFINED (-0.75; BOT_MOVE confined=1 must not double-count!)
+            "BOT_TACTICS_V3 name=Bot_A t=10.0000 seq=3 life=2 f=100,100,200,1500,0,0,1000,6,2,80,0,1,0,0,1,2,0,0,0,3000,2000,1,0,0 logits=-1024,-1024,1024,-1024,-1024,1024,1024,1024 act=0,0,1,0,0,1,1,1 teacher=0,0,1,0,0,1,1,1 model=teacher game_ms=10000",
+            "BOT_TRAP name=Bot_A event=sprung trap=0 kind=reactor presses=1",
+            "BOT_TRAP name=Bot_A t=10.20 event=bait trap=0 dist_self=3.50 dist_target=3.10 node=25",
+            "BOT_CONFINED name=Bot_A t=10.40 sector=15 pos=0.89,-0.10,-1.50 wet=0 strikes=1 tabu=12.0 reach=0.00 node=380 goal=39",
+            "BOT_MOVE name=Bot_A t=11.0 alive=10.0 wet=0.0 confined=1 traps=1 trap_baits=1",
+            # Life 3: BGJ saber guard-break / flank-swing bonus (+0.40*2 + 0.15*2 = +1.10)
+            "BOT_RED_STATE name=Bot_A t=20.0000 life=3 game_ms=20000 mono_ns=4 hp=100 shields=100 weapons=0x400 weapon=10 energy=0 power=0 rails=0 thermal=0 seqcharges=0 kills=0 deaths=1 target=1 dead=0",
+            "BOT_TACTICS_V3 name=Bot_A t=20.5000 seq=4 life=3 f=100,100,200,450,0,0,20000,10,10,0,1,1,0,0,1,1,0,0,0,20000,20000,1,0,0 logits=-1024,1024,1024,-1024,-1024,-1024,-1024,1024 act=0,1,1,0,0,0,0,1 teacher=0,1,1,0,0,0,0,1 model=teacher game_ms=20500",
+            "BOT_MOVE name=Bot_A t=21.5 alive=10.0 wet=0.0 saber_flank_swings=2 saber_guard_waits=2",
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "bespin_bgj.log"
+            p.write_text(log_text, encoding="utf-8")
+
+            # Single-row attribution (credit_halflife=0.0 default)
+            rows = extract_rows_from_logs([p])
+            self.assertEqual(len(rows), 4)
+            # Row 0 (t=1.5): untouched with halflife=0; Row 1 (t=2.0): -4.5 pit death, NOT double-charged on respawn!
+            self.assertAlmostEqual(rows[0]["reward"], 0.0, places=4)
+            self.assertAlmostEqual(rows[1]["reward"], -4.5, places=4)
+            # Row 2 (t=10.0): reactor sprung (+1.00) + bait (+0.50) - confined (0.75) = +0.75
+            self.assertAlmostEqual(rows[2]["reward"], 0.75, places=4)
+            # Row 3 (t=20.5): saber_flank_swings=2 (+0.80) + saber_guard_waits=2 (+0.30) = +1.10
+            self.assertAlmostEqual(rows[3]["reward"], 1.10, places=4)
+
+            # Temporal credit propagation (credit_halflife=0.5s): row 0 (0.5s before row 1) gets 0.5 * -4.5 = -2.25;
+            # life boundary prevents leaking into life 2 or life 3.
+            rows_hl = extract_rows_from_logs([p], credit_halflife=0.5)
+            self.assertAlmostEqual(rows_hl[0]["reward"], -2.25, places=4)
+            self.assertAlmostEqual(rows_hl[1]["reward"], -4.5, places=4)
+            self.assertAlmostEqual(rows_hl[2]["reward"], 0.75, places=4)
+            self.assertAlmostEqual(rows_hl[3]["reward"], 1.10, places=4)
+
+    @unittest.skipUnless(HAS_TORCH, "PyTorch required for GPU/CPU MLP training test")
+    def test_v3_per_head_teacher_anchor_and_class_balancing(self):
+        rng = random.Random(20261129)
+        rows = []
+        # Create an imbalanced Head 0 dataset (90% pickup act=1, 10% close high-reward fight act=0)
+        for i in range(400):
+            close_duel = (i % 10 == 0)
+            dist = rng.randint(500, 1500) if close_duel else rng.randint(2500, 9000)
+            hp = rng.randint(80, 100) if close_duel else rng.randint(20, 75)
+            heavy = 1 if close_duel else rng.randint(0, 1)
+            x = [
+                hp, 50, 200, dist, 0, 0, 1200, 9 if heavy else 2, 3, 60,
+                0, 1, 0, 0, 1, 3,
+                0, 0, 0, 20000, 20000, 1, 0, heavy,
+            ]
+            # Deliberately test class balancing & low Head-0 teacher anchor against an overly-pickup-biased teacher
+            act0 = 0 if close_duel else 1
+            tch0 = 1  # biased v143-like teacher always says pickup=1
+            rew = 3.0 if close_duel else 0.0
+            act = [act0, 0, 1, 0, 0, 1, 0, 1 if i % 20 == 0 else 0]
+            tch = [tch0, 0, 1, 0, 0, 1, 0, 1 if i % 20 == 0 else 0]
+            rows.append({"x": x, "act": act, "teacher": tch, "mask": [1] * V3_NUM_HEADS, "reward": rew})
+
+        model, metrics = train_tactics_v3(
+            rows,
+            epochs=160,
+            lr=2e-2,
+            teacher_anchor=0.4,
+            head_teacher_anchors={"pickup_vs_fight": 0.05},
+            head_class_balance={"pickup_vs_fight": 0.8, "force_sight_upkeep": 0.5},
+            max_pos_weight=4.0,
+            seed=99,
+        )
+        self.assertIsInstance(model, TacticsV3Model)
+        self.assertAlmostEqual(metrics["head_teacher_anchors"]["pickup_vs_fight"], 0.05, places=4)
+        self.assertAlmostEqual(metrics["head_teacher_anchors"]["trap_bait_bias"], 0.4, places=4)
+        self.assertGreater(metrics["class_weights"]["pickup_vs_fight"]["neg_w"], 2.0)
+        self.assertGreater(metrics["class_weights"]["force_sight_upkeep"]["pos_w"], 2.0)
+        # Head 0 should recover the minority fight class cleanly instead of collapsing to 1.0 pickup
+        h0 = metrics["heads"]["pickup_vs_fight"]
+        self.assertGreaterEqual(h0["vs_action"], 0.90)
+        self.assertLess(h0["duel_pred_pos_rate"], 0.95)
+        self.assertGreaterEqual(metrics["min_quant_sign_agreement"], 0.99)
+
+        # Invalid head names or out-of-range anchor values must be rejected cleanly
+        with self.assertRaises(ValueError):
+            train_tactics_v3(rows[:10], epochs=5, head_teacher_anchors={"nonexistent_head": 0.2})
+        with self.assertRaises(ValueError):
+            train_tactics_v3(rows[:10], epochs=5, head_class_balance={0: 1.5})
+
     @unittest.skipUnless(HAS_TORCH, "PyTorch required for GPU/CPU MLP training test")
     def test_train_quantize_and_cli_roundtrip(self):
         rng = random.Random(42)
@@ -367,7 +459,7 @@ class BrainV2Tests(unittest.TestCase):
 
     def test_shipped_v3_elite_weights_decode_sha_and_c_parity(self):
         weights_path = REPO_ROOT / "bots/weights/red_tactics_v3_elite.txt"
-        expected = "09990d46a17c0de5328b53041df663eec9a1c3957883f87c091c7f4ea7af4458"
+        expected = "852de6043e70d4344317bcbe0cc5f8c71351a37170b7a3faf5ebe35196fcc39c"
         model = load_model(weights_path, expected_sha256=expected)
         self.assertIsInstance(model, TacticsV3Model)
         info = inspect_model(model)
