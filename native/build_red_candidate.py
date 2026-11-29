@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v145.patch"
-CANDIDATE_SHA="8dc5f871437d136f65ab398f316c4602fd800ba0d0e80bafff3ff8ea18e52e17"
+CANDIDATE=NATIVE/"candidate/candidate-v146.patch"
+CANDIDATE_SHA="8d7ea12bdc0733f6e153fa673df06e3d23bd2b8990c215eaddf2056f95945d53"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v145: Bespin 70/70 full reachability (standable floor doors, walkable under-lift tunnels, foot-tuck crate/ledge jumps, ceiling-skimming Force Jump, drop-across-gap + reserved vertical bridges, floor-door jump-detach) + under-bridge Force Jump/NF drop escape + continuous strafe-running & Force Speed with lethal-abyss catwalk guard + reactive-only Force Sight revert + FF spawn Saber over Bryar + airborne/proactive Bespin reactor escape & wider upper-deck triggers + out-of-LOS lift/choke sequencer mines (2026-11-28)",
+                    candidate_note="candidate v146: cross-stock-MP audit sweep across all 9 stock JK1 maps (m2/m4/m5/m10/m_boss15/m_boss17/c1/c2/c3) & all modes (FFA/1v1-TDM/2v2-TDM/CTF x Guns/Sabers x FF/NF) — Sabers-only mine gate, 2v2 cone/LOS/splash ally checks restoring hostile Force & Bowcaster, FF-ON Saber TK suppression + ally flank, teamNum==0 join-handshake guard, all-trap friendly re-check & hearing/thermal ally safety, hard-blocked lethal m5 fan sector & deterministic RunJump frame cap, Concussion primary/BOT_BREAK splash safety, CTF start-room crossingEntry/DeadEnd/pre-ready-fall fixes, 3-frame C2 lifts + C3/BGJ switch/step-off/timeout/noCall lift fixes, latched CTF standoff breaker, 16.5s sewer breath cap, CTF forcefields & elevated flag jump, BGJ 16/16 reachability, Bespin/m2 lethal-drop strafe guard, m10 NF water exits & 41/42 item anchoring, m2 45u forcefield reach + dry-land vent crouch (2026-11-29)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()
