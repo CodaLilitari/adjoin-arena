@@ -459,7 +459,7 @@ class BrainV2Tests(unittest.TestCase):
 
     def test_shipped_v3_elite_weights_decode_sha_and_c_parity(self):
         weights_path = REPO_ROOT / "bots/weights/red_tactics_v3_elite.txt"
-        expected = "852de6043e70d4344317bcbe0cc5f8c71351a37170b7a3faf5ebe35196fcc39c"
+        expected = "5966e126bd9102c9a3da2dc3317cb35b9ba02fdf4b813fe4aaf817a36b988d1d"
         model = load_model(weights_path, expected_sha256=expected)
         self.assertIsInstance(model, TacticsV3Model)
         info = inspect_model(model)

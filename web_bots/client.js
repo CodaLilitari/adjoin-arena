@@ -179,6 +179,7 @@
                      episode:env.JK_BOT_WEB_EPISODE,map:env.JK_BOT_WEB_MAP,maxPlayers:env.JK_BOT_WEB_MAX_PLAYERS,
                      model:env.JK_BOT_WEB_MODEL,sound:env.JK_BOT_WEB_SOUND,side:env.JK_BOT_FORCE_SIDE,
                      taunts:env.JK_BOT_TAUNTS,privateDuels:env.JK_BOT_PRIVATE_DUELS,hitRules:env.JK_BOT_WEB_HIT_RULES,
+                     noRender:env.JK_BOT_WEB_NO_RENDER==="1" && env.JK_BOT_WEB_ROLE!=="host" ? "1" : undefined,
                      saberColor:env.JK_BOT_WEB_SABER_COLOR,trace:env.JK_BOT_TRACE_FORCE==="1",
                      style:env.JK_BOT_FORCE_STYLE,thirdPerson:env.JK_BOT_WEB_THIRD_PERSON==="1",elite:true},
         jkRelayUrl:boot.relay || "ws://"+location.host+"/relay",

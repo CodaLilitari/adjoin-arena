@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v148.patch"
-CANDIDATE_SHA = "9387c728ceb5a86eda1d770f0dd13430933829029de12f3e0b6c0af9c15a2194"
+CANDIDATE=NATIVE/"candidate/candidate-v149.patch"
+CANDIDATE_SHA = "cf9ef1f0ee6908b4c9cb1b418d3367c13f35ab3b251f94ae58699b7d67f87400"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v148: Map Control, Tactical Geometry & Force Throw — map-size-aware 3-tier Force Throw + Lightning hybrid (Throw 0/L3 sparse <12 or <10% items, Throw 1/L2 moderate 12-24, Throw 2/L1 dense >=25; generic .jkl/sithWorld SITH_THING_DEBRIS inheritance scan, zero map-name checks, strict zero-waste debris/LOS/trajectory/intercept + 0.45 JKU TDM/CTF teammate-corridor safety check, SITHCOG_VALUE_FLOAT -1.0f Bot_ForceVictim fix, instant 0-mana cancel), strict zero full-HP +healthpack routing/pull/pursuit-anchor block (preserving Bacta/Shields/wounded-enemy medkit ambush), high-ground ledge anchor & strafe-snipe geometry control (0.55 JKU FALLDEATH backpedal guard), generic walkplayer spawn prediction with post-frag high-ground overwatch + spawn-to-gear exit choke mines + CTF carrier defender-cluster avoidance, lift-safe combat crest-peek crouch / 0.16-0.24s pulse duck-dodge / 2-tick FALLDEATH pixel-edge braking (strict cbt_duck vs nav dryDuck==0 separation), and exact jkSaber.c/weap_saber.cog 44.76deg 3D block-cone shoulder-wrap + thrust-clean Forward Quick-Combo & <=0.08s-gated 0.25-reach Standing Snap + active swing yaw-accel + Heavy FIRE2 windup snap (2026-11-30)",
+                    candidate_note="candidate v149: Always-Run Walkways, Cliff-Drop Strafe Guard, Joiner Zero-Render & Canon Yun Yellow Saber — human Always-Run retention across walkways, non-lethal step-downs, water-entry legs & one-sided ledges (refusing sprint only on imminent FALLDEATH/hazard pits or precision jump/lift lips, fixing slope/curb attach_flags skims & Bot_GuardGround sprint zeroing), continuous Force Speed across walkways/step-downs/water-entry/swim legs, general Bot_UnplannedCliffOrWaterDropEx (>0.38 JKU floor drop when !allowDrop or unplanned SITH_SECTOR_UNDERWATER entry from dry land) guarding combat lateral strafe, hg_anc ridge strafe, evade_steps, Bot_Move sidesteps & Bot_GroundCorridor plus 2-tick edg_brk crouch-brake at >0.55 JKU cliff / unplanned water slips (preserving allowDrop==1 & intentional swim routes and nav_dryDuck==0), plus JKWeb host-safe joiner-only JK_BOT_WEB_NO_RENDER=1 fast path & canon yellow saber MAT support (2026-11-30)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

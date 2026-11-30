@@ -147,7 +147,7 @@ class HostTests(unittest.IsolatedAsyncioTestCase):
             return await response.json()
         self.assertEqual(await send(), {"next": 2, "discarded": 1})
         self.assertIsNone(memory.snapshot())
-        line = ("BOT_EDGE_ATTEMPT name=Darth_Lilitari t=1.0 event=arrive from_key=aa to_key=bb "
+        line = ("BOT_EDGE_ATTEMPT name=Bot_Lilitari t=1.0 event=arrive from_key=aa to_key=bb "
                 "edge=1 dist_mm=600 dz_mm=400 from_water=0 to_water=0 dest_item=0 "
                 "base_cost_milli=1500 degree_from=2 degree_to=3")
         body.update(first=2, lines=[line, None, line])
@@ -174,7 +174,7 @@ class HostTests(unittest.IsolatedAsyncioTestCase):
                 return await result.json()
             self.assertFalse((await post("jan", "boot"))["navigation"])
             self.assertTrue((await post("lily", "boot"))["navigation"])
-            line = ("BOT_EDGE_ATTEMPT name=Darth_Lilitari t=1.0 event=arrive from_key=aa to_key=bb "
+            line = ("BOT_EDGE_ATTEMPT name=Bot_Lilitari t=1.0 event=arrive from_key=aa to_key=bb "
                     "edge=1 dist_mm=600 dz_mm=400 from_water=0 to_water=0 dest_item=0 "
                     "base_cost_milli=1500 degree_from=2 degree_to=3")
             self.assertEqual(await post("lily","navigation",first=1,lines=[line]), {"next":2,"discarded":0})
@@ -498,3 +498,70 @@ def Relay(*args): return None
             proc.stdin.close()
             await asyncio.wait_for(proc.wait(),5)
         self.assertNotIn(proof.encode(),await proc.stderr.read())
+
+    async def test_tactics_model_mounts_asset_and_boot_env_across_all_seat_roles(self):
+        import hashlib
+        game = self.root / "game"
+        engine = self.root / "engine"
+        weights = self.root / "v3.weights"
+        payload = b"RED_TACTICS_V3 24 32 8\n1 2 3\n"
+        weights.write_bytes(payload)
+        expected_sha = hashlib.sha256(payload).hexdigest()
+
+        # Default Host (tactics_model=None) leaves boot env and assets untouched.
+        default_res = await self.client.post("/engine/lily/boot", json={"instance": "a" * 32}, headers=self.auth)
+        self.assertEqual(default_res.status, 200)
+        default_boot = await default_res.json()
+        self.assertNotIn("ADJOIN_TACTICS_MODEL", default_boot["env"])
+        self.assertNotIn("ADJOIN_TACTICS_MODEL_SHA256", default_boot["env"])
+        self.assertTrue(all(a["path"] != serve.TACTICS_MEMFS_PATH for a in default_boot["assets"]))
+
+        # Invalid files (missing, directory, empty, NUL-byte, > 64 KB) are rejected cleanly.
+        for bad_name, bad_bytes in (("empty.txt", b""), ("nul.txt", b"abc\x00def"), ("big.txt", b"1" * 65537)):
+            bp = self.root / bad_name
+            bp.write_bytes(bad_bytes)
+            with self.assertRaises(ValueError):
+                serve.Host(game, engine, self.root / f"bad-{bad_name}", "Canyon_T", None, False,
+                           tactics_model=bp)
+        with self.assertRaises(ValueError):
+            serve.Host(game, engine, self.root / "bad-missing", "Canyon_T", None, False,
+                       tactics_model=self.root / "nonexistent.txt")
+        with self.assertRaises(ValueError):
+            serve.Host(game, engine, self.root / "bad-dir", "Canyon_T", None, False,
+                       tactics_model=self.root)
+
+        # Verify local (host+join), hosted, and external seats all serve the asset and env vars.
+        from types import SimpleNamespace
+        from web_bots.headless import HostedRoom
+        ext_spec = SimpleNamespace(seat="red", episode="JK1MP", level="m10.jkl", episode_file=None,
+                                   relay="ws://127.0.0.1:18080/relay", public=lambda: {"seat": "red"})
+        hosted_spec = HostedRoom("ws://127.0.0.1:18080/relay", "lily", 8, "m10.jkl", "Canyon_T")
+        cases = (
+            ("local", serve.Host(game, engine, self.root / "tm-local", "Canyon_T", None, False,
+                                 tactics_model=weights), ("lily", "jan")),
+            ("hosted", serve.Host(game, engine, self.root / "tm-hosted", "Canyon_T", None, False,
+                                  hosted=hosted_spec, tactics_model=weights), ("lily",)),
+            ("external", serve.Host(game, engine, self.root / "tm-ext", "Canyon_T", None, False,
+                                    external=ext_spec, tactics_model=weights), ("red",)),
+        )
+        from aiohttp.test_utils import TestClient, TestServer
+        for tag, h, seats in cases:
+            self.addCleanup(h.close)
+            cli = TestClient(TestServer(h.app(), host="127.0.0.1"))
+            await cli.start_server()
+            h.set_port(cli.server.port)
+            try:
+                for ident in seats:
+                    hdr = {"Authorization": "Bearer " + h.tokens[ident]}
+                    res = await cli.post(f"/engine/{ident}/boot", json={"instance": "b" * 32}, headers=hdr)
+                    self.assertEqual(res.status, 200, tag)
+                    b = await res.json()
+                    self.assertEqual(b["env"]["ADJOIN_TACTICS_MODEL"], "/jk1/persist/red_tactics_v3_elite.txt")
+                    self.assertEqual(b["env"]["ADJOIN_TACTICS_MODEL_SHA256"], expected_sha)
+                    matches = [a for a in b["assets"] if a["path"] == "/jk1/persist/red_tactics_v3_elite.txt"]
+                    self.assertEqual(len(matches), 1)
+                    ares = await cli.get(matches[0]["url"], headers=hdr)
+                    self.assertEqual(ares.status, 200)
+                    self.assertEqual(await ares.read(), payload)
+            finally:
+                await cli.close()

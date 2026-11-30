@@ -68,7 +68,7 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
         return {ok:true,json:async()=>({next:request.first+request.lines.length,discarded:1})};
       }
       if(url.endsWith("/boot")) return {ok:true,json:async()=>({mod:true,navigation,assets:[{path:"/jk1/resource/Res2.gob"}],
-        env:{JK_BOT_LILY:adaptive ? "1" : "0",JK_BOT_WEB_NAME:"Darth_Lilitari",JK_BOT_WEB_MODEL:"dlil.3do",JK_BOT_WEB_SOUND:"dlil.snd",
+        env:{JK_BOT_LILY:adaptive ? "1" : "0",JK_BOT_WEB_NAME:"Bot_Lilitari",JK_BOT_WEB_MODEL:"dlil.3do",JK_BOT_WEB_SOUND:"dlil.snd",
              JK_BOT_WEB_NF_SABER_ENTRY:entry ? "1" : undefined,
              JK_BOT_WEB_HIT_RULES:mode === "ff-sabers" ? "hit-what-you-see" : undefined,
              JK_BOT_WEB_MODE:mode,JK_BOT_WEB_ROOM:"Canyon",JK_BOT_WEB_ROLE:"host",JK_BOT_FORCE_SIDE:"dark",JK_BOT_FORCE_STYLE:"competitive",JK_BOT_WEB_THIRD_PERSON:"1"}})};
