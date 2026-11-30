@@ -50,11 +50,11 @@
     },
     "bin/bots-jkweb/openjkdf2.js": {
       "mode": 420,
-      "sha256": "f8342174e095a631843bd74e45d639ff51612448b75efa1e19630213a2304085"
+      "sha256": "85c2489a581acc5e4d656f0809ebabd98802c72798d66794083f098cb09decdf"
     },
     "bin/bots-jkweb/openjkdf2.wasm": {
-      "mode": 493,
-      "sha256": "829999514fe6683fa147dcd385f4081114930c500823537d8dd9a9113634ba0c"
+      "mode": 420,
+      "sha256": "7c8766a02b3bd75d1a77438a3ec3ec7a2600504618959b61be9204949a75ff8d"
     },
     "bin/bots-linux-x86_64/jk-bot-client": {
       "mode": 493,
@@ -3650,7 +3650,7 @@
     },
     "web_bots/BUILD.json": {
       "mode": 420,
-      "sha256": "f0c52394580740e2b51e82fdfb1eaa6ad739f55deb7c9e1106befaab9b19e186"
+      "sha256": "d13f1f7838eaa0d2932e9c776f640dfc2fd329b968b9062391aa363db90c1e71"
     },
     "web_bots/README.md": {
       "mode": 420,
@@ -3770,7 +3770,7 @@
     },
     "web_bots/engine-relink.tar.gz": {
       "mode": 420,
-      "sha256": "67907ac6412bb52942bd16a4f5affad423e7c2e4dd86a48e2e793a619043f6e9"
+      "sha256": "92a0489e131d25efff739729117f6d24ce7754644fb4e15cf86e02a09316c850"
     },
     "web_bots/engine.patch": {
       "mode": 420,
@@ -3778,7 +3778,7 @@
     },
     "web_bots/engine_patches.py": {
       "mode": 420,
-      "sha256": "6e784b1e99cebdc1458682b51b2b55ee708a8c5d9019b4e5b4e4204007bb3a29"
+      "sha256": "ce5d467c535ce839be71a1d8b9259b42b89d8fe65a7d060d0ce24066d06b5492"
     },
     "web_bots/external-room.patch": {
       "mode": 420,
@@ -3831,6 +3831,10 @@
     "web_bots/pickup-owner.patch": {
       "mode": 420,
       "sha256": "2c61a388838d6ff56fac9c2c483745294f51e3d25000aa6128c82fe9ac26b383"
+    },
+    "web_bots/rdcache-fps-opt.patch": {
+      "mode": 420,
+      "sha256": "a1ed0e7a44af2edd7c3cfc486ee467cb08fff9e5ef3c49019f1d6ebaa6f3e0d9"
     },
     "web_bots/saber-combat.patch": {
       "mode": 420,
