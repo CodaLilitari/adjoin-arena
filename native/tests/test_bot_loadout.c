@@ -68,7 +68,39 @@ int main(void)
         }
         ++cases;
     }
-    puts("Bot loadout: 54 legal rank/side/style combinations and invalid inputs passed.");
+    /* v148 map-size-aware hybrid Force Throw + Lightning loadout:
+       - Tier 0 (debris < 12 or debris*10 < items): Throw 0 + Lightning 3
+       - Tier 1 (12 <= debris < 25 and debris*10 >= items): Throw 1 + Lightning 2
+       - Tier 2 (debris >= 25 and debris*10 >= items): Throw 2 + Lightning 1 */
+    assert(jkBotLoadout_ThrowTier(0, 42)==0);
+    assert(jkBotLoadout_ThrowTier(4, 115)==0);
+    assert(jkBotLoadout_ThrowTier(11, 30)==0);
+    assert(jkBotLoadout_ThrowTier(15, 200)==0); /* sparse on huge map */
+    assert(jkBotLoadout_ThrowTier(13, 60)==1);
+    assert(jkBotLoadout_ThrowTier(15, 50)==1);
+    assert(jkBotLoadout_ThrowTier(20, 70)==1);
+    assert(jkBotLoadout_ThrowTier(25, 70)==2);
+    assert(jkBotLoadout_ThrowTier(31, 60)==2);
+    assert(jkBotLoadout_ThrowTier(59, 16)==2);
+    for (int tier=0; tier<=2; ++tier) for (int rank=0; rank<=8; ++rank) for (int dark=0; dark<=1; ++dark) {
+        assert(jkBotLoadout_PlanEx(rank,dark,JKBOT_STYLE_COMPETITIVE,tier,&p));
+        int spent=0;
+        for (int bin=0; bin<35; ++bin) {
+            assert(p.stars[bin]>=0 && p.stars[bin]<=4);
+            spent+=p.stars[bin];
+        }
+        assert(spent==rank*3 && p.unspent==0);
+        if (dark && rank==8) {
+            assert(p.stars[21]==4 && p.stars[22]==4 && p.stars[23]==1 && p.stars[24]==4);
+            assert(p.stars[31]==4 && p.stars[33]==4);
+            assert(p.stars[30]==tier && p.stars[32]==3-tier);
+        } else if (!dark) {
+            jkBotLoadout p0;
+            assert(jkBotLoadout_PlanEx(rank,dark,JKBOT_STYLE_COMPETITIVE,0,&p0));
+            for (int bin=0; bin<35; ++bin) assert(p.stars[bin]==p0.stars[bin]);
+        }
+    }
+    puts("Bot loadout: 54 legal rank/side/style combinations, 3-tier hybrid Throw+Lightning PlanEx, and invalid inputs passed.");
     assert(cases==54);
     return 0;
 }

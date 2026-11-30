@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v147.patch"
-CANDIDATE_SHA = "fe1540d3961a07856168596e76dccb481314184e530858546ed8202952db53ce"
+CANDIDATE=NATIVE/"candidate/candidate-v148.patch"
+CANDIDATE_SHA = "9387c728ceb5a86eda1d770f0dd13430933829029de12f3e0b6c0af9c15a2194"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v147: Superhuman Terminator Combat & Competitive FF Metas — stock-legal Rank-8 Light (Jump 4, Speed 4, Pull 4, Absorb 4, Healing 4, Blinding 3, Seeing 1) & Dark (Jump 4, Speed 4, Pull 4, Grip 4, Destruction 4, Lightning 3, Seeing 1) loadouts, proactive Protection/Absorb/anti-Seeing Blinding/Lightning, true INPUT_FUNC_USESKILL Super-Grip with simultaneous Saber/kite-gun punish & magseal/Absorb detection, full Rail+Concussion floor/9-dir-wall/corner/landing-spot/ring-out splash & sticky Rail FIRE2, doorframe left-strafe/0.25s-swap & alt-beam/reactionUntil/ST-burst fixes, 360-degree incoming-projectile evasion (explosive jump + bolt sidestep + Force-proj Absorb), Saber-rusher diagonal kite to 3600deg/s mid-air 180 snap-blast, sound-driven choke pre-fire, Pull disarm-steal, Saber 0x2000 guard-bait & overhead jump-slash, and deterministic respawn-timer 4.0s pre-routing (2026-11-29)",
+                    candidate_note="candidate v148: Map Control, Tactical Geometry & Force Throw — map-size-aware 3-tier Force Throw + Lightning hybrid (Throw 0/L3 sparse <12 or <10% items, Throw 1/L2 moderate 12-24, Throw 2/L1 dense >=25; generic .jkl/sithWorld SITH_THING_DEBRIS inheritance scan, zero map-name checks, strict zero-waste debris/LOS/trajectory/intercept + 0.45 JKU TDM/CTF teammate-corridor safety check, SITHCOG_VALUE_FLOAT -1.0f Bot_ForceVictim fix, instant 0-mana cancel), strict zero full-HP +healthpack routing/pull/pursuit-anchor block (preserving Bacta/Shields/wounded-enemy medkit ambush), high-ground ledge anchor & strafe-snipe geometry control (0.55 JKU FALLDEATH backpedal guard), generic walkplayer spawn prediction with post-frag high-ground overwatch + spawn-to-gear exit choke mines + CTF carrier defender-cluster avoidance, lift-safe combat crest-peek crouch / 0.16-0.24s pulse duck-dodge / 2-tick FALLDEATH pixel-edge braking (strict cbt_duck vs nav dryDuck==0 separation), and exact jkSaber.c/weap_saber.cog 44.76deg 3D block-cone shoulder-wrap + thrust-clean Forward Quick-Combo & <=0.08s-gated 0.25-reach Standing Snap + active swing yaw-accel + Heavy FIRE2 windup snap (2026-11-30)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

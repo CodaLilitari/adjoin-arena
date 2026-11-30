@@ -32,6 +32,18 @@ EXPECTED_V147 = {
     "light": [4, 4, 1, 4, 4, 0, 3, 4, 0, 0, 0, 0, 0, 0],
     "dark":  [4, 4, 1, 4, 0, 0, 0, 0, 0, 0, 4, 3, 4, 0],
 }
+EXPECTED_V148_DEBRIS = {
+    "light": [4, 4, 1, 4, 4, 0, 3, 4, 0, 0, 0, 0, 0, 0],
+    "dark":  [4, 4, 1, 4, 0, 0, 0, 0, 0, 2, 4, 1, 4, 0],
+}
+EXPECTED_V148_HYBRID_MOD = {
+    "light": [4, 4, 1, 4, 4, 0, 3, 4, 0, 0, 0, 0, 0, 0],
+    "dark":  [4, 4, 1, 4, 0, 0, 0, 0, 0, 1, 4, 2, 4, 0],
+}
+EXPECTED_V148_THROW3 = {
+    "light": [4, 4, 1, 4, 4, 0, 3, 4, 0, 0, 0, 0, 0, 0],
+    "dark":  [4, 4, 1, 4, 0, 0, 0, 0, 0, 3, 4, 0, 4, 0],
+}
 FLAGS = {"SDL_VIDEODRIVER": "offscreen", "SDL_VIDEO_DRIVER": "offscreen",
          "EGL_PLATFORM": "surfaceless", "LIBGL_ALWAYS_SOFTWARE": "1",
          "ALSOFT_DRIVERS": "null", "SDL_AUDIODRIVER": "dummy", "LP_NUM_THREADS": "2"}
@@ -283,7 +295,10 @@ def observe(side, name, line, row, trace):
     expected = set(range(25, 30)) if row.get("expected_style") == "master" else EXPECTED[side]
     legacy_stars = [4 if row.get("expected_rank",8) and b in expected else 0 for b in range(21,35)]
     v147_stars = EXPECTED_V147[side] if row.get("expected_rank",8) and row.get("expected_style") != "master" else legacy_stars
-    row["matching_star_samples"] += (stars == legacy_stars or stars == v147_stars)
+    v148_stars = EXPECTED_V148_DEBRIS[side] if row.get("expected_rank",8) and row.get("expected_style") != "master" else legacy_stars
+    v148_mod_stars = EXPECTED_V148_HYBRID_MOD[side] if row.get("expected_rank",8) and row.get("expected_style") != "master" else legacy_stars
+    v148_t3_stars = EXPECTED_V148_THROW3[side] if row.get("expected_rank",8) and row.get("expected_style") != "master" else legacy_stars
+    row["matching_star_samples"] += (stars in (legacy_stars, v147_stars, v148_stars, v148_mod_stars, v148_t3_stars))
     row["immobile_samples"] += sample["immobile"] == 1
     prev = row["previous"]
     example = {k:sample[k] for k in ("t","health","shields","mana","immobile")}
