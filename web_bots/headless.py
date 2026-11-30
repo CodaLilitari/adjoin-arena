@@ -64,6 +64,8 @@ class HostedRoom:
     room: str
     episode: str = "JK1MP"
     episode_file: Path | None = None
+    score_limit: int = 0
+    cycle_maps: bool = False
 
     @cached_property
     def content_identity(self):
@@ -72,7 +74,10 @@ class HostedRoom:
 
     def public(self):
         return {"relay": self.relay, "seat": self.seat, "max_players": self.max_players,
-                "episode": self.episode, "map": self.level, "room": self.room, "netcode": 2, **self.content_identity}
+                "episode": self.episode, "map": self.level, "room": self.room, "netcode": 2,
+                **({"score_limit": self.score_limit} if self.score_limit else {}),
+                **({"cycle_maps": True} if self.cycle_maps else {}),
+                **self.content_identity}
 
 
 def parse_seats(text, *, host_seat=None, max_players=None):
@@ -338,13 +343,15 @@ class Launcher:
             try:
                 if a.command == "host":
                     archive = episode_file(a.data, a.episode, a.map, a.episode_gob)
-                    hosted = HostedRoom(a.relay, a.host_seat, a.max_players, a.map, a.room_name, a.episode, archive)
+                    hosted = HostedRoom(a.relay, a.host_seat, a.max_players, a.map, a.room_name, a.episode, archive,
+                                        score_limit=a.score_limit, cycle_maps=a.cycle_maps)
                     host = Host(a.data, a.engine_dir, self.run / a.host_seat, a.room_name, a.model_gob, a.companion_chat, a.mode,
                                 practice_rate=a.practice_rate,
                                 adaptive_lily=a.adaptive_lily and a.host_seat == "lily", hosted=hosted,
                                 red_sabers=a.red_sabers, taunts=not a.no_taunts, private_duels=a.private_duels,
                                 hit_rules=a.hit_rules, nf_saber_entry=a.nf_saber_entry,
-                                tactics_model=a.tactics_model)
+                                tactics_model=a.tactics_model,
+                                score_limit=a.score_limit, cycle_maps=a.cycle_maps)
                     self.manifest["hosted"] = hosted.public()
                     self.manifest["hosted"]["requested_hit_rules"] = a.hit_rules
                     await self.add_host(a.host_seat, host, "host")
@@ -377,7 +384,9 @@ class Launcher:
                     duration = dict(game_seconds=game_seconds, wall_timeout_seconds=watchdog)
                 self.log(event="playing", manifest=str(self.run / "headless.json"), **duration)
                 watch = (a.host_seat if a.command == "host" else None) if a.exit_on_drop else None
-                await self.pump(time.monotonic() + watchdog, browser=browser, watch_seat=watch, game_seconds=game_seconds)
+                drop_grace = 90.0 if (a.command == "host" and a.cycle_maps) else 20.0
+                await self.pump(time.monotonic() + watchdog, browser=browser, watch_seat=watch,
+                                drop_grace=drop_grace, game_seconds=game_seconds)
                 for ident, seat in self.seats.items():
                     with contextlib.suppress(Exception):
                         await seat["page"].screenshot(path=str(self.run / (ident + "-final.png")), timeout=5000)
@@ -455,6 +464,10 @@ def build_parser():
     host.add_argument("--mode", choices=ARENA_MODES, default="ff-guns", help="ff-guns hosts Jedi rank 8 (full Force).")
     host.add_argument("--private-duels", action="store_true", help="Allow ordinary JKWeb saber challenges in this hosted free-for-all.")
     host.add_argument("--hit-rules", choices=HIT_RULES, default="classic", help="Host's JKWeb hit registration rule (default: classic).")
+    host.add_argument("--score-limit", type=int, default=0,
+                      help="Optional kill/score limit per map (0 = no limit, 1..999 = stock MULTIMODEFLAG_SCORELIMIT).")
+    host.add_argument("--cycle-maps", action="store_true",
+                      help="Advance to the next map in the episode when a limit is hit instead of ending after one map.")
     host.add_argument("--practice-rate", type=int, choices=(1, 2, 4),
                       help="Run a private fixed-step practice engine at 1×, 2× or 4× on a loopback relay.")
     host.add_argument("--public-room", action="store_true",
@@ -487,6 +500,8 @@ def validate(args, parser):
                                  "reports matches to its leaderboard. Add --public-room to confirm.")
             if not 2 <= args.max_players <= 16:
                 raise ValueError("--max-players must be 2..16.")
+            if not 0 <= args.score_limit <= 999:
+                raise ValueError("--score-limit must be 0..999.")
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,31}", args.room_name):
                 raise ValueError("--room-name: 1..31 letters, digits, _ or -.")
             args.episode = args.episode or (args.episode_gob.stem if args.episode_gob else "JK1MP")

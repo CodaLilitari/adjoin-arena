@@ -14,7 +14,7 @@ BOT_OBJ = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
 GUI_MP_OBJ = "CMakeFiles/sith_engine.dir/src/Gui/jkGUIMultiplayer.c.o"
 C3_DOOR_PATCH = HERE / "c3-door-access.patch"
 UNIFIED_PATCH = HERE / "unified-v150.patch"
-UNIFIED_PATCH_SHA = "a96960a4baf3bf6bec3d540cd55af4925ecd2dd4455c2f1f11b96bd08900f2e5"
+UNIFIED_PATCH_SHA = "b2652fdf86b26aad34a00aeaad2685bd3865213da9ad90e687a9aa2541bc7059"
 
 
 def digest(path: Path) -> str:

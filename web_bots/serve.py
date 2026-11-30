@@ -218,14 +218,24 @@ class Host:
     def __init__(self, data, engine, runtime, room, model, chat, mode="ff-guns", *, adaptive_lily=False, external=None,
                  hosted=None, red_sabers=("lily",), taunts=True, private_duels=False, learn_navigation=True,
                  practice_rate=None, hit_rules=None, nf_saber_entry=False, joiner_no_render=False,
-                 tactics_model=None):
+                 tactics_model=None, score_limit=0, cycle_maps=False):
         if mode not in ARENA_MODES:
             raise ValueError("Unknown arena mode. Choose one of " + ", ".join(ARENA_MODES) + ".")
         if external and hosted:
             raise ValueError("A seat either joins a listed room or hosts one.")
         if hit_rules is not None and (external or hit_rules not in HIT_RULES):
             raise ValueError("Only a host can select Classic or Hit what you see.")
+        if type(score_limit) is not int or not 0 <= score_limit <= 999:
+            raise ValueError("score_limit must be an integer 0..999.")
+        eff_score_limit = score_limit if score_limit else (getattr(hosted, "score_limit", 0) if hosted else 0)
+        if type(eff_score_limit) is not int or not 0 <= eff_score_limit <= 999:
+            raise ValueError("score_limit must be an integer 0..999.")
+        eff_cycle_maps = bool(cycle_maps or (getattr(hosted, "cycle_maps", False) if hosted else False))
+        if external and (eff_score_limit or eff_cycle_maps):
+            raise ValueError("Only a host can select score_limit or cycle_maps.")
         self.hit_rules = None if external else hit_rules or "classic"
+        self.score_limit = eff_score_limit
+        self.cycle_maps = eff_cycle_maps
         self.nf_saber_entry = nf_saber_entry
         self.joiner_no_render = bool(joiner_no_render)
         self.mode = mode
@@ -460,6 +470,8 @@ class Host:
                 "JK_BOT_TAUNTS":"1" if self.taunts else "0",
                 "JK_BOT_PRIVATE_DUELS":"1" if self.private_duels and not self.external and role=="host" else "0",
                 **({"JK_BOT_WEB_HIT_RULES":self.hit_rules} if self.hit_rules and role=="host" else {}),
+                **({"JK_BOT_WEB_SCORE_LIMIT":str(self.score_limit)} if self.score_limit and not self.external and role=="host" else {}),
+                **({"JK_BOT_WEB_CYCLE_MAPS":"1"} if self.cycle_maps and not self.external and role=="host" else {}),
                 **({"JK_BOT_WEB_NF_SABER_ENTRY":"1"} if self.nf_saber_entry else {}),
                 **({"JK_BOT_LILY":"1"} if self.hub.bots[ident].adaptive_lily else {}),
                 **({"JK_BOT_WEB_EPISODE":self.external.episode,"JK_BOT_WEB_MAP":self.external.level} if self.external else {}),
@@ -712,7 +724,7 @@ async def serve(args):
     host=Host(args.data,args.engine_dir,run,args.room,args.model_gob,args.companion_chat,mode=args.mode,
               adaptive_lily=args.adaptive_lily, taunts=not args.no_taunts, private_duels=args.private_duels,
               hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry,
-              tactics_model=args.tactics_model)
+              tactics_model=args.tactics_model, score_limit=args.score_limit, cycle_maps=args.cycle_maps)
     runner=web.AppRunner(host.app(),access_log=None,shutdown_timeout=1.)
     proc=drain=None
     try:
@@ -784,6 +796,8 @@ def main(argv=None):
     p.add_argument("--private-duels",action="store_true",help="Allow JKWeb's private saber challenges on this hosted free-for-all.")
     p.add_argument("--nf-saber-entry", action="store_true", help=NF_SABER_ENTRY_HELP)
     p.add_argument("--hit-rules", choices=HIT_RULES, default="classic", help="Host's JKWeb hit registration rule (default: classic).")
+    p.add_argument("--score-limit", type=int, default=0, help="Optional kill/score limit per map (0 = no limit, 1..999).")
+    p.add_argument("--cycle-maps", action="store_true", help="Advance to the next map in the episode when a limit is hit.")
     p.add_argument("--companion-chat",action="store_true")
     args=p.parse_args(argv)
     if args.relay_child:
@@ -791,6 +805,8 @@ def main(argv=None):
         return
     if args.data is None or args.relay_script is None or not 0<=args.port<=65535:
         p.error("Supply --data, --relay-script and a valid port.")
+    if not 0<=args.score_limit<=999:
+        p.error("--score-limit must be 0..999.")
     async def run():
         loop=asyncio.get_running_loop()
         task=asyncio.current_task()

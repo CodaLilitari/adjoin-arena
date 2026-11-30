@@ -37,6 +37,13 @@ class Validation(unittest.TestCase):
         self.assertFalse(hasattr(join, "private_duels"))
         self.assertFalse(hasattr(join, "hit_rules"))
         self.assertEqual(args.hit_rules, "classic")
+        self.assertEqual(args.score_limit, 0)
+        self.assertFalse(args.cycle_maps)
+        self.assertFalse(hasattr(join, "score_limit"))
+        self.assertFalse(hasattr(join, "cycle_maps"))
+        cycled = self.parse("host", "--relay", LOCAL, "--score-limit", "100", "--cycle-maps", *self.common())
+        self.assertEqual(cycled.score_limit, 100)
+        self.assertTrue(cycled.cycle_maps)
         hwys = self.parse("host", "--relay", LOCAL, "--hit-rules", "hit-what-you-see", *self.common())
         self.assertEqual(hwys.hit_rules, "hit-what-you-see")
         self.assertFalse(args.nf_saber_entry or join.nf_saber_entry)
@@ -80,6 +87,7 @@ class Validation(unittest.TestCase):
     def test_local_host_and_bad_values(self):
         self.assertEqual(self.parse("host", "--relay", LOCAL, *self.common()).seat_list, ["red", "lilivane"])
         for extra in (["--max-players", "1"], ["--max-players", "17"], ["--map", "../x.jkl"],
+                      ["--score-limit", "-1"], ["--score-limit", "1000"],
                       ["--room-name", "has space"], ["--adaptive-lily", "--host-seat", "red", "--seats", "biddy"]):
             with self.subTest(extra=extra), self.assertRaises(SystemExit):
                 self.parse("host", "--relay", LOCAL, *self.common(), *extra)
@@ -141,9 +149,47 @@ class HostedSeat(unittest.TestCase):
                     env = (await res.json())["env"]
                     self.assertEqual("JK_BOT_WEB_NO_RENDER" in env, want_no_render)
                     self.assertEqual(env["JK_BOT_WEB_SABER_COLOR"], want_saber)
+                    self.assertNotIn("JK_BOT_WEB_SCORE_LIMIT", env)
+                    self.assertNotIn("JK_BOT_WEB_CYCLE_MAPS", env)
             finally:
                 await cli.close()
         asyncio.run(check_no_render())
+
+        # --score-limit and --cycle-maps emit env ONLY on the host seat and validate bounds.
+        self.assertNotIn("score_limit", hosted.public())
+        self.assertNotIn("cycle_maps", hosted.public())
+        cycled_room = H.HostedRoom(LOCAL, "lily", 12, "m10.jkl", "Canyon_C", score_limit=100, cycle_maps=True)
+        self.assertEqual(cycled_room.public()["score_limit"], 100)
+        self.assertIs(cycled_room.public()["cycle_maps"], True)
+        cycled_host = Host(data, engine, root / "run4", "Canyon_C", None, False, hosted=cycled_room)
+        self.addCleanup(cycled_host.close)
+        cycled_arena = Host(data, engine, root / "run5", "Canyon_C", None, False, score_limit=100, cycle_maps=True)
+        self.addCleanup(cycled_arena.close)
+        async def check_score_cycle():
+            for h, expected in (
+                (cycled_host, (("lily", "100", "1"),)),
+                (cycled_arena, (("lily", "100", "1"), ("jan", None, None))),
+            ):
+                cli = TestClient(TestServer(h.app(), host="127.0.0.1"))
+                await cli.start_server()
+                h.set_port(cli.server.port)
+                try:
+                    for ident, want_score, want_cycle in expected:
+                        res = await cli.post(f"/engine/{ident}/boot", json={"instance": "d" * 32},
+                                             headers={"Authorization": "Bearer " + h.tokens[ident]})
+                        env = (await res.json())["env"]
+                        self.assertEqual(env.get("JK_BOT_WEB_SCORE_LIMIT"), want_score)
+                        self.assertEqual(env.get("JK_BOT_WEB_CYCLE_MAPS"), want_cycle)
+                finally:
+                    await cli.close()
+        asyncio.run(check_score_cycle())
+        with self.assertRaises(ValueError):
+            Host(data, engine, root / "run6", "Canyon_C", None, False, score_limit=1000)
+        with self.assertRaises(ValueError):
+            Host(data, engine, root / "run7", "Canyon_C", None, False,
+                 external=SimpleNamespace(seat="red", episode="JK1MP", level="m10.jkl", episode_file=None,
+                                          relay=LOCAL, public=lambda: {}),
+                 score_limit=100)
 
         # --tactics-model CLI flag parses on both host & join and validates <= 64 KB regular files.
         from web_bots.headless import build_parser, validate

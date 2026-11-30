@@ -31,12 +31,12 @@ All hashes below were verified bit-exact across two independent builds (native G
 | Native `v150` `jk-bot-client` (bit-exact across 2 independent builds, `9,186,656` B) | `d809e5fdbf9f36883442660bdc495be13963cd014fbb978757064931cbcc16be` |
 | `bots/weights/red_tactics_v3_elite.txt` (unchanged `v149` V3 weights, `5,121` B) | `5966e126bd9102c9a3da2dc3317cb35b9ba02fdf4b813fe4aaf817a36b988d1d` |
 | `bots/weights/red_tactics_v3_elite.meta.json` | `b512c4b560ae2b453d05da526b13f3a4e816044f3b7e2c7a48be21c1e96cceca` |
-| `web_bots/candidate/unified-v150.patch` (`17` files incl. `red_tactics_v2.inc`, zero `.orig`, `12,469` lines) | `a96960a4baf3bf6bec3d540cd55af4925ecd2dd4455c2f1f11b96bd08900f2e5` |
-| `web_bots/candidate/build_unified_v150.py` (relinks PR #8 `rdCache` archive `92a0489e…`) | `ea0fba91e67f6f1365a4987c9fa7cb78ff8a520e1dc9faee20fb4c2a837ed829` |
-| JKWeb WASM `jkBot.c.o` (Emscripten `6.0.12`, bit-exact across 2 builds) | `129004826948798362869a323c5fd9fe8480648bafbc34e598895ab220b50318` |
-| JKWeb WASM `jkGUIMultiplayer.c.o` (Emscripten `6.0.12`, bit-exact across 2 builds) | `87888591d7e55e894df397de07a231cbca14de7bcabb88d6334751a0fdb9593d` |
-| JKWeb WASM `openjkdf2.wasm` (Emscripten `6.0.12`, bit-exact, `4,339,558` B) | `76ee159e1c34165af999bfc5db1457f246a4810fa5ae75906359bc57c7dc1884` |
-| JKWeb WASM `openjkdf2.js` (Emscripten `6.0.12`, bit-exact, `573,024` B) | `02050c6c0698c744626486f2db36fc662fd7a34d5d03cf29fcbdffe08b6cde7d` |
+| `web_bots/candidate/unified-v150.patch` (`17` files incl. `red_tactics_v2.inc`, zero `.orig`, `12,545` lines) | `b2652fdf86b26aad34a00aeaad2685bd3865213da9ad90e687a9aa2541bc7059` |
+| `web_bots/candidate/build_unified_v150.py` (relinks PR #8 `rdCache` archive `92a0489e…`) | `c575295e85974d95caeb0faf51e596d6702627cdaf751c2ba48e82b9ba7c9c6f` |
+| JKWeb WASM `jkBot.c.o` (Emscripten `6.0.12`, bit-exact across 2 builds) | `58580ff421ed6d93ae3e4e93baa219822860975d6bb3a2cbe1e69cb62cc01f0a` |
+| JKWeb WASM `jkGUIMultiplayer.c.o` (Emscripten `6.0.12`, bit-exact across 2 builds) | `6893c5c09b84fd58677c61a7f4d56046a5d79815faf2314a44dc44ae737a18a4` |
+| JKWeb WASM `openjkdf2.wasm` (Emscripten `6.0.12`, bit-exact, `4,340,319` B) | `b6d16d6de56027d0aee716412590521795138f1e9f9f0f4675789260afbe40a8` |
+| JKWeb WASM `openjkdf2.js` (Emscripten `6.0.12`, bit-exact, `573,024` B) | `307e1bc1a7870f5b75271afe154f17eae171e80da495e9ee0459741d567d1c14` |
 | `native/tests/run_v150_unit_tests.py` (4-fix standalone `v150` C unit suite) | `c03dc353945623d67507c87d212c0983915c55dcf64eb9bd317174f15afacc39` |
 
 ## Development H2H (`12/12` Native) & 4-Seat `60s` Live JKWeb Benchmark
@@ -47,6 +47,13 @@ All hashes below were verified bit-exact across two independent builds (native G
 - **60s 4-Seat Local JKWeb `m10.jkl` Benchmark (`lily,t800,jan,yun`, RTX 5070 Ti + Joiner Zero-Render + `--tactics-model`)**:
   - **`60.0s` game in `60.14s` wall (`0.998×`)**, locked **`58–60 FPS`** across all 4 seats (`dt_med = 0.017s`, `dt_max = 0.017–0.018s`, **`0` frames `> 36 ms`**), `4/4` V3 `ready` (`5966e126…`), crisp 3D `lily-final.png` (`640×360`, `99.9%` non-black) + canon yellow `Bot_Yun` saber.
   - **`0` loaded-heavy saber guards**, **`92.5%` mean on-foot `run%`** (`lily 86.0%, t800 94.4%, jan 92.7%, yun 96.8%`, **`+4.6 pp` over `v149`**), **`0` `still_10s` across all 4 seats**, rolling RunJump `2→159` `1/1` (`ok=1`), and live WASM loose-weapon catches (`+fpconcrifle:caught`, mid-combat `+fpcrossbow:caught:tgt=1`, `+fprepeatergun:caught`).
+- **JKWeb Host `--score-limit` & `--cycle-maps` Multi-Map Rotation (`web_bots/headless.py`, `web_bots/serve.py`, `web_bots/client.js`, WASM `jkGUIMultiplayer.c` & `jkBot.c`)**:
+  - Added optional host-only `--score-limit` (`0..999`, default `0`, setting stock `MULTIMODEFLAG_SCORELIMIT` & `sithNet_scorelimit`) and `--cycle-maps` (default `False`, clearing `MULTIMODEFLAG_SINGLE_LEVEL` so stock `JK1MP`/`JK1CTF` episodes loop continuously, and raising `headless.py` `pump()` `drop_grace` from `20s → 90s` across the stock `30s` `jkGuiMultiTally` scoreboard). Defaults emit zero extra env vars (100% backwards-compatible).
+  - Hardened WASM map transitions against `dlmalloc` `SithWorld*` pointer reuse (`webBotSectors`, `webBotMap`, `webBotLastGameMs` + `bot.worldSectors`/`bot.worldMap`) and reset all `bot.now`-relative timers, dangling `botUseSurface`/`botUseThing` pointers, and `redV2` logging state inside `jkBot_OnJoined()`.
+  - **Live 4-Seat Local JKWeb E2E Cycle Proof (`--score-limit 2 --cycle-maps`, `--hit-rules hit-what-you-see`, `lily,t800,jan,yun`, `150s` wall)**:
+    - `BOT_WEB_HOST netcode=2 episode=JK1MP map=m10.jkl seats=8 mode=ff-guns rank=8 score_limit=2 cycle_maps=1`
+    - All 4 seats played through **3 maps in one continuous session (`m10.jkl → m_boss15.jkl → m_boss17.jkl`, `world_epoch` `1 → 2 → 3`)** with **0 crashes, 0 dropped seats, 0 false `watch_seat_dropped`, 0 browser errors, and 0 loaded-heavy saber guards**.
+    - All 4 seats reset scores to `0` on each new map, rebuilt nav graphs cleanly (`m_boss15.jkl` `16/16` items on `lily`/`t800`/`yun`, `15/15` anchored on `jan`), ran locked at `58.8–62.5 FPS` (`dt_max = 0.017s`), and rendered crisp 3D on map 3 (`lily-final.png`, `640×360`, `99.9%` non-black, `316 KB`).
 
 ## Independent 4-Auditor Sign-Off (`31/31` Matches vs Frozen `v149+V3`)
 
