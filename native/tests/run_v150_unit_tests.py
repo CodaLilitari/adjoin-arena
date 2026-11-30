@@ -232,7 +232,7 @@ static struct {
 static struct {
     int ctf, objective;
     int minePhase, thermalPhase, breakPhase;
-    int runFrom, runTo, runPhase, runActive, runFlight, runSalvage, runAir, runLogged, runHeld, runCount, runWeaveSide;
+    int runFrom, runTo, runPhase, runActive, runFlight, runSalvage, runAir, runLogged, runHeld, runCount, runWeaveSide, runUpgradedForce;
     flex_t runSeen, runUntil, runRelease, runHealth, waitUntil;
     flex_t combatJumpUntil, jumpUntil, waterExitUntil;
     int forceJumpPending, seekingSurface;
@@ -337,6 +337,14 @@ static void Bot_BrainWeapon(SithThing *self, int cur, int chosen, flex_t score, 
 static int Bot_NearLethalDropDir(SithThing *self, rdVector3 pos, SithSector *hint, rdVector3 dir, flex_t r) {
     (void)self; (void)pos; (void)hint; (void)dir; (void)r;
     return 0;
+}
+static __attribute__((unused)) flex_t Bot_SafeForceJumpMinHold(void) { return 0.19f; }
+static __attribute__((unused)) int Bot_RegJumpFailCount(int from, int to) { (void)from; (void)to; return 0; }
+static __attribute__((unused)) int Bot_PlanUpgradedForceJump(SithThing *self, const BotNode *target, flex_t *dur, flex_t *hold) {
+    (void)self; (void)target; (void)dur; (void)hold; return 0;
+}
+static __attribute__((unused)) int Bot_PlanUpgradedRunForceJump(SithThing *self, const BotRunJump *plan, const BotNode *origin, const BotNode *target, flex_t *hold) {
+    (void)self; (void)plan; (void)origin; (void)target; (void)hold; return 0;
 }
 static int Bot_UnplannedCliffOrWaterDropEx(SithThing *self, rdVector3 pos, SithSector *hint,
                                            rdVector3 dir, flex_t dist, int allowDrop, flex_t maxDrop) {

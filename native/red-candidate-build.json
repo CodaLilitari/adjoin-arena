@@ -6,7 +6,7 @@
   "base_patch_sha256": "6950c859f9e82aca8285daac011e1b72cb2a57644f01d2a465987312100ac52d",
   "archive_sha256": "ca63beaa5c3a283639950be045df0d5ffa5a2fb39cc259db479c3deee4a4a123",
   "base_binary_sha256": "862e566209dae8fab218243a47455b5a5616bf98fb8d1f09fa65969f9c8519aa",
-  "binary_sha256": "d809e5fdbf9f36883442660bdc495be13963cd014fbb978757064931cbcc16be",
+  "binary_sha256": "475e7ea5b688e735ca221873e9f7c898faa3d465f267ad665b8c065466d30edc",
   "gns_sha256": "8246a869b1d72115ecc849309629aa1abbce0bf1a0f23cc70deaded98d82d8e9",
   "policy_patch_sha256": "fc145360f65c45ee2d937db7dcacc11c7daa23f631bb32f2d93a1aebaee9b73a",
   "policy_source_sha256": "b6a4277bed85ac1ad3aeb54b4d1ebdcdfb5013c14f34d7d69d4c6a8da407b098",
@@ -51,12 +51,12 @@
     "-Werror=implicit-function-declaration"
   ],
   "rebuilt_objects": {
-    "AI/jkBot": "ee03e35a729b98232c0ecd8013228980300d3ffb47ef6e54460e2d4eea8a1837",
+    "AI/jkBot": "13971f43a25f6b9d861b83b44ab9e950027fac035d53f2eb4d7cf82498d896a3",
     "Devices/sithControl": "5e66f96e086f38da20b8d608ea87e832dc1404d3bd6dca2fbd2f1cbf7c4774a7",
     "Gui/jkGUIMultiplayer": "e4c5f4de30c63a1bd49f41c6abdd002ee1401ca50d50c3d61d3a22395992410a"
   },
   "dependencies": {
-    "src/AI/jkBot.c": "8a6506fa5ad444ba545216dd8debf1bf054ea9468ca437b6187ffbe1e6781ab7",
+    "src/AI/jkBot.c": "0a3689c98b1d1c292fa6a96820cffbaf81b678f63f4a20597fbe43da32aa23ce",
     "src/AI/jkBot.h": "49d0478d709b532ef10fd0bc6721d0474a3df45c674f45d244f0c5c907c00bf4",
     "src/AI/jkBotBehavior.h": "410562f7637096534d405510ccb9bafa578805e40bb8a34a862867278f3e36f8",
     "src/AI/jkBotBehavior.inc": "55d1c0821fed9963b038b2eb2d721d9cecab623d1a315022f81ce42161a390e3",
@@ -68,12 +68,12 @@
     "src/AI/jkBotForce.inc": "3e03eb3aca2051b829ed66328aba52a09b86513878ce5a439e964230974457be",
     "src/AI/jkBotHearing.inc": "fae44514224c390de3530723d735c8d65221df4352634f4e46237f862028d83e",
     "src/AI/jkBotLoadout.h": "8851fbea5129a9d850b172d50526d04b570cc1cc26a6cd3d293e47110719bf46",
-    "src/AI/jkBotNavigate.inc": "12f20905a03898ea9b90f629290fcd21eacf64a18522a09ccdc9296f31698d7d",
-    "src/AI/jkBotNavigation.inc": "d3f777b3316faea8e6c9f17378cf492f85db9bdfe975f52a3dc735f9e29dd9e4",
-    "src/AI/jkBotOrdnance.inc": "897caf61b4aeb53d3086851e257987be6033e3ac9646f43dcba3ba54fb29bb60",
+    "src/AI/jkBotNavigate.inc": "4ccc370c83332a2b7a74c14cfaf92315f9ae32fa7e9db0c45ccfce4f2cc01009",
+    "src/AI/jkBotNavigation.inc": "faf875ca420b976e0e28321a96ec84b35805a96e4f8dde0132ce1196b3a8c6e9",
+    "src/AI/jkBotOrdnance.inc": "1d52370f7fe50bd9ff1c343a2fb5f1ba2b6ef6929443c37d29d0bf2596ae4d69",
     "src/AI/jkBotPersona.h": "e193097d937ed22400fe84d86a1e9e7f18884cc2be876fb1540627bee96e0bfb",
     "src/AI/jkBotRouteHints.inc": "4386df809243dd91816353b6203634e1b4203d64720869e2a8660814258a6086",
-    "src/AI/jkBotRunJump.inc": "bb01576f5069b3406cdf0ff36708799e044c16c5e3a1566e4ee0ed2bd193948c",
+    "src/AI/jkBotRunJump.inc": "9f00161bd48e025126aa201f53437bd5c5b5b4d599ae5c8aed39904e38e40e37",
     "src/AI/jkBotTactics.inc": "098db05445f7ad85489035b6850faac86cb89e6cb15fd7e038976bb039228a90",
     "src/AI/jkBotTraps.inc": "84b827f132553c43b08b439e48f7c5f9370324dc9079313aaa23677caf5f78f2",
     "src/AI/jkBotWaterExit.inc": "af39c27285e0f801720db569aa9f9ff953d93abe77233808373efa165bf2bdde",
@@ -182,20 +182,20 @@
   "transfer_binary_sha256": "d48abd9b8d7e01facacfe8cc47ed27d1a6768b8122a6c9bbcefed17a8dc8196d",
   "custom_patch_sha256": "b2405f6d4887201225d53acc07cd87eaf3fdb4e8aba8d54fc0c2fbfe81100163",
   "custom_source_sha256": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
-  "custom_builder_sha256": "69fd13400beb82c20e997433070f0ee4cc48ef55c47dcaaf7a9a96cc089d21f7",
+  "custom_builder_sha256": "106fbd3d9e035131118566c174469a3a2fe79ea118d1777fcfbf0a62332e38bb",
   "wading_patch_sha256": "5712e415aa58b162e008e30e5ae30ddca98d345b2dc9eac2a1759f45b9ccec55",
   "c3door_patch_sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d",
-  "candidate_patch_sha256": "fc86d2b9062168e9c1880e1ae58363a698748614a543b60b3d6c73b2d612d564",
+  "candidate_patch_sha256": "46bf7f8cf567e79d9d79edec5db158214b4c2d8f9cf3e34f0697d4bdb6bddd42",
   "tactics_v2_source_sha256": "6681691fafad4b22da0675ec151a60fcbe534ffba4ce991f990ea116e7a9f088",
   "candidate_final_shas": {
-    "jkBot.c": "8a6506fa5ad444ba545216dd8debf1bf054ea9468ca437b6187ffbe1e6781ab7",
+    "jkBot.c": "0a3689c98b1d1c292fa6a96820cffbaf81b678f63f4a20597fbe43da32aa23ce",
     "jkBotCombat.inc": "92d659a7109c3b1388f280c2442187e192e27078efcb0deca62dd7c1c9eee643",
-    "jkBotNavigation.inc": "d3f777b3316faea8e6c9f17378cf492f85db9bdfe975f52a3dc735f9e29dd9e4",
-    "jkBotNavigate.inc": "12f20905a03898ea9b90f629290fcd21eacf64a18522a09ccdc9296f31698d7d",
+    "jkBotNavigation.inc": "faf875ca420b976e0e28321a96ec84b35805a96e4f8dde0132ce1196b3a8c6e9",
+    "jkBotNavigate.inc": "4ccc370c83332a2b7a74c14cfaf92315f9ae32fa7e9db0c45ccfce4f2cc01009",
     "jkBotTactics.inc": "098db05445f7ad85489035b6850faac86cb89e6cb15fd7e038976bb039228a90",
     "jkBotTraps.inc": "84b827f132553c43b08b439e48f7c5f9370324dc9079313aaa23677caf5f78f2",
-    "jkBotRunJump.inc": "bb01576f5069b3406cdf0ff36708799e044c16c5e3a1566e4ee0ed2bd193948c",
+    "jkBotRunJump.inc": "9f00161bd48e025126aa201f53437bd5c5b5b4d599ae5c8aed39904e38e40e37",
     "jkBotRouteHints.inc": "4386df809243dd91816353b6203634e1b4203d64720869e2a8660814258a6086"
   },
-  "candidate_note": "candidate v150: Heavy-Gun Saber-Guard Gate, Rolling Force Jumps, Zero Standing Freezes & Mid-Combat Disarm Pull-Back \u2014 hard-gates defensive saber-guard (both C teacher & RED_TACTICS_V3 Head 4 + Bot_SelectWeapon override) by !Bot_HasHeavierGun (Concussion/Rail/Crossbow/Repeater) while preserving close offensive saber executions; removes RunJump 3s Force-Speed-expiry freeze, vel<=0.05 dead-stop brake, 1.05s standing charge freeze, and flat-ground fjCeilCapped premature cutoff (!nav.runPhase && !nav.runHeld) with rolling high-ledge diagonal boost & dynamic lip release (m10 Concussion alcove 0/14 -> reliable ok=1 landings, fj_tap==fj_tr); eliminates stuck SITH_PF_ONWATERSURFACE dry-land walk streaks via Bot_ActuallyOnWaterSurface, eliminates hgAnchor zero-move freezes, dodge-hop charge brakes, BOT_ROUTE_JUMP edge pacing & Bot_Move corner stalls; and enables live mid-combat Force-Pull recovery of self-disarmed & enemy-dropped heavy weapons (2026-11-30)"
+  "candidate_note": "candidate v151: 3D-Aimed Lift Activation, Ride-Dwell Guard, 2-Fail Regular-to-Force-Jump Fallback & Self-Sequencer-Mine Damage Prevention \u2014 adds Bot_LiftOnDeck (3DO top-face ray + deck AABB) and full 3D eye-to-button pitch aiming + on-deck micro-step fallback in Bot_LiftPress so riding bots press wall elevator buttons cleanly on button-only lifts (m2 button 970, m_boss15); tracks nav.liftBoardedId/liftBoardedAt to enforce a 1.15s rideWait dwell guard before step-off or threshold-lift re-press so crossed:/entered: start_wait sleeps (0.25s) finish without premature Bespin step-off loops; promotes marginal BOT_ROUTE_JUMP and hold=0.00 BOT_ROUTE_RUNJUMP edges to ceiling-safe Force Jumps (>= minHold, preserving fj_tap==fj_tr) after 2 regular failures while tightening short-runway RunJump takeoff gating; and prevents self-sequencer-mine blasts via pre-plant >=0.85u dry escape corridor checks, lift-wait plant suppression, immediate post-plant hazard registration + sprint-away clear, 16-dir non-pinning Bot_EscapeHazard, and Bot_StepIntoMine movement/combat guards (2026-11-30)"
 }

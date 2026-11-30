@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v150.patch"
-CANDIDATE_SHA = "fc86d2b9062168e9c1880e1ae58363a698748614a543b60b3d6c73b2d612d564"
+CANDIDATE=NATIVE/"candidate/candidate-v151.patch"
+CANDIDATE_SHA = "46bf7f8cf567e79d9d79edec5db158214b4c2d8f9cf3e34f0697d4bdb6bddd42"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v150: Heavy-Gun Saber-Guard Gate, Rolling Force Jumps, Zero Standing Freezes & Mid-Combat Disarm Pull-Back — hard-gates defensive saber-guard (both C teacher & RED_TACTICS_V3 Head 4 + Bot_SelectWeapon override) by !Bot_HasHeavierGun (Concussion/Rail/Crossbow/Repeater) while preserving close offensive saber executions; removes RunJump 3s Force-Speed-expiry freeze, vel<=0.05 dead-stop brake, 1.05s standing charge freeze, and flat-ground fjCeilCapped premature cutoff (!nav.runPhase && !nav.runHeld) with rolling high-ledge diagonal boost & dynamic lip release (m10 Concussion alcove 0/14 -> reliable ok=1 landings, fj_tap==fj_tr); eliminates stuck SITH_PF_ONWATERSURFACE dry-land walk streaks via Bot_ActuallyOnWaterSurface, eliminates hgAnchor zero-move freezes, dodge-hop charge brakes, BOT_ROUTE_JUMP edge pacing & Bot_Move corner stalls; and enables live mid-combat Force-Pull recovery of self-disarmed & enemy-dropped heavy weapons (2026-11-30)",
+                    candidate_note="candidate v151: 3D-Aimed Lift Activation, Ride-Dwell Guard, 2-Fail Regular-to-Force-Jump Fallback & Self-Sequencer-Mine Damage Prevention — adds Bot_LiftOnDeck (3DO top-face ray + deck AABB) and full 3D eye-to-button pitch aiming + on-deck micro-step fallback in Bot_LiftPress so riding bots press wall elevator buttons cleanly on button-only lifts (m2 button 970, m_boss15); tracks nav.liftBoardedId/liftBoardedAt to enforce a 1.15s rideWait dwell guard before step-off or threshold-lift re-press so crossed:/entered: start_wait sleeps (0.25s) finish without premature Bespin step-off loops; promotes marginal BOT_ROUTE_JUMP and hold=0.00 BOT_ROUTE_RUNJUMP edges to ceiling-safe Force Jumps (>= minHold, preserving fj_tap==fj_tr) after 2 regular failures while tightening short-runway RunJump takeoff gating; and prevents self-sequencer-mine blasts via pre-plant >=0.85u dry escape corridor checks, lift-wait plant suppression, immediate post-plant hazard registration + sprint-away clear, 16-dir non-pinning Bot_EscapeHazard, and Bot_StepIntoMine movement/combat guards (2026-11-30)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

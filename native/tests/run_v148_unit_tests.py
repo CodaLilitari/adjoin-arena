@@ -178,7 +178,7 @@ static struct {
 
 static struct {
     int ctf, objective, liftCount, liftForNode[BOT_NODES], spawnCount, mineChokeIsSpawn, liftStep, forceJumpPending;
-    flex_t jumpUntil, combatJumpUntil, liftWaitAt;
+    flex_t jumpUntil, combatJumpUntil, liftWaitAt, mineClearUntil;
     uint32_t itemGuid[BOT_NODES];
     BotLift lifts[8];
     BotSpawnPoint spawns[32];
