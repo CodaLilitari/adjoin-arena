@@ -76,6 +76,9 @@ def build_and_run(ai_dir: Path):
     )
 
     extracted = "\n\n".join([
+        extract_fn(core_txt, "static int Bot_ActuallyOnWaterSurface(")
+        if "static int Bot_ActuallyOnWaterSurface(" in core_txt
+        else "static int Bot_ActuallyOnWaterSurface(SithThing *self) { return self && (self->physicsParams.flags & SITH_PF_ONWATERSURFACE) != 0; }",
         extract_fn(core_txt, "static int Bot_IntentionalWaterLeg("),
         extract_fn(core_txt, "static int Bot_UnplannedCliffOrWaterDropEx("),
         extract_fn(core_txt, "static int Bot_UnplannedCliffOrWaterDrop("),

@@ -276,6 +276,9 @@ static int Bot_Floor(rdVector3 p, SithSector *hint, flex_t depth, rdVector3 *flr
     if (flr) *flr = (rdVector3){p.x, p.y, z};
     return 1;
 }
+static int Bot_ActuallyOnWaterSurface(SithThing *self) {
+    return self && (self->physicsParams.flags & SITH_PF_ONWATERSURFACE) != 0;
+}
 static int Bot_NearLethalDropDir(SithThing *self, rdVector3 pos, SithSector *hint, rdVector3 dir, flex_t r) {
     (void)self; (void)pos; (void)hint; (void)dir; (void)r;
     return g_nearLethal;
