@@ -38,16 +38,32 @@ int main(void)
             assert(p.unspent==8);
         }
         if (style==2) {
-            const int bins[]={21,22,23,24,dark?31:28,dark?33:25};
-            /* Expected levels for each rank, in the six requested positions. */
-            static const int levels[2][9][6]={
-                {{0},{1,1,1,0},{2,2,1,1},{3,2,2,2},{3,3,2,2,0,2},
-                 {3,3,3,3,0,3},{4,4,4,3,0,3},{4,4,4,3,3,3},{4,4,4,4,4,4}},
-                {{0},{1,1,1,0},{2,2,1,1},{3,2,2,2},{3,3,3,3},
-                 {3,3,3,3,3},{4,4,4,3,3},{4,4,4,3,3,3},{4,4,4,4,4,4}}
+            const int bins[]={21,22,24,dark?31:28,dark?33:25,dark?32:27,23};
+            /* Expected levels for each rank in priority order:
+               Light: Jump, Speed, Pull, Absorb, Healing, Blinding, Seeing
+               Dark:  Jump, Speed, Pull, Grip, Destruction, Lightning, Seeing */
+            static const int levels[2][9][7]={
+                {{0},
+                 {1,1,1,0,0,0,0},
+                 {2,2,1,0,0,0,1},
+                 {3,3,2,0,0,0,1},
+                 {3,3,3,0,2,0,1},
+                 {4,4,3,0,3,0,1},
+                 {4,4,3,0,3,3,1},
+                 {4,4,3,3,3,3,1},
+                 {4,4,4,4,4,3,1}},
+                {{0},
+                 {1,1,1,0,0,0,0},
+                 {2,2,1,0,0,0,1},
+                 {3,3,2,0,0,0,1},
+                 {4,4,3,0,0,0,1},
+                 {4,4,3,3,0,0,1},
+                 {4,4,3,3,0,3,1},
+                 {4,4,3,3,3,3,1},
+                 {4,4,4,4,4,3,1}}
             };
             assert(p.unspent==0);
-            for (int i=0;i<6;i++) assert(p.stars[bins[i]]==levels[dark][rank][i]);
+            for (int i=0;i<7;i++) assert(p.stars[bins[i]]==levels[dark][rank][i]);
             assert(spent==rank*3);
         }
         ++cases;
