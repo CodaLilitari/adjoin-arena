@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v151.patch"
-CANDIDATE_SHA = "46bf7f8cf567e79d9d79edec5db158214b4c2d8f9cf3e34f0697d4bdb6bddd42"
+CANDIDATE=NATIVE/"candidate/candidate-v152.patch"
+CANDIDATE_SHA = "59ce42153231169b27f5a32060614f46bbc00d42f49afa67b5c28246ce5a57ce"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v151: 3D-Aimed Lift Activation, Ride-Dwell Guard, 2-Fail Regular-to-Force-Jump Fallback & Self-Sequencer-Mine Damage Prevention — adds Bot_LiftOnDeck (3DO top-face ray + deck AABB) and full 3D eye-to-button pitch aiming + on-deck micro-step fallback in Bot_LiftPress so riding bots press wall elevator buttons cleanly on button-only lifts (m2 button 970, m_boss15); tracks nav.liftBoardedId/liftBoardedAt to enforce a 1.15s rideWait dwell guard before step-off or threshold-lift re-press so crossed:/entered: start_wait sleeps (0.25s) finish without premature Bespin step-off loops; promotes marginal BOT_ROUTE_JUMP and hold=0.00 BOT_ROUTE_RUNJUMP edges to ceiling-safe Force Jumps (>= minHold, preserving fj_tap==fj_tr) after 2 regular failures while tightening short-runway RunJump takeoff gating; and prevents self-sequencer-mine blasts via pre-plant >=0.85u dry escape corridor checks, lift-wait plant suppression, immediate post-plant hazard registration + sprint-away clear, 16-dir non-pinning Bot_EscapeHazard, and Bot_StepIntoMine movement/combat guards (2026-11-30)",
+                    candidate_note="candidate v152: Splash-Only Dodge & Honest fj_cap, Physical Jump-Clearance Guard & Permanent 2-Fail Strike, Wall-Safe RunJump & Lateral-Clearance Boost Sign, Wall-Aware Force Jumps & 3DO Crate-Top Nodes, and Light Anti-Grip Blinding — replaces raw pExplosionTemplate!=NULL dodge trigger in jkBotBehavior.inc with Bot_IsSplashWeaponThing so cosmetic Bryar (+laserhit) and Force Lightning (+lightninghit) bolts never fire bogus hold=0.20 combat dodge hops while keeping Bot_PlanSafeForceJump pure-query honest fj_cap counting; enforces physical sphere clearance in Bot_Jumpable without severing legitimate doorways/crates and permanently strikes un-upgradeable regular jumps after 2 misses in Bot_JumpLanded; enforces moveSize wall standoff in RunJump_Runway, picks diagonal +-45 deg RunJump boost side by lateral wall/ledge clearance instead of (from&1) node-ID parity, makes nav.regJumpFails map-persistent with 1.5s upgrade retry and 600s upgraded retirement; makes Bot_FullForceJump wall-slide aware (vz>2.64 ceiling rejection only for downward nz<-0.5 hits) with Bot_WalkableSpan sloped landings and seeds walkable top nodes on static standable SITH_COLLIDE_FACE 3DO fixtures in Bot_AddFixtureNodes; and unlocks Light-side anti-Grip Blinding at mana>=100 with no health>80 lockout plus 160-mana saber-fight offensive Blinding (2026-11-30)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

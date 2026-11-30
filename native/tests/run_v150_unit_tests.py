@@ -338,6 +338,10 @@ static int Bot_NearLethalDropDir(SithThing *self, rdVector3 pos, SithSector *hin
     (void)self; (void)pos; (void)hint; (void)dir; (void)r;
     return 0;
 }
+static __attribute__((unused)) int Bot_SectorSafe(const SithSector *s) { return s != NULL; }
+static __attribute__((unused)) int Bot_Clear(SithThing *self, SithSector *sec, rdVector3 from, rdVector3 to, flex_t r, int so) {
+    (void)self; (void)sec; (void)from; (void)to; (void)r; (void)so; return 1;
+}
 static __attribute__((unused)) flex_t Bot_SafeForceJumpMinHold(void) { return 0.19f; }
 static __attribute__((unused)) int Bot_RegJumpFailCount(int from, int to) { (void)from; (void)to; return 0; }
 static __attribute__((unused)) int Bot_PlanUpgradedForceJump(SithThing *self, const BotNode *target, flex_t *dur, flex_t *hold) {

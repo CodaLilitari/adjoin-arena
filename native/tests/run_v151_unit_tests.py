@@ -101,7 +101,7 @@ def build_and_run(ai_dir: Path):
         extract_fn(move_txt, "static int Bot_LiftPress("),
         extract_fn(move_txt, "static int Bot_LiftMove("),
         extract_fn(move_txt, "static int Bot_JumpFailed("),
-        extract_fn(move_txt, "static void Bot_StrikeJump("),
+        extract_fn(move_txt, "static void Bot_StrikeJumpEx(") if "static void Bot_StrikeJumpEx(" in move_txt else extract_fn(move_txt, "static void Bot_StrikeJump("),
         extract_fn(move_txt, "static void Bot_JumpLanded("),
         extract_fn(rj_txt, "static flex_t RunJump_Drag("),
         extract_fn(rj_txt, "static flex_t RunJump_Boost("),
@@ -296,8 +296,8 @@ static struct {
     flex_t hopUntil;
     int jumpFrom, jumpTo, jumpWasForce;
     rdVector3 jumpTarget;
-    struct { int from, to; flex_t until; } failedJumps[8];
-    struct { int from, to, count; flex_t until, lastAt; } regJumpFails[16];
+    struct { int from, to, perm; flex_t until; } failedJumps[24];
+    struct { int from, to, count; flex_t until, lastAt; } regJumpFails[32];
     BotRunJump runEdges[4];
     int runCount, runPhase, runFrom, runTo, runAir, runHeld, runLogged, runFlight, runActive, runSalvage, runWeaveSide, runUpgradedForce;
     flex_t runUntil, runSeen, runRelease, runHealth, runSpedAt;
