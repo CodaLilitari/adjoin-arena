@@ -280,6 +280,15 @@ static int Bot_NearLethalDropDir(SithThing *self, rdVector3 pos, SithSector *hin
     (void)self; (void)pos; (void)hint; (void)dir; (void)r;
     return g_nearLethal;
 }
+static int Bot_UnplannedCliffOrWaterDropEx(SithThing *self, rdVector3 pos, SithSector *hint,
+                                           rdVector3 dir, flex_t dist, int allowDrop, flex_t maxDrop) {
+    (void)self; (void)pos; (void)hint; (void)dist;
+    if (allowDrop) return 0;
+    if (g_leftDrop > maxDrop && dir.x < -0.3f) return 1;
+    if (g_rightDrop > maxDrop && dir.x > 0.3f) return 1;
+    if (g_dropAhead > maxDrop && dir.y > 0.3f) return 1;
+    return g_nearLethal;
+}
 static int Bot_SafeDirection(SithThing *self, rdVector3 dir, int allowDrop, flex_t len, rdVector3 *blk) {
     (void)allowDrop; (void)len; (void)blk;
     if (g_leftDrop > 0.25f && dir.x < -0.3f) return 0;

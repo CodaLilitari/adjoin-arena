@@ -18,6 +18,7 @@ import runpy
 import secrets
 import signal
 import socket
+import stat
 import struct
 import sys
 import threading
@@ -34,7 +35,7 @@ ARENA_MODES = ("ff-guns", "ff-sabers", "nf-guns", "nf-sabers")
 HIT_RULES = ("classic", "hit-what-you-see")
 NF_SABER_ENTRY_HELP = "Try a predictive secondary saber swing against compatible Hit what you see peers in no-Force saber play."
 SEATS = {
-    "lily": ("Darth_Lilitari", "ky.3do", "ky.snd", "dark"),
+    "lily": ("Bot_Lilitari", "ky.3do", "ky.snd", "dark"),
     "boba": ("Bot_BobaFett", "kyh4.3do", "kybobafett.snd", "dark"),
     "jan": ("Bot_JanOrs", "kya10.3do", "kyfemale.snd", "light"),
     "yun": ("Bot_Yun", "kya18.3do", "kyyun.snd", "light"),
@@ -79,9 +80,34 @@ def persona_tsv(ident, profiles):
     return "".join(f"{event}\t{line}\n" for event, line in rows)
 
 
-SABER_COLORS = ("red", "green")
+SABER_COLORS = ("red", "green", "yellow", "blue", "orange", "purple", "dred")
+CANON_SABERS = {"yun": "yellow"}
+TACTICS_MEMFS_PATH = "/jk1/persist/red_tactics_v3_elite.txt"
+MAX_TACTICS_MODEL_BYTES = 65536
 MAX_CHUNK, MAX_CAPTURE = 8*1024*1024, 512*1024*1024
 CAPTURE_IDLE_SECONDS = 10.
+
+
+def validate_tactics_model(path):
+    """Validate a RED_TACTICS_V2/V3 weights file (regular non-empty file <= 64 KB, no NUL bytes)."""
+    p = Path(path)
+    try:
+        st = p.stat()
+    except OSError as exc:
+        raise ValueError("Supply a readable regular --tactics-model weights file.") from exc
+    if not stat.S_ISREG(st.st_mode) or not 0 < st.st_size <= MAX_TACTICS_MODEL_BYTES:
+        raise ValueError(f"--tactics-model must be a regular file of 1..{MAX_TACTICS_MODEL_BYTES} bytes.")
+    raw = p.read_bytes()
+    if not 0 < len(raw) <= MAX_TACTICS_MODEL_BYTES or b"\x00" in raw:
+        raise ValueError(f"--tactics-model must be 1..{MAX_TACTICS_MODEL_BYTES} non-NUL bytes.")
+    return p.resolve(), hashlib.sha256(raw).hexdigest()
+
+
+def seat_saber_color(ident, red_sabers=("lily",)):
+    """Saber color for a seat: explicit red_sabers override first, then canon (Yun -> yellow), else green."""
+    if ident in red_sabers:
+        return "red"
+    return CANON_SABERS.get(ident, "green")
 
 
 def private_json(path, data):
@@ -191,7 +217,8 @@ def child_relay(path):
 class Host:
     def __init__(self, data, engine, runtime, room, model, chat, mode="ff-guns", *, adaptive_lily=False, external=None,
                  hosted=None, red_sabers=("lily",), taunts=True, private_duels=False, learn_navigation=True,
-                 practice_rate=None, hit_rules=None, nf_saber_entry=False):
+                 practice_rate=None, hit_rules=None, nf_saber_entry=False, joiner_no_render=False,
+                 tactics_model=None):
         if mode not in ARENA_MODES:
             raise ValueError("Unknown arena mode. Choose one of " + ", ".join(ARENA_MODES) + ".")
         if external and hosted:
@@ -200,6 +227,7 @@ class Host:
             raise ValueError("Only a host can select Classic or Hit what you see.")
         self.hit_rules = None if external else hit_rules or "classic"
         self.nf_saber_entry = nf_saber_entry
+        self.joiner_no_render = bool(joiner_no_render)
         self.mode = mode
         self.external = external
         self.taunts = taunts
@@ -225,6 +253,11 @@ class Host:
             self.gob_models = frozenset(n.split("\\")[-1] for n in gob_names(model)
                                         if n.startswith("3do\\") and n.endswith(".3do") or n.endswith(".snd"))
             self.assets.append(("/jk1/jkmods/companion/lilitari.gob",Path(model).resolve()))
+        self.tactics_model = None
+        if tactics_model is not None:
+            tactics_path, tactics_sha = validate_tactics_model(tactics_model)
+            self.tactics_model = (tactics_path, tactics_sha)
+            self.assets.append((TACTICS_MEMFS_PATH, tactics_path))
         for name in ("openjkdf2.js","openjkdf2.wasm"):
             if not (self.engine/name).is_file():
                 raise ValueError("Supply the current bot-enabled JS/WASM engine directory.")
@@ -433,8 +466,11 @@ class Host:
                 **({"JK_BOT_WEB_MAX_PLAYERS":str(self.hosted.max_players),"JK_BOT_WEB_EPISODE":self.hosted.episode,
                     "JK_BOT_WEB_MAP":self.hosted.level} if self.hosted else {}),
                 "JK_BOT_WEB_NAME":name,"JK_BOT_WEB_MODEL":model,"JK_BOT_WEB_SOUND":sound,
-                "JK_BOT_WEB_SABER_COLOR":"red" if ident in self.red_sabers else "green",
+                "JK_BOT_WEB_SABER_COLOR":seat_saber_color(ident, self.red_sabers),
+                **({"JK_BOT_WEB_NO_RENDER":"1"} if (self.joiner_no_render or os.environ.get("JK_BOT_WEB_NO_RENDER")=="1") and (self.external or role!="host") else {}),
                 **({"JK_BOT_WEB_MOD":"1"} if self.model else {}),
+                **({"ADJOIN_TACTICS_MODEL":TACTICS_MEMFS_PATH,
+                    "ADJOIN_TACTICS_MODEL_SHA256":self.tactics_model[1]} if self.tactics_model else {}),
                 "JK_BOT_TRACE_FORCE":"1" if os.environ.get("JK_BOT_TRACE_FORCE")=="1" else "0",
                 "JK_BOT_FORCE_SIDE":side,"JK_BOT_FORCE_STYLE":"competitive","JK_BOT_WEB_THIRD_PERSON":"1" if ident=="lily" else "0"}})
         response.set_cookie("jkrelay_"+ident,seat["cookie"],httponly=True,samesite="Strict",path="/relay")
@@ -675,7 +711,8 @@ async def serve(args):
     run=Path(args.runtime)/("arena-"+time.strftime("%Y%m%d-%H%M%S")+"-"+secrets.token_hex(4))
     host=Host(args.data,args.engine_dir,run,args.room,args.model_gob,args.companion_chat,mode=args.mode,
               adaptive_lily=args.adaptive_lily, taunts=not args.no_taunts, private_duels=args.private_duels,
-              hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry)
+              hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry,
+              tactics_model=args.tactics_model)
     runner=web.AppRunner(host.app(),access_log=None,shutdown_timeout=1.)
     proc=drain=None
     try:
@@ -737,6 +774,8 @@ def main(argv=None):
     p.add_argument("--relay-script",type=Path)
     p.add_argument("--runtime",type=Path,default=HERE.parent/"runtime"/"web-bots")
     p.add_argument("--model-gob",type=Path)
+    p.add_argument("--tactics-model",type=Path,default=None,
+                   help="Optional RED_TACTICS_V2/V3 weights file (<= 64 KB) mounted into every seat.")
     p.add_argument("--port",type=int,default=0)
     p.add_argument("--mode", choices=ARENA_MODES, default="ff-guns", help="Force profile and bot weapon policy on Canyon Oasis.")
     p.add_argument("--room",default="Canyon_"+secrets.token_hex(4))

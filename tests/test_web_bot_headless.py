@@ -126,6 +126,45 @@ class HostedSeat(unittest.TestCase):
         self.assertEqual(host.outside_feed, "ws://127.0.0.1:18080/feed/")
         with self.assertRaises(ValueError):
             Host(data, engine, root / "run2", "Canyon_T", None, False, external=object(), hosted=hosted)
+        # Joiner zero-render is strictly suppressed on the host seat and active on non-host seats.
+        arena = Host(data, engine, root / "run3", "Canyon_T", None, False, joiner_no_render=True)
+        self.addCleanup(arena.close)
+        from aiohttp.test_utils import TestClient, TestServer
+        async def check_no_render():
+            cli = TestClient(TestServer(arena.app(), host="127.0.0.1"))
+            await cli.start_server()
+            arena.set_port(cli.server.port)
+            try:
+                for ident, want_no_render, want_saber in (("lily", False, "red"), ("jan", True, "green"), ("yun", True, "yellow")):
+                    res = await cli.post(f"/engine/{ident}/boot", json={"instance": "c" * 32},
+                                         headers={"Authorization": "Bearer " + arena.tokens[ident]})
+                    env = (await res.json())["env"]
+                    self.assertEqual("JK_BOT_WEB_NO_RENDER" in env, want_no_render)
+                    self.assertEqual(env["JK_BOT_WEB_SABER_COLOR"], want_saber)
+            finally:
+                await cli.close()
+        asyncio.run(check_no_render())
+
+        # --tactics-model CLI flag parses on both host & join and validates <= 64 KB regular files.
+        from web_bots.headless import build_parser, validate
+        wfile = root / "v3.txt"
+        wfile.write_bytes(b"RED_TACTICS_V3 24 32 8\n1\n")
+        p = build_parser()
+        for argv in (
+            ["host", "--relay", LOCAL, "--seats", "red", "--data", str(data), "--runtime", str(root / "r1"),
+             "--tactics-model", str(wfile)],
+            ["join", "--relay", LOCAL, "--room-id", "1", "--seats", "red", "--data", str(data),
+             "--runtime", str(root / "r2"), "--tactics-model", str(wfile)],
+        ):
+            parsed = p.parse_args(argv)
+            validate(parsed, p)
+            self.assertEqual(parsed.tactics_model, wfile)
+        oversized = root / "oversized.txt"
+        oversized.write_bytes(b"x" * 65537)
+        for bad in (root / "missing.txt", oversized):
+            with self.assertRaises(SystemExit):
+                validate(p.parse_args(["host", "--relay", LOCAL, "--seats", "red", "--data", str(data),
+                                       "--runtime", str(root / "r3"), "--tactics-model", str(bad)]), p)
 
 
 if __name__ == "__main__":

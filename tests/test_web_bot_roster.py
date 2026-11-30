@@ -6,7 +6,7 @@ from pathlib import Path
 
 from web_bots.headless import build_parser
 from web_bots.join_room import unsupported
-from web_bots.serve import gob_names, seat_character
+from web_bots.serve import gob_names, seat_character, seat_saber_color
 
 
 def tiny_gob(path, names):
@@ -26,7 +26,8 @@ class RosterTest(unittest.TestCase):
 
     def test_seats_wear_bodies_the_gob_carries(self):
         files = frozenset({"dlil.3do", "dlil.snd", "lvane.3do", "t800hy4.3do"})
-        self.assertEqual(seat_character("lily", files)[1:3], ("dlil.3do", "dlil.snd"))
+        self.assertEqual(seat_character("lily", files)[:3], ("Bot_Lilitari", "dlil.3do", "dlil.snd"))
+        self.assertLessEqual(len(seat_character("lily", files)[0]), 15)
         self.assertEqual(seat_character("t800", files)[1:3], ("t800hy4.3do", "ky.snd"))
         self.assertEqual(seat_character("lilivane", files)[1:3], ("lvane.3do", "kyfemale.snd"))
         # Not in the GOB: the stock Kyle variant stays.
@@ -34,6 +35,12 @@ class RosterTest(unittest.TestCase):
         self.assertEqual(seat_character("t800")[1:3], ("kyi14.3do", "kybossk.snd"))
         # A custom voice missing from the GOB falls back to the stock one.
         self.assertEqual(seat_character("lily", frozenset({"dlil.3do"}))[1:3], ("dlil.3do", "ky.snd"))
+        # Canon saber colors: Yun defaults to yellow unless explicitly in red_sabers.
+        self.assertEqual(seat_saber_color("lily", ("lily", "t800")), "red")
+        self.assertEqual(seat_saber_color("t800", ("lily", "t800")), "red")
+        self.assertEqual(seat_saber_color("jan", ("lily", "t800")), "green")
+        self.assertEqual(seat_saber_color("yun", ("lily", "t800")), "yellow")
+        self.assertEqual(seat_saber_color("yun", ("lily", "yun")), "red")
 
     def test_red_uses_released_red_visor_when_both_models_are_present(self):
         files = frozenset({"redmandot.3do", "redmando.3do"})

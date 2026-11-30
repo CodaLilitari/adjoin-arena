@@ -44,10 +44,12 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 from web_bots.join_room import ZONE_RELAY, episode_file, join_rules, list_games, relay_url, select_room
-from web_bots.serve import ARENA_MODES, HERE, HIT_RULES, NF_SABER_ENTRY_HELP, ROOM_PLAYERS, Host
+from web_bots.serve import ARENA_MODES, HERE, HIT_RULES, NF_SABER_ENTRY_HELP, ROOM_PLAYERS, Host, validate_tactics_model
 
 MAX_BOTS = 11
 SOFTWARE_GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+HARDWARE_GL = ["--use-gl=angle", "--use-angle=gl", "--ignore-gpu-blocklist", "--enable-gpu-rasterization",
+               "--disable-gpu-sandbox"]
 QUIET = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding",
          "--disable-backgrounding-occluded-windows", "--autoplay-policy=no-user-gesture-required",
          "--mute-audio", "--no-first-run", "--no-default-browser-check"]
@@ -166,9 +168,23 @@ class Launcher:
         extra = ["--enable-logging", f"--crash-dumps-dir={crashes}"]
         if self.args.raster_threads > 0:
             extra.append(f"--num-raster-threads={self.args.raster_threads}")
+        gl_flags = SOFTWARE_GL if self.args.software_gl else list(HARDWARE_GL)
+        if not self.args.software_gl:
+            wsl_lib = Path("/usr/lib/wsl/lib")
+            if wsl_lib.is_dir() and Path("/dev/dxg").exists():
+                prev_ld = env.get("LD_LIBRARY_PATH", "")
+                if str(wsl_lib) not in prev_ld.split(":"):
+                    env["LD_LIBRARY_PATH"] = f"{wsl_lib}:{prev_ld}" if prev_ld else str(wsl_lib)
+                env.setdefault("GALLIUM_DRIVER", "d3d12")
+                if (wsl_lib / "libnvwgf2umx.so").exists():
+                    env.setdefault("MESA_D3D12_DEFAULT_ADAPTER_NAME", "NVIDIA")
+                if headless and Path("/tmp/.X11-unix/X0").exists():
+                    env.setdefault("DISPLAY", ":0")
+                    headless = False
+                    extra.extend(["--no-sandbox", "--window-position=-32000,-32000"])
         browser = await pw.chromium.launch(
             executable_path=str(self.args.chrome), headless=headless, env=env,
-            args=QUIET + extra + (SOFTWARE_GL if self.args.software_gl else []))
+            args=QUIET + extra + gl_flags)
         browser.on("disconnected", lambda: self.log(event="browser_disconnected"))
         return browser
 
@@ -299,7 +315,9 @@ class Launcher:
             host = Host(self.args.data, self.args.engine_dir, self.run / ident, str(room_id), self.args.model_gob, self.args.companion_chat,
                         rules[0], nf_saber_entry=self.args.nf_saber_entry, learn_navigation=rules[1], practice_rate=getattr(self.args, "practice_rate", None),
                         adaptive_lily=self.args.adaptive_lily and ident == "lily", external=room,
-                        red_sabers=self.args.red_sabers, taunts=not self.args.no_taunts)
+                        red_sabers=self.args.red_sabers, taunts=not self.args.no_taunts,
+                        joiner_no_render=self.args.joiner_no_render,
+                        tactics_model=self.args.tactics_model)
             await self.add_host(ident, host, "join")
             await self.open_seat(browser, ident)
             ok = await self.wait_joined(ident, self.args.join_timeout)
@@ -325,7 +343,8 @@ class Launcher:
                                 practice_rate=a.practice_rate,
                                 adaptive_lily=a.adaptive_lily and a.host_seat == "lily", hosted=hosted,
                                 red_sabers=a.red_sabers, taunts=not a.no_taunts, private_duels=a.private_duels,
-                                hit_rules=a.hit_rules, nf_saber_entry=a.nf_saber_entry)
+                                hit_rules=a.hit_rules, nf_saber_entry=a.nf_saber_entry,
+                                tactics_model=a.tactics_model)
                     self.manifest["hosted"] = hosted.public()
                     self.manifest["hosted"]["requested_hit_rules"] = a.hit_rules
                     await self.add_host(a.host_seat, host, "host")
@@ -406,7 +425,9 @@ def build_parser():
         c.add_argument("--xvfb-display", type=int)
         c.add_argument("--chrome", type=Path, default=Path(shutil.which("google-chrome") or "/usr/bin/google-chrome"))
         c.add_argument("--software-gl", action=argparse.BooleanOptionalAction, default=True,
-                       help="Render WebGL through SwiftShader (default; no GPU needed).")
+                       help="Render WebGL through SwiftShader (default; pass --no-software-gl for hardware GPU).")
+        c.add_argument("--joiner-no-render", action=argparse.BooleanOptionalAction, default=True,
+                       help="Skip 3D WebGL rasterization on non-host joining bot seats (host always renders full 3D).")
         c.add_argument("--width", type=int, default=480)
         c.add_argument("--height", type=int, default=300)
         c.add_argument("--netlog", action="store_true",
@@ -420,6 +441,8 @@ def build_parser():
         c.add_argument("--model-gob", type=Path,
                        help="A -path mod GOB loaded by every seat (jkmods/companion); seats whose roster body it "
                             "carries wear it. The host's JKWeb shares it with joiners and spectators in-game.")
+        c.add_argument("--tactics-model", type=Path, default=None,
+                       help="Optional RED_TACTICS_V2/V3 weights file (<= 64 KB) mounted into every seat.")
         c.add_argument("--red-sabers", type=lambda t: tuple(x for x in t.split(",") if x), default=("lily",),
                        help="Comma-separated seats with a red saber (saberred1/0.mat); the rest are green.")
     join.add_argument("--room-id", type=int, required=True)
@@ -442,6 +465,8 @@ def build_parser():
 def validate(args, parser):
     try:
         relay_url(args.relay)
+        if args.tactics_model is not None:
+            validate_tactics_model(args.tactics_model)
         if args.command == "host":
             if args.game_seconds is not None and (not math.isfinite(args.game_seconds) or args.game_seconds <= 0):
                 raise ValueError("--game-seconds must be a positive finite duration")
