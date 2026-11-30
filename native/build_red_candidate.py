@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v146.patch"
-CANDIDATE_SHA="8d7ea12bdc0733f6e153fa673df06e3d23bd2b8990c215eaddf2056f95945d53"
+CANDIDATE=NATIVE/"candidate/candidate-v147.patch"
+CANDIDATE_SHA = "fe1540d3961a07856168596e76dccb481314184e530858546ed8202952db53ce"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v146: cross-stock-MP audit sweep across all 9 stock JK1 maps (m2/m4/m5/m10/m_boss15/m_boss17/c1/c2/c3) & all modes (FFA/1v1-TDM/2v2-TDM/CTF x Guns/Sabers x FF/NF) — Sabers-only mine gate, 2v2 cone/LOS/splash ally checks restoring hostile Force & Bowcaster, FF-ON Saber TK suppression + ally flank, teamNum==0 join-handshake guard, all-trap friendly re-check & hearing/thermal ally safety, hard-blocked lethal m5 fan sector & deterministic RunJump frame cap, Concussion primary/BOT_BREAK splash safety, CTF start-room crossingEntry/DeadEnd/pre-ready-fall fixes, 3-frame C2 lifts + C3/BGJ switch/step-off/timeout/noCall lift fixes, latched CTF standoff breaker, 16.5s sewer breath cap, CTF forcefields & elevated flag jump, BGJ 16/16 reachability, Bespin/m2 lethal-drop strafe guard, m10 NF water exits & 41/42 item anchoring, m2 45u forcefield reach + dry-land vent crouch (2026-11-29)",
+                    candidate_note="candidate v147: Superhuman Terminator Combat & Competitive FF Metas — stock-legal Rank-8 Light (Jump 4, Speed 4, Pull 4, Absorb 4, Healing 4, Blinding 3, Seeing 1) & Dark (Jump 4, Speed 4, Pull 4, Grip 4, Destruction 4, Lightning 3, Seeing 1) loadouts, proactive Protection/Absorb/anti-Seeing Blinding/Lightning, true INPUT_FUNC_USESKILL Super-Grip with simultaneous Saber/kite-gun punish & magseal/Absorb detection, full Rail+Concussion floor/9-dir-wall/corner/landing-spot/ring-out splash & sticky Rail FIRE2, doorframe left-strafe/0.25s-swap & alt-beam/reactionUntil/ST-burst fixes, 360-degree incoming-projectile evasion (explosive jump + bolt sidestep + Force-proj Absorb), Saber-rusher diagonal kite to 3600deg/s mid-air 180 snap-blast, sound-driven choke pre-fire, Pull disarm-steal, Saber 0x2000 guard-bait & overhead jump-slash, and deterministic respawn-timer 4.0s pre-routing (2026-11-29)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

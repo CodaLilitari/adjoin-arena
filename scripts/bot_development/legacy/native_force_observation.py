@@ -28,6 +28,10 @@ GNS = "libGameNetworkingSockets.so"
 STOCK_MP = "27a4b3642e0965753232f35b1e8e846c91df1eca1da77398b5efda66ca369a2e"
 STOCK_MAPS = ("m2.jkl", "m4.jkl", "m5.jkl", "m10.jkl", "m_boss15.jkl", "m_boss17.jkl")
 EXPECTED = {"light": {21, 22, 23, 24, 25, 28}, "dark": {21, 22, 23, 24, 31, 33}}
+EXPECTED_V147 = {
+    "light": [4, 4, 1, 4, 4, 0, 3, 4, 0, 0, 0, 0, 0, 0],
+    "dark":  [4, 4, 1, 4, 0, 0, 0, 0, 0, 0, 4, 3, 4, 0],
+}
 FLAGS = {"SDL_VIDEODRIVER": "offscreen", "SDL_VIDEO_DRIVER": "offscreen",
          "EGL_PLATFORM": "surfaceless", "LIBGL_ALWAYS_SOFTWARE": "1",
          "ALSOFT_DRIVERS": "null", "SDL_AUDIODRIVER": "dummy", "LP_NUM_THREADS": "2"}
@@ -277,7 +281,9 @@ def observe(side, name, line, row, trace):
     row["samples"] += 1
     row["first_stars"] = row["first_stars"] or stars
     expected = set(range(25, 30)) if row.get("expected_style") == "master" else EXPECTED[side]
-    row["matching_star_samples"] += stars == [4 if row.get("expected_rank",8) and b in expected else 0 for b in range(21,35)]
+    legacy_stars = [4 if row.get("expected_rank",8) and b in expected else 0 for b in range(21,35)]
+    v147_stars = EXPECTED_V147[side] if row.get("expected_rank",8) and row.get("expected_style") != "master" else legacy_stars
+    row["matching_star_samples"] += (stars == legacy_stars or stars == v147_stars)
     row["immobile_samples"] += sample["immobile"] == 1
     prev = row["previous"]
     example = {k:sample[k] for k in ("t","health","shields","mana","immobile")}
