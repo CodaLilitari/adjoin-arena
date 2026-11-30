@@ -23,7 +23,8 @@
     "web_bots/navigation-observation.patch",
     "web_bots/shallow-wading.patch",
     "web_bots/host-hit-rules.patch",
-    "web_bots/nf-saber-entry.patch"
+    "web_bots/nf-saber-entry.patch",
+    "web_bots/rdcache-fps-opt.patch"
   ],
   "verify_recompiled_libsmacker": true,
   "relink": "web_bots/engine-relink.tar.gz",
@@ -77,13 +78,21 @@
     "src/Gui/jkGUIMultiplayer.c": "0f5f30dd5ba6e44d7ba25f584879ccc0719098eec5a0c205b366b23d8162898e",
     "src/Gui/jkGUIMultiplayer.h": "504d0390e4d6f4fa31f42230ce273fa3125d24d42053feec9d85cc601a0d4287",
     "src/Main/Main.c": "5bcfdaa2a985f542310b675929dda6f00b0b7bbe9c783bb0fada6ad2677ac4f7",
+    "src/Platform/GL/jkgm.cpp": "dba0d0ebc8fbce76902ad461fe67461873b147f1869dc997c9eef4a136bea56b",
+    "src/Platform/GL/std3D.c": "06602e78ca25c6d070e2ec9c144000b69d17fb2f7d2926b61c59ea79e9594971",
     "src/Platform/Networking/WSRelay/stdComm_WSRelay.c": "cc17bbed6354c237bd4e884bacf92f64a4c939bbbeb7fd6aa32af42b99f53178",
     "src/Platform/Networking/WSRelay/stdComm_WSRelay.h": "7afad29e84933482f6a1867628129ccdc23393e7fe92b5e7628fadd49ff2c12b",
+    "src/Platform/std3D.h": "1bd05f60f9b90e914351a590e3ed853484b84ce9f6d514fc1e2ddb037c9f4f58",
+    "src/Primitives/rdModel3.c": "7369afbdc504e080aa6d38067b728321349d797aa5a8a496c9771dc8ad5b9d20",
+    "src/Primitives/rdModel3.h": "16e9b7c710210c370f2e01b744a928d689a750e77b6f56f867795bd1eff03271",
+    "src/Raster/rdCache.c": "b51918b2bcdf0ae0941b27bac70cf646a0a040c7fb2da75074c8ce1fb7b78448",
     "src/Win95/stdSound.c": "556fe283fdf24b7c28608b8a39db7fa8c27927eece1092328e654158b1519c0a",
     "src/World/sithItem.c": "f1eb6ba9d8b8b57097084701ab0a962abfd79a6c126f2f4e6607435da1fc28a2",
+    "src/World/sithModel.c": "e3c7d6d66da490c36cefe8318261da8493b9656f964392c8e8b8fb158ef0c5f2",
     "src/World/sithSoundClass.c": "fd8d86375f1409a59837beddc34d1e67c4b6330f0e7dae3447e3ec6746607aa0",
-    "src/World/sithThing.c": "0b966cc2fbbdb765a4c806a4555beba09acf0fd3cf7d703849af996e3d129bcb",
-    "src/World/sithWeapon.c": "fb2b4244a3ddb023a059d5c21838abcadfa4f52807cdb868d45bcda7ab22fb48"
+    "src/World/sithThing.c": "c19e26a14fcae8ecc0e4d9b657d4c44a10774f68a319859a810fc8828c9466fd",
+    "src/World/sithWeapon.c": "fb2b4244a3ddb023a059d5c21838abcadfa4f52807cdb868d45bcda7ab22fb48",
+    "src/engine_config.h": "e49f103973a380308103d09a9f57f7e676bbdf084bd8ca91fd2c9bb81a646b04"
   },
   "files": {
     "web_bots/engine.patch": {
@@ -146,17 +155,21 @@
       "sha256": "7bd795c3e9c945e2e255266d52ca1bea2cfc03b08b97cfc73341d68d9e786a43",
       "bytes": 4383
     },
+    "web_bots/rdcache-fps-opt.patch": {
+      "sha256": "a1ed0e7a44af2edd7c3cfc486ee467cb08fff9e5ef3c49019f1d6ebaa6f3e0d9",
+      "bytes": 14610
+    },
     "bin/bots-jkweb/openjkdf2.js": {
-      "sha256": "f8342174e095a631843bd74e45d639ff51612448b75efa1e19630213a2304085",
+      "sha256": "85c2489a581acc5e4d656f0809ebabd98802c72798d66794083f098cb09decdf",
       "bytes": 573127
     },
     "bin/bots-jkweb/openjkdf2.wasm": {
-      "sha256": "829999514fe6683fa147dcd385f4081114930c500823537d8dd9a9113634ba0c",
-      "bytes": 4083781
+      "sha256": "7c8766a02b3bd75d1a77438a3ec3ec7a2600504618959b61be9204949a75ff8d",
+      "bytes": 4086212
     },
     "web_bots/engine-relink.tar.gz": {
-      "sha256": "67907ac6412bb52942bd16a4f5affad423e7c2e4dd86a48e2e793a619043f6e9",
-      "bytes": 1698415
+      "sha256": "92a0489e131d25efff739729117f6d24ce7754644fb4e15cf86e02a09316c850",
+      "bytes": 1703614
     }
   }
 }
