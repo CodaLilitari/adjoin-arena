@@ -177,6 +177,7 @@
                      edgeModel:boot.prior ? "/jk1/persist/geometry.weights" : undefined,
                      edgeDigest:boot.prior ? boot.prior[1] : undefined,lily:adaptiveLily,mode:env.JK_BOT_WEB_MODE,role:env.JK_BOT_WEB_ROLE,room:env.JK_BOT_WEB_ROOM,name:env.JK_BOT_WEB_NAME,
                      episode:env.JK_BOT_WEB_EPISODE,map:env.JK_BOT_WEB_MAP,maxPlayers:env.JK_BOT_WEB_MAX_PLAYERS,
+                     scoreLimit:env.JK_BOT_WEB_SCORE_LIMIT,cycleMaps:env.JK_BOT_WEB_CYCLE_MAPS,
                      model:env.JK_BOT_WEB_MODEL,sound:env.JK_BOT_WEB_SOUND,side:env.JK_BOT_FORCE_SIDE,
                      taunts:env.JK_BOT_TAUNTS,privateDuels:env.JK_BOT_PRIVATE_DUELS,hitRules:env.JK_BOT_WEB_HIT_RULES,
                      noRender:env.JK_BOT_WEB_NO_RENDER==="1" && env.JK_BOT_WEB_ROLE!=="host" ? "1" : undefined,

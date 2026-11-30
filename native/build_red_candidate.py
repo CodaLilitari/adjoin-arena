@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v149.patch"
-CANDIDATE_SHA = "cf9ef1f0ee6908b4c9cb1b418d3367c13f35ab3b251f94ae58699b7d67f87400"
+CANDIDATE=NATIVE/"candidate/candidate-v150.patch"
+CANDIDATE_SHA = "fc86d2b9062168e9c1880e1ae58363a698748614a543b60b3d6c73b2d612d564"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v149: Always-Run Walkways, Cliff-Drop Strafe Guard, Joiner Zero-Render & Canon Yun Yellow Saber — human Always-Run retention across walkways, non-lethal step-downs, water-entry legs & one-sided ledges (refusing sprint only on imminent FALLDEATH/hazard pits or precision jump/lift lips, fixing slope/curb attach_flags skims & Bot_GuardGround sprint zeroing), continuous Force Speed across walkways/step-downs/water-entry/swim legs, general Bot_UnplannedCliffOrWaterDropEx (>0.38 JKU floor drop when !allowDrop or unplanned SITH_SECTOR_UNDERWATER entry from dry land) guarding combat lateral strafe, hg_anc ridge strafe, evade_steps, Bot_Move sidesteps & Bot_GroundCorridor plus 2-tick edg_brk crouch-brake at >0.55 JKU cliff / unplanned water slips (preserving allowDrop==1 & intentional swim routes and nav_dryDuck==0), plus JKWeb host-safe joiner-only JK_BOT_WEB_NO_RENDER=1 fast path & canon yellow saber MAT support (2026-11-30)",
+                    candidate_note="candidate v150: Heavy-Gun Saber-Guard Gate, Rolling Force Jumps, Zero Standing Freezes & Mid-Combat Disarm Pull-Back — hard-gates defensive saber-guard (both C teacher & RED_TACTICS_V3 Head 4 + Bot_SelectWeapon override) by !Bot_HasHeavierGun (Concussion/Rail/Crossbow/Repeater) while preserving close offensive saber executions; removes RunJump 3s Force-Speed-expiry freeze, vel<=0.05 dead-stop brake, 1.05s standing charge freeze, and flat-ground fjCeilCapped premature cutoff (!nav.runPhase && !nav.runHeld) with rolling high-ledge diagonal boost & dynamic lip release (m10 Concussion alcove 0/14 -> reliable ok=1 landings, fj_tap==fj_tr); eliminates stuck SITH_PF_ONWATERSURFACE dry-land walk streaks via Bot_ActuallyOnWaterSurface, eliminates hgAnchor zero-move freezes, dodge-hop charge brakes, BOT_ROUTE_JUMP edge pacing & Bot_Move corner stalls; and enables live mid-combat Force-Pull recovery of self-disarmed & enemy-dropped heavy weapons (2026-11-30)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

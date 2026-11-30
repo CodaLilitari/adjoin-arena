@@ -71,6 +71,8 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
         env:{JK_BOT_LILY:adaptive ? "1" : "0",JK_BOT_WEB_NAME:"Bot_Lilitari",JK_BOT_WEB_MODEL:"dlil.3do",JK_BOT_WEB_SOUND:"dlil.snd",
              JK_BOT_WEB_NF_SABER_ENTRY:entry ? "1" : undefined,
              JK_BOT_WEB_HIT_RULES:mode === "ff-sabers" ? "hit-what-you-see" : undefined,
+             JK_BOT_WEB_SCORE_LIMIT:mode === "ff-guns" ? "100" : undefined,
+             JK_BOT_WEB_CYCLE_MAPS:mode === "ff-guns" ? "1" : undefined,
              JK_BOT_WEB_MODE:mode,JK_BOT_WEB_ROOM:"Canyon",JK_BOT_WEB_ROLE:"host",JK_BOT_FORCE_SIDE:"dark",JK_BOT_FORCE_STYLE:"competitive",JK_BOT_WEB_THIRD_PERSON:"1"}})};
       if(url.endsWith("/assets/0"))return {ok:true,arrayBuffer:async()=>new ArrayBuffer(17)};
       assert.ok(url.endsWith("/frames"));
@@ -104,6 +106,8 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
   assert.deepEqual(configuredEntry, entry ? [1] : []);
   assert.equal(reportedRules, mode === "ff-sabers" ? "hit-what-you-see" : undefined);
   assert.equal(ctx.Module.jkBotConfig.hitRules,reportedRules);
+  assert.equal(ctx.Module.jkBotConfig.scoreLimit, mode === "ff-guns" ? "100" : undefined);
+  assert.equal(ctx.Module.jkBotConfig.cycleMaps, mode === "ff-guns" ? "1" : undefined);
   if (mode === "nf-sabers") {
     const publish = ctx.Module.jkMods.feedUp;
     const feed = "https://jediknight.zone/feed/7?up=" + roomTicket;
