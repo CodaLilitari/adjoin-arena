@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v154.patch"
-CANDIDATE_SHA = "e9acf148c8f6a4affad81cab533b19891cc59ccec5d3cb0535a7d307eba589c3"
+CANDIDATE=NATIVE/"candidate/candidate-v155.patch"
+CANDIDATE_SHA = "b7974565ef4c594d503ec3c46e33b22803637909fdc4a1ecd090f8f92762dc19"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v154: Joiner Saber Joint-Matrix Tick, Shaft-Aware Elevator Calling & Edge Cost, Catwalk Forward-Run & Aligned Bridge Strafe-Run, Grazing-Rim Anti-Saber Gun Aim & Head-On Saber Flank-Wrap — advances rdroid_frameTrue inside JKWeb webBotNoRender fast path (jkGUIMultiplayer.c) so rdModel3_GetMeshMatrix rebuilds weapon joint matrices for jkSaber_UpdateCollision every tick without GL rendering; teaches Bot_LiftPress to reject interior shaft switches when !riding, widen call search to 1.8u, skirt shaft corners cleanly, prefer inboard in-car buttons when riding=1, enforce a 2.2s liftCallUntil double-toggle guard, and split 3-edge BOT_ROUTE_LIFT costs into +0.15/+1.35/+0.15 (+1.65 total < +3.0 Force Jump); adds Bot_BridgeRailClear & Bot_BridgeRunAligned enabling centered forward sprint (FAST=1, |v_perp|<=0.12) across 0.30u narrow catwalks and aligned diagonal strafe-run (|v_perp|<=0.08) across >=0.36u bridges while keeping Force Speed throttle and ledge braking intact; adds Minkowski grazing-rim (b=0.78*R, shin/flank/crown fallback, dot~0.626 < 0.71) anti-saber gun aiming, tightened aim tolerance, and Repeater triangle alt-fire (0.65..1.60u) against 0x2000 saber guard; and removes the coneDot<=fov+0.18 cap in Bot_SaberAimPoint so head-on saber clashes wrap onto the 0.80*radius flank rim with saberSwingDir tiebreak (2026-12-01)",
+                    candidate_note="candidate v155: Momentum Force-Speed + Regular Jump Priority, Alcove Wall-Arrest & Uphill Ramp Vaults, High-Ground & Power-Alcove Control, and Dead-Host Phantom-Room Guard — eliminates Bot_RunJumpBuildStep raw-node-order starvation by ranking the top 24 dry candidates in O(1) with high-value respawn (+4.5 saving, 1.65*h+1.4 minDetour) and high-ground (+1.5 saving) priority before <=24 midpoint gap checks; widens RunJump_Runway to 0.62 grade and adds conservative uphill ramp launch velocity (+0.82*v*upSlope) for plain jumps; prioritizes instant Force-Speed + Regular Jump (force=0, straight sprint before diagonal) over charged Force Jump (force=1), stores dual-state sped=0/sped=1 plans with Bot_RunJumpPlan preferring instant force=0 when Speed is ready, and lowers instant RunJump edge cost to +0.35; adds alcove back-wall arrest and coast-guarded broad-ledge overshoot (overTol=1.15 sped, along<=length+1.15, walkable RunJump_LandedOk<=1.45); adds rolling Phase-0 entry for instant RunJumps, pre-runway Force-Speed upkeep & gun-mode Jump-only Speed mana reserve, elevated power-alcove & Concussion ammo Bot_ItemValue boosts, and upgraded Bot_HighGroundAnchorActive (45/75 HP, Stormtrooper Rifle at dz>=0.45, hDist>=1.05 at dz>=0.65); and adds client.js disconnectDeadNet + headless.py always-on host watch guard so WASM traps never leave phantom rooms (2026-12-01)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

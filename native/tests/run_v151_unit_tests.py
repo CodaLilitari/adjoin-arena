@@ -108,6 +108,7 @@ def build_and_run(ai_dir: Path):
         extract_fn(rj_txt, "static int RunJump_Flight("),
         extract_fn(rj_txt, "static int Bot_PlanUpgradedRunForceJump("),
         extract_fn(rj_txt, "static void RunJump_Fail("),
+        extract_fn(rj_txt, "static int RunJump_LandedOk(") if "static int RunJump_LandedOk(" in rj_txt else "",
         extract_fn(rj_txt, "static void Bot_RunJumpWatch("),
         extract_fn(rj_txt, "static int RunJump_SafeStep("),
         extract_fn(rj_txt, "static int Bot_RunJumpMove("),

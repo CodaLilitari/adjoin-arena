@@ -161,5 +161,112 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
   assert.equal(new DataView(delivered[0].buffer).getFloat64(20,true),102);
   console.log("Browser client boot, scoped MEMFS, frame transfer and monotonic TTL mapping passed.");
 }
+
+async function checkDeadNetGuard(triggerKind) {
+  const nodes = new Map();
+  const el = id => {
+    if (!nodes.has(id)) nodes.set(id, {});
+    return nodes.get(id);
+  };
+  const listeners = new Map();
+  const calls = [];
+  const wsSent = [];
+  let wsClosed = 0;
+  const fakeNet = {
+    session: true,
+    entry: "Room_1255",
+    seat: 0,
+    state: 1,
+    feedAskCancel() { calls.push("feedAskCancel"); },
+    feedStop(why) { calls.push(["feedStop", why]); },
+    closeAll() { calls.push("closeAll"); },
+    ws: {
+      send(msg) { wsSent.push(msg); },
+      close() { wsClosed++; },
+    },
+  };
+  const ctx = {
+    crypto: crypto.webcrypto, Uint8Array, DataView, TextDecoder, Blob, console, btoa, atob,
+    WebAssembly, Error, TypeError,
+    addEventListener(name, fn) {
+      if (!listeners.has(name)) listeners.set(name, []);
+      listeners.get(name).push(fn);
+    },
+    location: { pathname: "/bot/lily", host: "127.0.0.1:3912", origin: "http://127.0.0.1:3912" },
+    document: {
+      querySelector: el,
+      createElement: () => ({}),
+      head: {
+        append(script) {
+          const m = ctx.Module;
+          m.FS = { mkdirTree() {}, writeFile() {} };
+          m.HEAPU8 = new Uint8Array(512);
+          m.ENV = {};
+          m.jkNet = fakeNet;
+          m._jkBotWebNow = () => 10;
+          m._jkBotWebInbox = () => 64;
+          m._jkBotWebReceive = () => {};
+          m._jkBotWebViewFlags = () => 0;
+          m._jkBotWebRenderedModel = () => 0;
+          m.preRun[0]();
+          m.onRuntimeInitialized();
+          script.onload();
+        },
+      },
+    },
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(3, ms)).unref(),
+    AbortSignal,
+    setInterval: () => {},
+    __JK_BOT_TOKEN: "synthetic-key",
+    fetch: async url => {
+      if (url.endsWith("/boot")) {
+        return {
+          ok: true,
+          json: async () => ({
+            mod: false, navigation: false, assets: [],
+            env: { JK_BOT_WEB_NAME: "Bot_Lilitari", JK_BOT_WEB_MODE: "ff-guns", JK_BOT_WEB_ROLE: "host" },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ frames: [], server_mono: 100 }) };
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web_bots/client.js"), "utf8"), ctx);
+  for (let i = 0; ctx.jkBot.info().stage !== "running" && i < 50; i++) await delay(5);
+  assert.equal(ctx.jkBot.info().stage, "running");
+
+  // Non-WASM UI error must NOT tear down jkNet.
+  for (const fn of listeners.get("error") || []) fn({ error: new TypeError("unrelated UI glitch") });
+  assert.equal(ctx.jkBot.info().stage, "running");
+  assert.equal(wsSent.length, 0);
+  assert.equal(wsClosed, 0);
+
+  if (triggerKind === "onAbort") {
+    ctx.Module.onAbort("Aborted(OOM)");
+  } else if (triggerKind === "wasm-error") {
+    const trap = new WebAssembly.RuntimeError("memory access out of bounds");
+    for (const fn of listeners.get("error") || []) fn({ error: trap });
+  } else if (triggerKind === "unhandledrejection") {
+    for (const fn of listeners.get("unhandledrejection") || []) fn({ reason: new Error("unreachable") });
+  }
+
+  assert.equal(ctx.jkBot.info().stage, "failed");
+  assert.equal(el("#state").textContent, "Engine stopped");
+  assert.equal(fakeNet.session, false);
+  assert.equal(fakeNet.entry, "");
+  assert.equal(fakeNet.seat, null);
+  assert.deepEqual(wsSent, ["leave"]);
+  assert.equal(wsClosed, 1);
+  assert.deepEqual(calls, ["feedAskCancel", ["feedStop", "engine stopped"], "closeAll"]);
+
+  // Second abort call must be idempotent (no duplicate leave/close).
+  ctx.Module.onAbort("duplicate");
+  assert.deepEqual(wsSent, ["leave"]);
+  assert.equal(wsClosed, 1);
+}
+
 Promise.all([...["ff-guns","ff-sabers","nf-guns","nf-sabers"].map((mode,i)=>check(mode,i%2===1)),
-             check("ff-sabers",false,true),check("nf-sabers",false,false,true),check("nf-sabers",false,true,true)]).catch(e=>{console.error(e);process.exitCode=1;});
+             check("ff-sabers",false,true),check("nf-sabers",false,false,true),check("nf-sabers",false,true,true),
+             checkDeadNetGuard("onAbort"),checkDeadNetGuard("wasm-error"),checkDeadNetGuard("unhandledrejection")])
+  .then(() => console.log("Dead-host WASM trap disconnectDeadNet guard passed (onAbort, RuntimeError, unhandledrejection)."))
+  .catch(e=>{console.error(e);process.exitCode=1;});

@@ -283,6 +283,11 @@ class Launcher:
                 if s.get("crashed") or s.get("closed"):
                     self.log(event="abort", reason="watch_seat_crashed", seat=watch_seat)
                     raise RuntimeError(f"Seat {watch_seat} crashed or closed.")
+            if watch_seat and watch_seat in self.hosts:
+                hseat = self.hosts[watch_seat].seats.get(watch_seat)
+                if hseat and hseat.get("stage") == "failed":
+                    self.log(event="abort", reason="watch_seat_failed", seat=watch_seat)
+                    raise RuntimeError(f"Seat {watch_seat} entered failed stage.")
             now = time.monotonic()
             if game_seconds is not None or now >= next_status:
                 row = {ident: self.seat_status(ident) for ident in self.hosts}
@@ -300,6 +305,9 @@ class Launcher:
                 self.status_log.write(json.dumps({"t": round(time.monotonic() - self.started, 1), "seats": row}) + "\n")
                 self.status_log.flush()
                 if watch_seat and watch_seat in row:
+                    if row[watch_seat].get("stage") == "failed":
+                        self.log(event="abort", reason="watch_seat_failed", seat=watch_seat)
+                        raise RuntimeError(f"Seat {watch_seat} entered failed stage.")
                     if row[watch_seat]["joined"]:
                         dropped_since = None
                     else:
@@ -388,8 +396,7 @@ class Launcher:
                     watchdog = 30 + 2 * game_seconds / (a.practice_rate or 1)
                     duration = dict(game_seconds=game_seconds, wall_timeout_seconds=watchdog)
                 self.log(event="playing", manifest=str(self.run / "headless.json"), **duration)
-                watch = (a.host_seat if a.command == "host" else None) if a.exit_on_drop else None
-                drop_grace = 90.0 if (a.command == "host" and a.cycle_maps) else 20.0
+                watch, drop_grace = host_watch_policy(a)
                 await self.pump(time.monotonic() + watchdog, browser=browser, watch_seat=watch,
                                 drop_grace=drop_grace, game_seconds=game_seconds)
                 for ident, seat in self.seats.items():
@@ -413,6 +420,16 @@ class Launcher:
         if self.xvfb:
             self.xvfb.terminate()
         self.status_log.close()
+
+
+def host_watch_policy(args):
+    """Always watch the host seat so a trapped/dead host never leaves a phantom room."""
+    if getattr(args, "command", None) != "host":
+        return None, 20.0
+    exit_on_drop = getattr(args, "exit_on_drop", True)
+    cycle_maps = getattr(args, "cycle_maps", False)
+    drop_grace = 90.0 if (not exit_on_drop or cycle_maps) else 20.0
+    return args.host_seat, drop_grace
 
 
 def build_parser():

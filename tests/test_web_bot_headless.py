@@ -212,6 +212,66 @@ class HostedSeat(unittest.TestCase):
                 validate(p.parse_args(["host", "--relay", LOCAL, "--seats", "red", "--data", str(data),
                                        "--runtime", str(root / "r3"), "--tactics-model", str(bad)]), p)
 
+    def test_dead_host_phantom_room_guard(self):
+        import asyncio, io, time
+        from types import SimpleNamespace
+        from web_bots.headless import Launcher, host_watch_policy
+
+        # Even with --no-exit-on-drop, host mode ALWAYS watches host_seat with 90s grace.
+        self.assertEqual(
+            host_watch_policy(SimpleNamespace(command="host", host_seat="lily", exit_on_drop=False, cycle_maps=False)),
+            ("lily", 90.0),
+        )
+        self.assertEqual(
+            host_watch_policy(SimpleNamespace(command="host", host_seat="lily", exit_on_drop=True, cycle_maps=True)),
+            ("lily", 90.0),
+        )
+        self.assertEqual(
+            host_watch_policy(SimpleNamespace(command="host", host_seat="lily", exit_on_drop=True, cycle_maps=False)),
+            ("lily", 20.0),
+        )
+        self.assertEqual(
+            host_watch_policy(SimpleNamespace(command="join", host_seat="lily", exit_on_drop=False, cycle_maps=False)),
+            (None, 20.0),
+        )
+
+        def make_run(stage="running", joined=True, crashed=False):
+            r = Launcher.__new__(Launcher)
+            r.started = time.monotonic()
+            r.status_log = io.StringIO()
+            r.manifest = {}
+            r.events = []
+            r.log = lambda **kw: r.events.append(kw)
+            r.save = lambda: None
+            r.seats = {"lily": {"crashed": crashed, "closed": False}}
+            r.hosts = {
+                "lily": SimpleNamespace(
+                    hub=SimpleNamespace(pump=lambda: None),
+                    expire_capture=lambda: None,
+                    seats={"lily": {"stage": stage}},
+                )
+            }
+            r.seat_status = lambda ident: {"joined": joined, "stage": stage}
+            return r
+
+        # 1. Host entering stage == "failed" (e.g. WASM trap) aborts immediately.
+        r_fail = make_run(stage="failed", joined=True)
+        with self.assertRaisesRegex(RuntimeError, "entered failed stage"):
+            asyncio.run(r_fail.pump(time.monotonic() + 2.0, watch_seat="lily", drop_grace=90.0))
+        self.assertTrue(any(e.get("event") == "abort" and e.get("reason") == "watch_seat_failed" for e in r_fail.events))
+
+        # 2. Host page crash aborts immediately.
+        r_crash = make_run(stage="running", joined=True, crashed=True)
+        with self.assertRaisesRegex(RuntimeError, "crashed or closed"):
+            asyncio.run(r_crash.pump(time.monotonic() + 2.0, watch_seat="lily", drop_grace=90.0))
+        self.assertTrue(any(e.get("event") == "abort" and e.get("reason") == "watch_seat_crashed" for e in r_crash.events))
+
+        # 3. Host staying unjoined past drop_grace aborts cleanly.
+        r_drop = make_run(stage="running", joined=False)
+        with self.assertRaisesRegex(RuntimeError, "stopped reporting state"):
+            asyncio.run(r_drop.pump(time.monotonic() + 2.0, watch_seat="lily", drop_grace=0.0))
+        self.assertTrue(any(e.get("event") == "abort" and e.get("reason") == "watch_seat_dropped" for e in r_drop.events))
+
 
 if __name__ == "__main__":
     unittest.main()

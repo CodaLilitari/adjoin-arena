@@ -135,7 +135,7 @@ typedef struct SithThing {
 
 typedef struct { int to; flex_t cost; uint16_t drop, c3Doors; } BotEdge;
 typedef struct { rdVector3 pos; SithSector *sector; int item, nEdges; BotEdge edges[16]; } BotNode;
-typedef struct { int from, to, dive; } BotRunJump;
+typedef struct { int from, to, dive, sped; } BotRunJump;
 
 enum {
     BOT_ROUTE_WALK=0, BOT_ROUTE_DROP=1, BOT_ROUTE_JUMP=2, BOT_ROUTE_SWIM=3,
@@ -151,7 +151,7 @@ enum {
     INPUT_FUNC_ACTIVATE=4, INPUT_FUNC_NEXTSKILL=5, INPUT_FUNC_MAX=8
 };
 enum {
-    SITHBIN_F_JUMP=21, SITHBIN_F_SPEED=22, SITHBIN_F_PULL=24, SITHBIN_F_ABSORB=28,
+    SITHBIN_JEDI_RANK=20, SITHBIN_F_JUMP=21, SITHBIN_F_SPEED=22, SITHBIN_F_PULL=24, SITHBIN_F_ABSORB=28,
     SITHBIN_F_GRIP=29, SITHBIN_S_LIGHT=33, SITHBIN_S_DARK=34
 };
 #define SITH_AF_IMMOBILE 0x40000u
@@ -172,7 +172,7 @@ static int g_bt_ABSORB_RESERVE = 1;
 static struct {
     int competitiveForce, forceEnabled, forceBin, forceAvoid, forceCancel, speedWhy;
     int followingRoute, routeMode, routePos, routeCount, route[32], nNodes;
-    int armItem, armNode, armDirect, strafeSide;
+    int armItem, armNode, armDirect, strafeSide, sabersOnly;
     int requestedForceBin;
     flex_t now, frameDt, nextSpeedProbe, nextForce, strafeUntil;
     flex_t axes[INPUT_FUNC_MAX];
@@ -183,11 +183,12 @@ static struct {
 } bot;
 
 static struct {
-    int seekingSurface, crossingEntry, runPhase, runActive, runCount;
+    int seekingSurface, crossingEntry, runPhase, runActive, runCount, runFrom, runTo;
     int liftForNode[BOT_NODES];
     flex_t waterExitUntil, runSeen, crouchEscapeUntil;
     BotRunJump runEdges[8];
 } nav;
+static BotRunJump *Bot_RunJumpPlan(SithThing *self, int from, int to) { (void)self; (void)from; (void)to; return NULL; }
 static int Bot_StaticFixture(const SithThing *t) { return t != NULL; }
 
 static int botGroundFailDrop = 0;

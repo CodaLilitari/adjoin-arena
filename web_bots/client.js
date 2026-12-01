@@ -146,6 +146,43 @@
   }
   if (typeof setInterval === "function") setInterval(watchNetlog, 500);
 
+  let deadNetClosed = false;
+  function isWasmCrash(err) {
+    if (!err) return false;
+    if (typeof WebAssembly !== "undefined" && typeof WebAssembly.RuntimeError === "function" &&
+        err instanceof WebAssembly.RuntimeError) return true;
+    const msg = String(err.message || err);
+    return /memory access out of bounds|unreachable|table index is out of bounds|call_indirect/i.test(msg);
+  }
+  function disconnectDeadNet(reason) {
+    const text = String(reason || "WASM engine stopped");
+    stage = "failed";
+    status.textContent = "Engine stopped";
+    message(text);
+    if (deadNetClosed) return;
+    deadNetClosed = true;
+    const net = mod && mod.jkNet;
+    if (!net) return;
+    try { net.session = false; net.entry = ""; net.seat = null; } catch (_) {}
+    try { if (typeof net.feedAskCancel === "function") net.feedAskCancel(); } catch (_) {}
+    try { if (typeof net.feedStop === "function") net.feedStop("engine stopped"); } catch (_) {}
+    try { if (net.ws && net.state === 1 && typeof net.ws.send === "function") net.ws.send("leave"); } catch (_) {}
+    try { if (typeof net.closeAll === "function") net.closeAll(); } catch (_) {}
+    try { if (net.ws && typeof net.ws.close === "function") net.ws.close(); } catch (_) {}
+  }
+  if (typeof addEventListener === "function") {
+    addEventListener("error", ev => {
+      if (!mod) return;
+      const err = ev && (ev.error || ev.message);
+      if (isWasmCrash(err)) disconnectDeadNet(err && err.message ? err.message : err);
+    });
+    addEventListener("unhandledrejection", ev => {
+      if (!mod) return;
+      const reason = ev && ev.reason;
+      if (isWasmCrash(reason)) disconnectDeadNet(reason && reason.message ? reason.message : reason);
+    });
+  }
+
   async function start(auth) {
     if (token) throw new Error("An engine has already started on this page.");
     token = auth;
@@ -200,7 +237,7 @@
             message(String(line));
           }
         },
-        onAbort:reason => { stage="failed"; status.textContent="Engine stopped"; message(String(reason)); },
+        onAbort:reason => disconnectDeadNet(reason),
         preRun:[() => {
           const fs = mod.FS;
           for (const path of ["/jk1/player","/jk1/persist","/mots/player","/mots/persist"]) fs.mkdirTree(path);
