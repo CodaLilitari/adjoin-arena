@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v152.patch"
-CANDIDATE_SHA = "59ce42153231169b27f5a32060614f46bbc00d42f49afa67b5c28246ce5a57ce"
+CANDIDATE=NATIVE/"candidate/candidate-v153.patch"
+CANDIDATE_SHA = "fef829051837ef7e555381ab8054da582e1e61212e6d338f86eceecfc75a4014"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v152: Splash-Only Dodge & Honest fj_cap, Physical Jump-Clearance Guard & Permanent 2-Fail Strike, Wall-Safe RunJump & Lateral-Clearance Boost Sign, Wall-Aware Force Jumps & 3DO Crate-Top Nodes, and Light Anti-Grip Blinding — replaces raw pExplosionTemplate!=NULL dodge trigger in jkBotBehavior.inc with Bot_IsSplashWeaponThing so cosmetic Bryar (+laserhit) and Force Lightning (+lightninghit) bolts never fire bogus hold=0.20 combat dodge hops while keeping Bot_PlanSafeForceJump pure-query honest fj_cap counting; enforces physical sphere clearance in Bot_Jumpable without severing legitimate doorways/crates and permanently strikes un-upgradeable regular jumps after 2 misses in Bot_JumpLanded; enforces moveSize wall standoff in RunJump_Runway, picks diagonal +-45 deg RunJump boost side by lateral wall/ledge clearance instead of (from&1) node-ID parity, makes nav.regJumpFails map-persistent with 1.5s upgrade retry and 600s upgraded retirement; makes Bot_FullForceJump wall-slide aware (vz>2.64 ceiling rejection only for downward nz<-0.5 hits) with Bot_WalkableSpan sloped landings and seeds walkable top nodes on static standable SITH_COLLIDE_FACE 3DO fixtures in Bot_AddFixtureNodes; and unlocks Light-side anti-Grip Blinding at mana>=100 with no health>80 lockout plus 160-mana saber-fight offensive Blinding (2026-11-30)",
+                    candidate_note="candidate v153: Crate-Top Headroom Filter, Low-Ceiling Crouch Trigger & Fixture Step-Off Escape — rejects fixture tops with <0.220 JKU overhead clearance in Bot_AddFixtureNodes via slim body-sphere probe (r=0.65*moveSize) so un-standable crate/beam tops are never seeded as nav nodes while normal standable crates remain reachable; introduces Bot_CeilingHeightAt and raises Bot_LowCeilingAt trigger from 0.195 to 0.215 JKU so bots automatically crouch through 0.200 JKU crate/beam clearances while never crouching in normal >=0.220 JKU rooms; allows safe non-lethal dry step-offs (<=0.55 JKU, 0 HP fall damage, non-water non-trap floor) when attached to a static fixture (Bot_OnStaticFixture) or during nav.crouchEscapeUntil in Bot_UnplannedCliffOrWaterDropEx and Bot_GroundCorridor; and teaches Bot_Confinement to arm a 2.0s crouch escape under <0.26 JKU low ceilings and trigger immediate BOT_ROUTE_DROP fixture step-off preserved by Bot_Navigate via nav.dropEscapeNode/dropEscapeUntil (2026-11-30)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

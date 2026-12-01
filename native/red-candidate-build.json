@@ -6,7 +6,7 @@
   "base_patch_sha256": "6950c859f9e82aca8285daac011e1b72cb2a57644f01d2a465987312100ac52d",
   "archive_sha256": "ca63beaa5c3a283639950be045df0d5ffa5a2fb39cc259db479c3deee4a4a123",
   "base_binary_sha256": "862e566209dae8fab218243a47455b5a5616bf98fb8d1f09fa65969f9c8519aa",
-  "binary_sha256": "a54443e46f8f9197b55e4fa3fc3df65d19bb8f634f71029d70db5c231f6235d1",
+  "binary_sha256": "b0f00368d23fc4bd641f4019daaf4c737d1c35eaf2b83a6dd7978064467f121e",
   "gns_sha256": "8246a869b1d72115ecc849309629aa1abbce0bf1a0f23cc70deaded98d82d8e9",
   "policy_patch_sha256": "fc145360f65c45ee2d937db7dcacc11c7daa23f631bb32f2d93a1aebaee9b73a",
   "policy_source_sha256": "b6a4277bed85ac1ad3aeb54b4d1ebdcdfb5013c14f34d7d69d4c6a8da407b098",
@@ -51,12 +51,12 @@
     "-Werror=implicit-function-declaration"
   ],
   "rebuilt_objects": {
-    "AI/jkBot": "267ab616e2103408b48eecf14612bfc463467feb08d141965cbd8dc830452c42",
+    "AI/jkBot": "0dfdc6744b69f7de329fa0478420dde4a67116340357b8cb79f3005c698522f8",
     "Devices/sithControl": "5e66f96e086f38da20b8d608ea87e832dc1404d3bd6dca2fbd2f1cbf7c4774a7",
     "Gui/jkGUIMultiplayer": "e4c5f4de30c63a1bd49f41c6abdd002ee1401ca50d50c3d61d3a22395992410a"
   },
   "dependencies": {
-    "src/AI/jkBot.c": "c518294d201346400596a918b7442b2fa9a586df80ab3d7fc558d4a8a5e686b8",
+    "src/AI/jkBot.c": "43bd572b5c9b7569b9ce99d69ffec7a659403103c36a9610065f15275372c018",
     "src/AI/jkBot.h": "49d0478d709b532ef10fd0bc6721d0474a3df45c674f45d244f0c5c907c00bf4",
     "src/AI/jkBotBehavior.h": "410562f7637096534d405510ccb9bafa578805e40bb8a34a862867278f3e36f8",
     "src/AI/jkBotBehavior.inc": "963f193d2f57cdb411234fcb772bb12d593055ca5af99b10183961e84437c9de",
@@ -68,8 +68,8 @@
     "src/AI/jkBotForce.inc": "5c62c2b0bc37e20a0081e7d90339952fa45eb80b3e0cda73720afa71a87928c2",
     "src/AI/jkBotHearing.inc": "fae44514224c390de3530723d735c8d65221df4352634f4e46237f862028d83e",
     "src/AI/jkBotLoadout.h": "8851fbea5129a9d850b172d50526d04b570cc1cc26a6cd3d293e47110719bf46",
-    "src/AI/jkBotNavigate.inc": "5b416c6b0c88c630b4cca0da891b6b56d9edd6a31e62d8ab00c693a54b2ce072",
-    "src/AI/jkBotNavigation.inc": "62f54578dc1f44cdeca87bac9b96662e7cc973ee86b2736fa42739a0f59f2c83",
+    "src/AI/jkBotNavigate.inc": "c28e5e8dcb80bd6e0a54c0c434fb9975ed793c906cc1d04a5ac9dd9918526c1f",
+    "src/AI/jkBotNavigation.inc": "10f4a797640f83771d92bddd2665e503a3483066fa79703213150c5c706f4388",
     "src/AI/jkBotOrdnance.inc": "1d52370f7fe50bd9ff1c343a2fb5f1ba2b6ef6929443c37d29d0bf2596ae4d69",
     "src/AI/jkBotPersona.h": "e193097d937ed22400fe84d86a1e9e7f18884cc2be876fb1540627bee96e0bfb",
     "src/AI/jkBotRouteHints.inc": "4386df809243dd91816353b6203634e1b4203d64720869e2a8660814258a6086",
@@ -182,20 +182,20 @@
   "transfer_binary_sha256": "d48abd9b8d7e01facacfe8cc47ed27d1a6768b8122a6c9bbcefed17a8dc8196d",
   "custom_patch_sha256": "b2405f6d4887201225d53acc07cd87eaf3fdb4e8aba8d54fc0c2fbfe81100163",
   "custom_source_sha256": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
-  "custom_builder_sha256": "7ade591e91cbc36e37482550ba26722d619642f1ae31330af4705e9418e4d8b3",
+  "custom_builder_sha256": "d9880753e63d173b713c2a8e7df7bd20835ac21fc0f05a55f4364ec66e931e10",
   "wading_patch_sha256": "5712e415aa58b162e008e30e5ae30ddca98d345b2dc9eac2a1759f45b9ccec55",
   "c3door_patch_sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d",
-  "candidate_patch_sha256": "59ce42153231169b27f5a32060614f46bbc00d42f49afa67b5c28246ce5a57ce",
+  "candidate_patch_sha256": "fef829051837ef7e555381ab8054da582e1e61212e6d338f86eceecfc75a4014",
   "tactics_v2_source_sha256": "6681691fafad4b22da0675ec151a60fcbe534ffba4ce991f990ea116e7a9f088",
   "candidate_final_shas": {
-    "jkBot.c": "c518294d201346400596a918b7442b2fa9a586df80ab3d7fc558d4a8a5e686b8",
+    "jkBot.c": "43bd572b5c9b7569b9ce99d69ffec7a659403103c36a9610065f15275372c018",
     "jkBotCombat.inc": "92d659a7109c3b1388f280c2442187e192e27078efcb0deca62dd7c1c9eee643",
-    "jkBotNavigation.inc": "62f54578dc1f44cdeca87bac9b96662e7cc973ee86b2736fa42739a0f59f2c83",
-    "jkBotNavigate.inc": "5b416c6b0c88c630b4cca0da891b6b56d9edd6a31e62d8ab00c693a54b2ce072",
+    "jkBotNavigation.inc": "10f4a797640f83771d92bddd2665e503a3483066fa79703213150c5c706f4388",
+    "jkBotNavigate.inc": "c28e5e8dcb80bd6e0a54c0c434fb9975ed793c906cc1d04a5ac9dd9918526c1f",
     "jkBotTactics.inc": "098db05445f7ad85489035b6850faac86cb89e6cb15fd7e038976bb039228a90",
     "jkBotTraps.inc": "84b827f132553c43b08b439e48f7c5f9370324dc9079313aaa23677caf5f78f2",
     "jkBotRunJump.inc": "12aaea4fad11b8fdea2e2430290cbb2edb174d7ebd7826d93815b7bae6fead67",
     "jkBotRouteHints.inc": "4386df809243dd91816353b6203634e1b4203d64720869e2a8660814258a6086"
   },
-  "candidate_note": "candidate v152: Splash-Only Dodge & Honest fj_cap, Physical Jump-Clearance Guard & Permanent 2-Fail Strike, Wall-Safe RunJump & Lateral-Clearance Boost Sign, Wall-Aware Force Jumps & 3DO Crate-Top Nodes, and Light Anti-Grip Blinding \u2014 replaces raw pExplosionTemplate!=NULL dodge trigger in jkBotBehavior.inc with Bot_IsSplashWeaponThing so cosmetic Bryar (+laserhit) and Force Lightning (+lightninghit) bolts never fire bogus hold=0.20 combat dodge hops while keeping Bot_PlanSafeForceJump pure-query honest fj_cap counting; enforces physical sphere clearance in Bot_Jumpable without severing legitimate doorways/crates and permanently strikes un-upgradeable regular jumps after 2 misses in Bot_JumpLanded; enforces moveSize wall standoff in RunJump_Runway, picks diagonal +-45 deg RunJump boost side by lateral wall/ledge clearance instead of (from&1) node-ID parity, makes nav.regJumpFails map-persistent with 1.5s upgrade retry and 600s upgraded retirement; makes Bot_FullForceJump wall-slide aware (vz>2.64 ceiling rejection only for downward nz<-0.5 hits) with Bot_WalkableSpan sloped landings and seeds walkable top nodes on static standable SITH_COLLIDE_FACE 3DO fixtures in Bot_AddFixtureNodes; and unlocks Light-side anti-Grip Blinding at mana>=100 with no health>80 lockout plus 160-mana saber-fight offensive Blinding (2026-11-30)"
+  "candidate_note": "candidate v153: Crate-Top Headroom Filter, Low-Ceiling Crouch Trigger & Fixture Step-Off Escape \u2014 rejects fixture tops with <0.220 JKU overhead clearance in Bot_AddFixtureNodes via slim body-sphere probe (r=0.65*moveSize) so un-standable crate/beam tops are never seeded as nav nodes while normal standable crates remain reachable; introduces Bot_CeilingHeightAt and raises Bot_LowCeilingAt trigger from 0.195 to 0.215 JKU so bots automatically crouch through 0.200 JKU crate/beam clearances while never crouching in normal >=0.220 JKU rooms; allows safe non-lethal dry step-offs (<=0.55 JKU, 0 HP fall damage, non-water non-trap floor) when attached to a static fixture (Bot_OnStaticFixture) or during nav.crouchEscapeUntil in Bot_UnplannedCliffOrWaterDropEx and Bot_GroundCorridor; and teaches Bot_Confinement to arm a 2.0s crouch escape under <0.26 JKU low ceilings and trigger immediate BOT_ROUTE_DROP fixture step-off preserved by Bot_Navigate via nav.dropEscapeNode/dropEscapeUntil (2026-11-30)"
 }

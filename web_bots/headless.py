@@ -199,7 +199,12 @@ class Launcher:
         ctx = await browser.new_context(viewport={"width": self.args.width, "height": self.args.height},
                                         device_scale_factor=1)
         page = await ctx.new_page()
-        if host.hosted and self.args.relay == ZONE_RELAY and self.args.public_room and self.args.model_gob:
+        custom_episode = bool(self.args.episode_gob) or (
+            getattr(self.args, "episode", "JK1MP") or "JK1MP"
+        ).casefold() not in ("jk1mp", "jk1ctf", "jk1")
+        if host.hosted and self.args.relay == ZONE_RELAY and self.args.public_room and (
+            self.args.model_gob or custom_episode
+        ):
             from web_bots.spectator_roster import ZoneRosterPublisher
             publisher = ZoneRosterPublisher(page, page_url, lambda: self.manifest.get("room_id"), self.log)
             await page.expose_binding("adjoinPublishZoneRoster", publisher.requested)

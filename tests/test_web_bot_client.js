@@ -31,7 +31,7 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
     return Buffer.from(bytes).toString("base64");
   };
   const forwardedKinds = new Set();
-  const roomTicket = "c".repeat(32), rosterHash = "a".repeat(64), rosterRequests = [];
+  const roomTicket = "c".repeat(32), rosterHash = "a".repeat(64), mapHash = "d".repeat(64), rosterRequests = [];
   const ctx = { crypto:crypto.webcrypto, Uint8Array, DataView, TextDecoder, Blob, console, btoa, atob,
     location:{pathname:"/bot/lily",host:"127.0.0.1:3912",origin:"http://127.0.0.1:3912"},
     document:{querySelector:el,createElement:()=>({}),head:{append(script) {
@@ -48,6 +48,12 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
       if (mode === "nf-sabers") {
         ctx.adjoinPublishZoneRoster = async (...args) => { rosterRequests.push(args); };
         m.jkMods = {current:()=>({fp:rosterHash}), feedUp:()=>"engine publisher"};
+        m.jkMaps = {
+          host:(name,ext)=>`hosted:${name}.${ext}`,
+          unhost:()=>"unhosted",
+          hostedSha:(name,ext)=>(name==="jk1mplc" && ext==="gob") ? mapHash : "",
+          feedUp:()=>"engine map publisher"
+        };
       }
       m.preRun[0](); m.onRuntimeInitialized(); script.onload();
       for (const kind of [1,5,7]) {
@@ -115,7 +121,20 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
     assert.equal(publish(feed, rosterHash, ()=>false), true);
     assert.equal(publish(feed, "b".repeat(64), ()=>true), "engine publisher");
     assert.equal(publish("http://127.0.0.1/feed/7", rosterHash, ()=>true), "engine publisher");
-    assert.deepEqual(rosterRequests, [[7, roomTicket, rosterHash]]);
+    // jkMaps.feedUp must return false before host() or on mod fingerprint so jkMods is never shadowed!
+    const publishMap = ctx.Module.jkMaps.feedUp;
+    assert.equal(publishMap(feed, mapHash, ()=>true), false);
+    assert.equal(ctx.Module.jkMaps.host("JK1MPLC", "gob"), "hosted:JK1MPLC.gob");
+    assert.equal(publishMap(feed, rosterHash, ()=>true), false);
+    assert.equal(publishMap(feed, mapHash, ()=>true), true);
+    assert.equal(publishMap(feed, mapHash, ()=>false), true);
+    assert.equal(publishMap("http://127.0.0.1/feed/7", mapHash, ()=>true), "engine map publisher");
+    assert.equal(ctx.Module.jkMaps.unhost(), "unhosted");
+    assert.equal(publishMap(feed, mapHash, ()=>true), false);
+    assert.deepEqual(rosterRequests, [
+      [7, roomTicket, rosterHash],
+      [7, roomTicket, mapHash, "map", "jk1mplc", "gob"],
+    ]);
   }
   if (navigation) {
     for (let i=0; i<258; i++) ctx.Module.printErr("BOT_EDGE_ATTEMPT "+i);

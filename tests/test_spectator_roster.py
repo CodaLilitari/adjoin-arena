@@ -92,3 +92,81 @@ class RosterPublisherTest(unittest.IsolatedAsyncioTestCase):
         subprocess.run(["node", root / "tests/fixtures/spectator_roster_share.js",
                         root / "bin/bots-jkweb/openjkdf2.js"], input=roster.PREPARE,
                        text=True, check=True, timeout=20)
+
+    async def test_map_upload_validates_and_publishes_via_feed_mod_endpoint(self):
+        # Reject invalid map names/extensions before touching browser context.
+        for bad in (
+            ("invalid", "jk1mplc", "gob"),
+            ("map", "../bad", "gob"),
+            ("map", "jk1mplc", "zip"),
+            ("map", "", "gob"),
+        ):
+            self.assertFalse(await self.publisher.requested(self.source, 7, self.ticket, self.fp, *bad))
+        self.page.evaluate_handle.assert_not_awaited()
+
+        raw = b"M" * 2048
+        plan = self.page.evaluate_handle.return_value
+        plan.evaluate.side_effect = lambda expr, *_: (
+            {"streamSize": len(raw), "sha256": self.fp, "name": "jk1mplc", "ext": "gob"}
+            if expr != roster.READ_BLOCK else base64.b64encode(raw)
+        )
+        with patch.object(roster.aiohttp, "ClientSession") as factory, patch.object(roster, "time") as clock, \
+                patch.object(roster.asyncio, "sleep", new_callable=AsyncMock):
+            clock.monotonic.return_value = 2000.0
+            session = MagicMock()
+            factory.return_value.__aenter__.return_value = session
+            session.put.return_value.__aenter__.return_value.status = 200
+            self.assertTrue(await self.publisher.requested(
+                self.source, 7, self.ticket, self.fp, "map", "JK1MPLC", "gob"
+            ))
+            self.page.evaluate_handle.assert_awaited_once_with(roster.PREPARE_MAP, [self.fp, "jk1mplc", "gob"])
+            self.assertEqual(session.put.call_count, 2)
+            self.assertEqual(session.put.call_args_list[0].args, (f"{roster.ZONE}/feed/7/mod/{self.fp}/info",))
+            self.assertEqual(session.put.call_args_list[1].args, (f"{roster.ZONE}/feed/7/mod/{self.fp}/0",))
+            self.assertEqual([e["event"] for e in self.events], ["spectator_map_requested", "spectator_map_sent"])
+
+    @unittest.skipUnless(shutil.which("node"), "Node is required for the bundled JKWeb modules")
+    def test_packed_map_excludes_retail_contents_and_rebuilds(self):
+        root = Path(__file__).resolve().parents[1]
+        script = r"""
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto').webcrypto;
+const fs = require('node:fs');
+const vm = require('node:vm');
+async function main() {
+  const engine = fs.readFileSync(process.argv[1], 'utf8');
+  const Module = {};
+  const loaded = Symbol();
+  let mods;
+  Object.defineProperty(Module, 'jkMods', { get: () => mods, set(v) { mods = v; throw loaded; } });
+  try { vm.runInNewContext(engine, {Module, crypto, console, TextEncoder, TextDecoder}); }
+  catch (e) { if (e !== loaded) throw e; }
+  const maps = Module.jkMaps;
+  const pack = (files) => mods.lib.packFiles(files.map(([rel, bytes]) => ({rel, bytes, size: bytes.length})), f => f.bytes);
+  const retailBytes = Buffer.from('stock jk1mp texture data from retail gob');
+  const customJkl = Buffer.from('lumen cistern custom jkl payload bytes');
+  const gob = pack([['mat/stock.mat', retailBytes], ['jkl/lumen.jkl', customJkl]]);
+  const fp = await maps.lib.sha256(gob.bytes);
+  const retail = [{entries: [{offset: 0, size: retailBytes.length, name: 'mat/stock.mat'}],
+    read: (offset, count) => retailBytes.subarray(offset, offset + count)}];
+  maps.hostedSha = (name, ext) => (name === 'jk1mplc' && ext === 'gob') ? fp : '';
+  maps.core.gameRoot = () => '/jk1';
+  maps.core.findPath = (root, rel) => rel === 'episode/jk1mplc.gob' ? '/jk1/episode/jk1mplc.gob' : null;
+  maps.core.isFile = (p) => p === '/jk1/episode/jk1mplc.gob';
+  maps.core.fileBytes = (p) => { assert.equal(p, '/jk1/episode/jk1mplc.gob'); return gob.bytes; };
+  maps.core.retailSources = (root, ext) => { assert.equal(root, '/jk1'); assert.equal(ext, 'gob'); return retail; };
+  const prepareMap = vm.runInNewContext('(' + fs.readFileSync(0, 'utf8') + ')', {window: {Module}});
+  const {stream, info} = await prepareMap([fp, 'jk1mplc', 'gob']);
+  const payload = Buffer.from(stream.bytes());
+  assert.equal(payload.includes(retailBytes), false);
+  assert.equal(payload.includes(customJkl), true);
+  assert.equal(info.name, 'jk1mplc');
+  assert.equal(info.ext, 'gob');
+  assert.ok(info.streamSha256 && info.streamSha256.length === 64);
+  assert.deepEqual(Buffer.from((await maps.lib.rebuild(info, payload, retail, false)).bytes), Buffer.from(gob.bytes));
+  await assert.rejects(prepareMap(['0'.repeat(64), 'jk1mplc', 'gob']), /no longer hosted/);
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });
+"""
+        subprocess.run(["node", "-e", script, str(root / "bin/bots-jkweb/openjkdf2.js")],
+                       input=roster.PREPARE_MAP, text=True, check=True, timeout=20)

@@ -36,6 +36,28 @@ PREPARE = """async fp => {
     return {stream: plan.stream, info: {status:'ok', name:current.name, ext:'gob',
         size:pack.bytes.length, sha256:fp, streamSize:plan.stream.length, refsBytes:plan.refsBytes}};
 }"""
+PREPARE_MAP = """async ([fp, name, ext]) => {
+    const {jkMaps: maps} = window.Module;
+    const core = maps.core;
+    if (!core.validEpisodeName(name) || !core.validExt(ext))
+        throw new Error('Invalid hosted episode name.');
+    if (maps.hostedSha(name, ext) !== fp)
+        throw new Error('The requested episode is no longer hosted.');
+    const root = core.gameRoot();
+    const path = core.findPath(root, 'episode/' + name + '.' + ext);
+    if (!path || !core.isFile(path))
+        throw new Error('The hosted episode file is unavailable.');
+    const gob = core.fileBytes(path);
+    if (await maps.lib.sha256(gob) !== fp)
+        throw new Error('The hosted episode differs from the advertised file.');
+    const plan = await maps.lib.planShare(gob, core.retailSources(root, ext));
+    if (!plan.ok) throw new Error('JKWeb refused to share this episode.');
+    const info = {status:'ok', name:name, ext:ext, size:gob.length, sha256:fp,
+        streamSize:plan.stream.length, refsBytes:plan.refsBytes};
+    if (plan.refs && plan.stream.length <= 256*1024*1024)
+        info.streamSha256 = await maps.lib.sha256(plan.stream.bytes());
+    return {stream: plan.stream, info};
+}"""
 READ_BLOCK = """(plan, [offset, count]) => {
     const bytes = plan.stream.read(offset, count);
     let text = '';
@@ -59,14 +81,20 @@ class ZoneRosterPublisher:
         self.active = None
         self.last_success = {}
 
-    async def requested(self, source, room, ticket, fingerprint):
+    async def requested(self, source, room, ticket, fingerprint, kind="mod", map_name="", map_ext="gob"):
         frame = source["frame"]
         if (frame != self.page.main_frame or frame.url != self.page_url or
                 type(room) is not int or room != self.current_room() or
                 not isinstance(ticket, str) or not re.fullmatch(r"[0-9a-f]{32}", ticket) or
-                not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint)):
+                not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint) or
+                kind not in ("mod", "map")):
             return False
-        key = (room, ticket, fingerprint)
+        if kind == "map":
+            if (not isinstance(map_name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,63}", map_name) or
+                    map_ext not in ("gob", "goo")):
+                return False
+            map_name = map_name.lower()
+        key = (room, ticket, fingerprint, kind)
         if self.active == key:
             return True
         async with self.serial:
@@ -78,24 +106,28 @@ class ZoneRosterPublisher:
                 return True
             self.active = key
             try:
-                if not await self._publish(room, ticket, fingerprint):
+                if not await self._publish(room, ticket, fingerprint, kind=kind, map_name=map_name, map_ext=map_ext):
                     return False
                 self.last_success[key] = time.monotonic()
                 return True
             finally:
                 self.active = None
 
-    async def _publish(self, room, ticket, fingerprint):
+    async def _publish(self, room, ticket, fingerprint, kind="mod", map_name="", map_ext="gob"):
         plan = None
+        prefix = "spectator_map" if kind == "map" else "spectator_roster"
         try:
-            plan = await self.page.evaluate_handle(PREPARE, fingerprint)
+            if kind == "map":
+                plan = await self.page.evaluate_handle(PREPARE_MAP, [fingerprint, map_name, map_ext])
+            else:
+                plan = await self.page.evaluate_handle(PREPARE, fingerprint)
             info = await plan.evaluate("p => p.info")
             total = info["streamSize"]
             parts = math.ceil(total / BLOCK)
             if info["sha256"] != fingerprint or not 0 < total <= 1024**3 + 8*1024**2:
                 raise ValueError("Invalid roster manifest")
             info.update(z=BLOCK, parts=parts)
-            self.log(event="spectator_roster_requested", room=room, fingerprint=fingerprint, parts=parts)
+            self.log(event=f"{prefix}_requested", room=room, fingerprint=fingerprint, parts=parts)
             base = f"{ZONE}/feed/{room}/mod/{fingerprint}"
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
                 async def put(part, body):
@@ -126,12 +158,12 @@ class ZoneRosterPublisher:
                     took = time.monotonic() - began
                     budget = len(body) / UPLOAD_RATE
                     await asyncio.sleep(took / 2 if took > budget else budget - took)
-            self.log(event="spectator_roster_sent", room=room, fingerprint=fingerprint, parts=parts)
+            self.log(event=f"{prefix}_sent", room=room, fingerprint=fingerprint, parts=parts)
             return True
         except Exception as error:
             # Browser and HTTP exception strings can contain signed URLs.
             reason = str(error) if type(error) is RuntimeError and str(error).startswith("Zone returned ") else type(error).__name__
-            self.log(event="spectator_roster_failed", room=room, reason=reason)
+            self.log(event=f"{prefix}_failed", room=room, reason=reason)
             return False
         finally:
             if plan is not None:
@@ -140,4 +172,4 @@ class ZoneRosterPublisher:
                 except Exception as error:
                     # Page teardown can destroy its handles after the final PUT.
                     if not self.page.is_closed():
-                        self.log(event="spectator_roster_cleanup_failed", room=room, reason=type(error).__name__)
+                        self.log(event=f"{prefix}_cleanup_failed", room=room, reason=type(error).__name__)

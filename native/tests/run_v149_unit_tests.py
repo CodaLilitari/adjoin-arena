@@ -80,6 +80,9 @@ def build_and_run(ai_dir: Path):
         if "static int Bot_ActuallyOnWaterSurface(" in core_txt
         else "static int Bot_ActuallyOnWaterSurface(SithThing *self) { return self && (self->physicsParams.flags & SITH_PF_ONWATERSURFACE) != 0; }",
         extract_fn(core_txt, "static int Bot_IntentionalWaterLeg("),
+        extract_fn(core_txt, "static int Bot_OnStaticFixture(")
+        if "static int Bot_OnStaticFixture(" in core_txt
+        else "static int Bot_OnStaticFixture(const SithThing *self) { (void)self; return 0; }",
         extract_fn(core_txt, "static int Bot_UnplannedCliffOrWaterDropEx("),
         extract_fn(core_txt, "static int Bot_UnplannedCliffOrWaterDrop("),
         extract_fn(core_txt, "static int Bot_GroundCorridor("),
@@ -112,13 +115,14 @@ typedef struct { int flags; uint32_t id; } SithSector;
 typedef struct { int flags; SithSector *pSector; } SithSurface;
 typedef struct { rdVector3 vel; flex_t surfDrag; int flags; } SithPhysicsParams;
 typedef struct { int flags; flex_t health, maxThrust, extraSpeed; } SithActorParams;
-typedef struct {
+typedef struct SithThing {
     int attach_flags;
     flex_t moveSize, collideSize;
     rdVector3 position;
     rdMatrix34 orient;
     SithSector *sector;
     SithSurface *attachedSurface;
+    struct SithThing *attachedThing;
     SithPhysicsParams physicsParams;
     SithActorParams actorParams;
 } SithThing;
@@ -175,9 +179,10 @@ static struct {
 static struct {
     int seekingSurface, crossingEntry, runPhase, runActive, runCount;
     int liftForNode[BOT_NODES];
-    flex_t waterExitUntil, runSeen;
+    flex_t waterExitUntil, runSeen, crouchEscapeUntil;
     BotRunJump runEdges[8];
 } nav;
+static int Bot_StaticFixture(const SithThing *t) { return t != NULL; }
 
 static int botGroundFailDrop = 0;
 static int botGroundWantDuck = 0;

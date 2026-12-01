@@ -994,7 +994,7 @@
     },
     "native/build_red_candidate.py": {
       "mode": 420,
-      "sha256": "7ade591e91cbc36e37482550ba26722d619642f1ae31330af4705e9418e4d8b3"
+      "sha256": "d9880753e63d173b713c2a8e7df7bd20835ac21fc0f05a55f4364ec66e931e10"
     },
     "native/build_red_custom.py": {
       "mode": 420,
@@ -1084,6 +1084,10 @@
       "mode": 420,
       "sha256": "59ce42153231169b27f5a32060614f46bbc00d42f49afa67b5c28246ce5a57ce"
     },
+    "native/candidate/candidate-v153.patch": {
+      "mode": 420,
+      "sha256": "fef829051837ef7e555381ab8054da582e1e61212e6d338f86eceecfc75a4014"
+    },
     "native/candidate/competitive-navigation.patch": {
       "mode": 420,
       "sha256": "77347ac2e1b87e7173274f4fffa0be8f0c73df28a6a024fef4dfedc133bf04d2"
@@ -1170,7 +1174,7 @@
     },
     "native/red-candidate-build.json": {
       "mode": 420,
-      "sha256": "3845482f8c763489e31e52c14a8becd06aa068518c65dec21a916f370dd82071"
+      "sha256": "d422964e8258d619e75120112a840552a41a5305deea5dec0be7b3a55dca04da"
     },
     "native/red-custom-build.json": {
       "mode": 420,
@@ -1338,7 +1342,7 @@
     },
     "native/tests/run_v149_unit_tests.py": {
       "mode": 420,
-      "sha256": "0763170b0ebcbfe5f458a5bc138b5722bfe571406ba0ca1784999007848868be"
+      "sha256": "ad422d5872ab1153677e8cd0c49b21cc3764e33a73526f993c871e4044890b96"
     },
     "native/tests/run_v150_unit_tests.py": {
       "mode": 420,
@@ -1350,7 +1354,11 @@
     },
     "native/tests/run_v152_unit_tests.py": {
       "mode": 420,
-      "sha256": "849880f4a85fb85e84103f63a69eb36386b6aa0382913a4122ac18840fd6ad3d"
+      "sha256": "b849c5d56dc35429ad981ec152cb8a630dd03e47ac42d659a2583b4678041a49"
+    },
+    "native/tests/run_v153_unit_tests.py": {
+      "mode": 420,
+      "sha256": "02cea3a5e6963f5c950a9eb7c7947ee645f829befa08a5afa1a1d4a9d1c88900"
     },
     "native/tests/saber-match-poses.patch": {
       "mode": 420,
@@ -3206,7 +3214,7 @@
     },
     "scripts/bot_development/legacy/native_red_match.py": {
       "mode": 420,
-      "sha256": "2324078a7d13eafa86c003c883a64ba2be280478e5caaa41c6d31092796c10c9"
+      "sha256": "da08bbf14a9294eabff8720325d1a7e3cf9a4839e855b078c64356de0f9aedf8"
     },
     "scripts/bot_development/legacy/rebuild_native_pair.py": {
       "mode": 420,
@@ -3634,7 +3642,7 @@
     },
     "tests/test_spectator_roster.py": {
       "mode": 420,
-      "sha256": "6735fdf1db011fa14c9f62b5d5efde6042ad34bfe84f6a82b0b4b7cd48d9f659"
+      "sha256": "710f4c8bafbf926135ff8f87c526a918d5872cbf01c5542ee233ff9411e7fc54"
     },
     "tests/test_spectator_ui.js": {
       "mode": 420,
@@ -3662,7 +3670,7 @@
     },
     "tests/test_web_bot_client.js": {
       "mode": 420,
-      "sha256": "87011b1183bdabaae6d64eb8ed38d172b30ff7463f63947704ebfea69e7f2422"
+      "sha256": "a74a9b017c2075553921e13aa49d1a196aa016e14e80a5e8bb57741303b87a2f"
     },
     "tests/test_web_bot_headless.py": {
       "mode": 420,
@@ -3772,6 +3780,10 @@
       "mode": 420,
       "sha256": "e766fae9f1461cfe10a90ebd7c64f1b5d9bd184c79859b6fe449ee5bf4607d42"
     },
+    "web_bots/candidate/build_unified_v153.py": {
+      "mode": 420,
+      "sha256": "7cb44d80afa3f694c7003d31ae49b781647c8f77d49b068b2df3c2e05138775f"
+    },
     "web_bots/candidate/c3-door-access.patch": {
       "mode": 420,
       "sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d"
@@ -3856,9 +3868,13 @@
       "mode": 420,
       "sha256": "00531cb1522cc52a64bcfd768c50673b2bb2e0b8c5fcd3e8b67e2f4a7e3aa775"
     },
+    "web_bots/candidate/unified-v153.patch": {
+      "mode": 420,
+      "sha256": "a10b1e69e56ac417039969d431d2aa1779bcde09c45ad092c902a527e82d402e"
+    },
     "web_bots/client.js": {
       "mode": 420,
-      "sha256": "ab73bad1bf92609040bea6ab063f7291f40fc948a9ce321d95ef94515894541f"
+      "sha256": "688f2b8f7b4ea94177ad22b3a438b802ecb745b9f747c0357d9db1418f194b17"
     },
     "web_bots/competitive-navigation.patch": {
       "mode": 420,
@@ -3890,7 +3906,7 @@
     },
     "web_bots/headless.py": {
       "mode": 420,
-      "sha256": "9b8650bbeb5f2ea02cf329d75b7b5b3014f72bcf2b4c2f907158ce492d2503df"
+      "sha256": "68a9305a2b71dc6cea3d9d0a77af3e05e55ad85d140d931955604801976c4320"
     },
     "web_bots/host-episode.patch": {
       "mode": 420,
@@ -3954,7 +3970,7 @@
     },
     "web_bots/spectator_roster.py": {
       "mode": 420,
-      "sha256": "ab591b73aa5f40ce2b035219cce0e9085556fd8633299830911545a60787d31d"
+      "sha256": "ac1ea8cfacec097cb3c146b8b00e1cd28ad4a3aa33fa905a2b538b14041ed81a"
     },
     "web_bots/supported-ramp.patch": {
       "mode": 420,

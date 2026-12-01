@@ -239,6 +239,32 @@
               return true;
             };
           }
+          if (typeof globalThis.adjoinPublishZoneRoster === "function" && mod.jkMaps) {
+            const maps = mod.jkMaps, origHost = maps.host, origUnhost = maps.unhost, origFeedUp = maps.feedUp;
+            let hostedMap = env.JK_BOT_WEB_EPISODE ? {name: String(env.JK_BOT_WEB_EPISODE).toLowerCase(), ext: "gob"} : null;
+            if (typeof origHost === "function") {
+              maps.host = (name, ext) => {
+                hostedMap = {name: String(name || "").toLowerCase(), ext: ext || "gob"};
+                return origHost(name, ext);
+              };
+            }
+            if (typeof origUnhost === "function") {
+              maps.unhost = () => { hostedMap = null; return origUnhost(); };
+            }
+            if (typeof origFeedUp === "function") {
+              maps.feedUp = (url, fp, alive) => {
+                const feed = /^https:\/\/jediknight\.zone\/feed\/(\d+)\?up=([0-9a-f]{32})$/.exec(url);
+                const hostedFp = hostedMap && typeof maps.hostedSha === "function"
+                  ? maps.hostedSha(hostedMap.name, hostedMap.ext) : "";
+                if (!hostedFp || hostedFp !== fp) return false;
+                if (!feed) return origFeedUp(url, fp, alive);
+                if (alive()) void globalThis.adjoinPublishZoneRoster(
+                  Number(feed[1]), feed[2], fp, "map", hostedMap.name, hostedMap.ext
+                ).catch(() => console.warn("Zone map publisher stopped."));
+                return true;
+              };
+            }
+          }
           if (![mod._jkBotWebNow,mod._jkBotWebInbox,mod._jkBotWebReceive,
                 mod._jkBotWebViewFlags,mod._jkBotWebRenderedModel].every(x=>typeof x==="function")) {
             stage="failed"; message("This WASM lacks the JKWeb companion exports."); return;

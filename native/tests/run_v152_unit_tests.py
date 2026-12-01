@@ -433,6 +433,13 @@ static flex_t sithInventory_GetInventory(SithThing *self, int bin) { (void)self;
 static int sithInventory_IsInventoryAvailable(SithThing *self, int bin) { (void)self; return (bin >= 0 && bin < 64) && g_inv[bin] > 0.0f; }
 static int sithInventory_IsInventoryActivated(SithThing *self, int bin) { (void)self; return (bin >= 0 && bin < 64) && g_invAct[bin] != 0; }
 static int sithInventory_GetCurrentWeapon(SithThing *self) { (void)self; return g_curWep; }
+typedef struct { int type; flex_t distance; SithThing *pThingCollided; } SithCollision;
+enum { SITHCOLLISION_WORLD=1, SITHCOLLISION_THING=2, RAYCAST_200=0x200, RAYCAST_2000=0x2000 };
+static void sithCollision_SearchForCollisions(SithSector *s, SithThing *i, rdVector3 *p, rdVector3 *d, flex_t r, flex_t rad, int f) {
+    (void)s;(void)i;(void)p;(void)d;(void)r;(void)rad;(void)f;
+}
+static SithCollision *sithCollision_PopStack(void) { return NULL; }
+static void sithCollision_DecreaseStackLevel(void) {}
 static int sithCollision_HasLOS(SithThing *a, SithThing *b, int f) { (void)a; (void)b; (void)f; return 1; }
 
 static int Bot_PlayerSlot(SithThing *t) {
