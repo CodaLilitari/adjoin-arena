@@ -80,6 +80,12 @@ def build_and_run(ai_dir: Path):
         if "static int Bot_ActuallyOnWaterSurface(" in core_txt
         else "static int Bot_ActuallyOnWaterSurface(SithThing *self) { return self && (self->physicsParams.flags & SITH_PF_ONWATERSURFACE) != 0; }",
         extract_fn(core_txt, "static int Bot_IntentionalWaterLeg("),
+        extract_fn(core_txt, "static int Bot_BridgeRailClear(")
+        if "static int Bot_BridgeRailClear(" in core_txt
+        else "",
+        extract_fn(core_txt, "static int Bot_BridgeRunAligned(")
+        if "static int Bot_BridgeRunAligned(" in core_txt
+        else "",
         extract_fn(core_txt, "static int Bot_OnStaticFixture(")
         if "static int Bot_OnStaticFixture(" in core_txt
         else "static int Bot_OnStaticFixture(const SithThing *self) { (void)self; return 0; }",

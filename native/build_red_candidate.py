@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v153.patch"
-CANDIDATE_SHA = "fef829051837ef7e555381ab8054da582e1e61212e6d338f86eceecfc75a4014"
+CANDIDATE=NATIVE/"candidate/candidate-v154.patch"
+CANDIDATE_SHA = "e9acf148c8f6a4affad81cab533b19891cc59ccec5d3cb0535a7d307eba589c3"
 
 
 def build(args):
@@ -90,7 +90,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v153: Crate-Top Headroom Filter, Low-Ceiling Crouch Trigger & Fixture Step-Off Escape — rejects fixture tops with <0.220 JKU overhead clearance in Bot_AddFixtureNodes via slim body-sphere probe (r=0.65*moveSize) so un-standable crate/beam tops are never seeded as nav nodes while normal standable crates remain reachable; introduces Bot_CeilingHeightAt and raises Bot_LowCeilingAt trigger from 0.195 to 0.215 JKU so bots automatically crouch through 0.200 JKU crate/beam clearances while never crouching in normal >=0.220 JKU rooms; allows safe non-lethal dry step-offs (<=0.55 JKU, 0 HP fall damage, non-water non-trap floor) when attached to a static fixture (Bot_OnStaticFixture) or during nav.crouchEscapeUntil in Bot_UnplannedCliffOrWaterDropEx and Bot_GroundCorridor; and teaches Bot_Confinement to arm a 2.0s crouch escape under <0.26 JKU low ceilings and trigger immediate BOT_ROUTE_DROP fixture step-off preserved by Bot_Navigate via nav.dropEscapeNode/dropEscapeUntil (2026-11-30)",
+                    candidate_note="candidate v154: Joiner Saber Joint-Matrix Tick, Shaft-Aware Elevator Calling & Edge Cost, Catwalk Forward-Run & Aligned Bridge Strafe-Run, Grazing-Rim Anti-Saber Gun Aim & Head-On Saber Flank-Wrap — advances rdroid_frameTrue inside JKWeb webBotNoRender fast path (jkGUIMultiplayer.c) so rdModel3_GetMeshMatrix rebuilds weapon joint matrices for jkSaber_UpdateCollision every tick without GL rendering; teaches Bot_LiftPress to reject interior shaft switches when !riding, widen call search to 1.8u, skirt shaft corners cleanly, prefer inboard in-car buttons when riding=1, enforce a 2.2s liftCallUntil double-toggle guard, and split 3-edge BOT_ROUTE_LIFT costs into +0.15/+1.35/+0.15 (+1.65 total < +3.0 Force Jump); adds Bot_BridgeRailClear & Bot_BridgeRunAligned enabling centered forward sprint (FAST=1, |v_perp|<=0.12) across 0.30u narrow catwalks and aligned diagonal strafe-run (|v_perp|<=0.08) across >=0.36u bridges while keeping Force Speed throttle and ledge braking intact; adds Minkowski grazing-rim (b=0.78*R, shin/flank/crown fallback, dot~0.626 < 0.71) anti-saber gun aiming, tightened aim tolerance, and Repeater triangle alt-fire (0.65..1.60u) against 0x2000 saber guard; and removes the coneDot<=fov+0.18 cap in Bot_SaberAimPoint so head-on saber clashes wrap onto the 0.80*radius flank rim with saberSwingDir tiebreak (2026-12-01)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

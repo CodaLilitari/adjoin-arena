@@ -289,7 +289,7 @@ static struct {
     BotLift lifts[4];
     int liftForNode[BOT_NODES];
     int liftTrack, liftStep, liftBoardedId, liftCallStep, liftsBound;
-    flex_t liftWaitAt, waitUntil, liftStepUntil, liftBoardedAt, liftRate;
+    flex_t liftWaitAt, waitUntil, liftStepUntil, liftBoardedAt, liftCallUntil, liftRate;
     flex_t shelfBackUntil, ledgeUntil;
     int ledgeTo, shelfLift, shelfItem;
     rdVector3 liftStepAt, liftStepNormal;
