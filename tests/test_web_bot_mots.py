@@ -23,7 +23,7 @@ from web_bots import join_room as J
 from web_bots import serve
 from web_bots.join_room import SelectedRoom
 
-RETAIL = Path("/mnt/e/CodexTemp/openjkdf2-retail-lab-20260818/baselines/mots-retail-clean")
+RETAIL = Path(os.environ.get("ADJOIN_MOTS_RETAIL_DATA") or "/nonexistent/mots-retail-clean")
 LOCAL = "ws://127.0.0.1:18080/relay"
 SPECIALISTS = {
     # profile id: (class, models.dat skin, sound) -- exact JKMRES.GOO/misc/models.dat pairs.

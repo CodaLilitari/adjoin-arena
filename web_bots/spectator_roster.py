@@ -20,7 +20,7 @@ UPLOAD_COOLDOWN = 60
 ZONE = "https://jediknight.zone"
 
 # Use the pinned engine's own packer and retail-file exclusion rules.
-PREPARE = """async fp => {
+PREPARE = r"""async fp => {
     const {jkMods: mods, jkMaps: maps} = window.Module;
     const current = mods.current();
     if (!current || current.fp !== fp || current.path !== 'jkmods/companion')
