@@ -35,12 +35,14 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    default_src = Path("/root/adjoin-mega-runs/v157-src")
+    default_src = Path("/root/adjoin-mega-runs/v158-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v157-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v156-src")
-    p = argparse.ArgumentParser(description="Standalone C unit tests for Candidate v156/v157 MotS support")
+    p = argparse.ArgumentParser(description="Standalone C unit tests for Candidate v156..v158 MotS support")
     p.add_argument("--source", type=Path, default=default_src,
-                   help="Path to OpenJKDF2 source tree (native v157-src or WASM jkweb-v157-src)")
+                   help="Path to OpenJKDF2 source tree (native v158-src or WASM jkweb-v158-src)")
     return p.parse_args().source.resolve()
 
 
@@ -119,6 +121,9 @@ def check_source_invariants(src_root: Path) -> None:
     )
     if "jkGuiMultiplayer_WebBotStartup" in gui_txt:
         assert '"/mots/bot-behavior.cfg"' in gui_txt, "WebBotStartup must use /mots/bot-behavior.cfg in MotS"
+        assert "Video_dword_5528A0" in gui_txt, (
+            "WebBotBeforeControls no-render path must advance Video_dword_5528A0 so MotS kyle_m.cog clears spawn invulnerability (0x8)"
+        )
         assert "Main_bMotsCompat || stdComm_WSRelay_bViewer" not in gui_txt, (
             "WebBotStartup still rejects Main_bMotsCompat"
         )
@@ -182,6 +187,30 @@ def check_source_invariants(src_root: Path) -> None:
         assert '"ktfy"' in red_tr_txt and '"-p%d"' in red_tr_txt, (
             "red_transfer.inc must support ktfy mode and per-personality MotS .nav suffix"
         )
+    # v158 invariants across MotS AI & movement files
+    for sym in (
+        "jkBotMots_IsSealedCapAboveThrust",
+        "jkBotMots_ThrustExitDecision",
+        "jkBotMots_RibPocketClassify",
+        "jkBotMots_DestructionAllowed",
+        "jkBotMots_PushCooldownOk",
+        "jkBotMots_PullAllowed",
+        "jkBotMots_SaberGuardAllowed",
+        "JKBM_ABYSS_RUNJUMP_MARGIN",
+    ):
+        assert sym in mots_h_txt, f"jkBotMots.h missing v158 symbol {sym}"
+    bot_c_txt = (ai_dir / "jkBot.c").read_text()
+    assert "Video_dword_5528A0" in bot_c_txt, (
+        "jkBot_Tick must advance Video_dword_5528A0 in Main_bMotsCompat so headless/no-render bots clear kyle_m.cog spawn invulnerability"
+    )
+    assert "if (Main_bMotsCompat && functionId==INPUT_FUNC_SLIDE) return -value;" in bot_c_txt, (
+        "jkBot_GetAxis must invert INPUT_FUNC_SLIDE in Main_bMotsCompat"
+    )
+    assert "Bot_RibPocketEscapeMove" in move_txt and "Bot_RibPocketEscapeMove" in bot_c_txt, (
+        "Bot_RibPocketEscapeMove must be declared/called in jkBot.c and defined in jkBotNavigate.inc"
+    )
+    rj_txt = (ai_dir / "jkBotRunJump.inc").read_text()
+    assert "JKBM_ABYSS_RUNJUMP_MARGIN" in rj_txt, "jkBotRunJump.inc must enforce JKBM_ABYSS_RUNJUMP_MARGIN"
 
 
 def build_and_run(src_root: Path) -> None:
@@ -208,6 +237,8 @@ def build_and_run(src_root: Path) -> None:
     extracted = "\n\n".join([
         extract_fn(beh_txt, "static int Bot_EnemyBase("),
         extract_fn(cbt_txt, "static int Bot_ProtectedPlayer("),
+        extract_fn(bot_txt, "static int Bot_SectorIsSealedThrustCap("),
+        extract_fn(bot_txt, "static int Bot_InRecessedRibPocket("),
         extract_fn(bot_txt, "static int Bot_InUpwardThrustColumn("),
         extract_fn(bot_txt, "static int Bot_EnemyAllowed("),
         extract_fn(nav_txt, "static BotPickupKind Bot_ClassifyPickup("),
@@ -292,7 +323,11 @@ enum {{
 #define SITH_PF_CROUCHING 0x2000
 #define SITH_SECTOR_UNDERWATER 0x2
 #define SITH_SECTOR_USETHRUST 0x4
+#define SITH_SECTOR_NOGRAVITY 0x8
 #define SITH_SECTOR_FALLDEATH 0x4000
+#define SITHSURF_ADJOIN_ALLOW_MOVEMENT 0x2
+#define SITHSURF_ADJOIN_ALLOW_AI_ONLY 0x8
+#define SITH_SURFACE_HAS_COLLISION 0x4
 #define SITH_ATTACH_SURFACE 0x1
 #define SITH_ATTACH_THING 0x2
 #define SITH_ATTACH_THINGFACE 0x4
@@ -317,7 +352,21 @@ typedef struct SithInventoryType {{ int flags; sithCog *cog; }} SithInventoryTyp
 typedef struct SithItemState {{ flex_t amount, binWait; int state; }} SithItemState;
 
 struct SithThing;
-typedef struct SithSector {{ int flags; uint32_t id; rdVector3 center, thrust; }} SithSector;
+struct SithSector;
+typedef struct rdFace {{ uint32_t numVertices; int *vertexPosIdx; rdVector3 normal; }} rdFace;
+typedef struct SithSurfaceAdjoin {{ uint32_t flags; struct SithSector *sector; struct SithSurfaceAdjoin *next; }} SithSurfaceAdjoin;
+typedef struct SithSurface {{
+    uint32_t flags;
+    SithSurfaceAdjoin *pAdjoin;
+    struct {{ rdFace face; }} surfaceInfo;
+}} SithSurface;
+typedef struct SithSector {{
+    int flags;
+    uint32_t id;
+    rdVector3 center, thrust;
+    uint32_t numSurfaces;
+    SithSurface *surfaces;
+}} SithSector;
 typedef struct SithPlayerInfo {{
     uint32_t flags, playerNetId;
     int teamNum, personality, curWeaponID, curPower, numKills, numSuicides;
@@ -337,7 +386,7 @@ typedef struct SithThing {{
     SithPlayer *playerInfo;
     flex_t moveSize, collideSize;
     char aName[32];
-    struct {{ flex_t health; uint32_t flags; rdVector3 headPYR; SithPlayer *pPlayer; }} actorParams;
+    struct {{ flex_t health, fov; uint32_t flags; rdVector3 headPYR; SithPlayer *pPlayer; }} actorParams;
     struct {{ rdVector3 vel; uint32_t flags; }} physicsParams;
     struct {{ uint32_t flags; }} itemParams;
     struct {{
@@ -350,8 +399,9 @@ typedef struct SithThing {{
 
 typedef struct SithWorld {{
     SithThing *aThings;
-    int numThings, numThingsLoaded, numSectors;
+    int numThings, numThingsLoaded, numSectors, numVertices;
     SithSector *aSectors;
+    rdVector3 *aVertices;
     char map_jkl_fname[64];
 }} SithWorld;
 
@@ -536,9 +586,15 @@ enum {{
 }};
 
 typedef struct BotNode {{ rdVector3 pos; SithSector *sector; int item; flex_t avoidUntil; }} BotNode;
+#ifndef BOT_AF_SABER_AUTOBLOCK
+#define BOT_AF_SABER_AUTOBLOCK 0x2000u
+#endif
+#ifndef SITH_AF_INVISIBLE
+#define SITH_AF_INVISIBLE 0x8u
+#endif
 typedef struct BotGunShot {{
     rdVector3 aim; flex_t radius, blast, flight, muzzleRight;
-    SithThing *beam; int floorAim, surfaceSplash;
+    SithThing *beam; int floorAim, surfaceSplash, antiSaberRim;
 }} BotGunShot;
 typedef struct BotPeer {{
     flex_t seen, blindUntil, absorbUntil, protectUntil, gripUntil, forceCastUntil, lastForceHitAt, gripLastHp;
@@ -594,7 +650,7 @@ static struct {{
     rdVector3 objectivePos;
     SithSector *objectiveSector;
     int minePhase, thermalPhase, breakPhase;
-    flex_t waterExitUntil;
+    flex_t waterExitUntil, jumpUntil, combatJumpUntil;
     int forceJumpPending, runPhase, runHeld;
 }} nav;
 
@@ -637,6 +693,12 @@ static int Bot_MotsInForceBubble(const SithThing *thing);
 static int Bot_MotsSeeingAllowed(const SithThing *self);
 static int Bot_MotsForceCombat(SithThing *self, SithThing *target, flex_t aimError);
 static int Bot_MotsHasWeapon(SithThing *self, int weapon);
+static int Bot_MotsHasAnyRangedGun(SithThing *self);
+static int Bot_MotsDestructionSafe(SithThing *self, SithThing *target, flex_t aimError);
+static int Bot_MotsPullAllowedNow(int isItemPull, const SithThing *target);
+static void Bot_MotsNotePullAttempt(void);
+static int Bot_MotsGripAllowedNow(void);
+static void Bot_MotsNoteGripAttempt(void);
 
 static int Bot_HasWeapon(SithThing *self, int weapon)
 {{
@@ -660,8 +722,15 @@ static inline BotPickupKind Bot_PickupType(SithThing *item);
 static inline SithThing *Bot_ConcBeam(void) {{ return &tplConcBlast2; }}
 static inline rdVector3 Bot_PredictedPosition(SithThing *t, flex_t dt)
 {{ return (rdVector3){{t->position.x + t->physicsParams.vel.x*dt, t->position.y + t->physicsParams.vel.y*dt, t->position.z + t->physicsParams.vel.z*dt}}; }}
+static flex_t stubClearMaxDist = 1e6f;
+static flex_t stubConeMaxDist = 1e6f;
 static inline int Bot_Clear(SithThing *ig, SithSector *s, rdVector3 a, rdVector3 b, flex_t r, int g)
-{{ (void)ig; (void)s; (void)a; (void)b; (void)r; (void)g; return 1; }}
+{{
+    (void)ig; (void)s; (void)g;
+    flex_t d = Bot_Distance(a, b);
+    if (fabsf(r - 0.08f) < 0.005f && d > stubConeMaxDist) return 0;
+    return d <= stubClearMaxDist;
+}}
 static inline int Bot_Floor(rdVector3 p, SithSector *s, flex_t d, rdVector3 *out, SithSector **os)
 {{ (void)d; *out = (rdVector3){{p.x, p.y, 0.0f}}; *os = s; return 1; }}
 static inline int Bot_SplashPointSafe(SithThing *self, rdVector3 pt, flex_t blast, flex_t r, flex_t fl, flex_t mr)
@@ -673,8 +742,17 @@ static inline int Bot_SafeLine(SithThing *self, SithThing *target, rdVector3 aim
 {{ (void)self; (void)target; (void)aim; (void)splash; (void)margin; return 1; }}
 static inline int Bot_SafeShot(SithThing *self, SithThing *target, rdVector3 aim, flex_t splash, flex_t margin)
 {{ return Bot_SafeLine(self, target, aim, splash, margin) && (splash <= 0.0f || Bot_Distance(self->position, aim) > splash); }}
+static const char *bot_unsafeWhy = "";
 static inline int Bot_GunSafe(SithThing *self, SithThing *target, const BotGunShot *shot, flex_t margin)
-{{ (void)target; (void)margin; return shot->blast <= 0.0f || Bot_Distance(self->position, shot->aim) > shot->blast + 0.30f; }}
+{{
+    (void)target; (void)margin;
+    if (shot->blast > 0.0f && Bot_Distance(self->position, shot->aim) <= shot->blast + 0.30f) {{
+        bot_unsafeWhy = "close";
+        return 0;
+    }}
+    bot_unsafeWhy = "";
+    return 1;
+}}
 static inline int Bot_HeavyGrounded(SithThing *self, int weapon) {{ (void)self; (void)weapon; return 0; }}
 static inline int Bot_EnemySplashThreat(SithThing *self, SithThing *target) {{ (void)self; (void)target; return 0; }}
 static inline int Bot_CloseSaberOpportunity(SithThing *self, SithThing *target, flex_t dist)
@@ -737,6 +815,14 @@ static inline int Bot_ItemPullTick(SithThing *s, SithThing *t) {{ (void)s; (void
 static inline void Bot_TryItemPull(SithThing *s, int l) {{ (void)s; (void)l; }}
 static inline int Bot_NeedsSeeing(SithThing *s) {{ (void)s; return 0; }}
 static inline int Bot_Walkable(BotNode *a, BotNode *b, int *drop) {{ (void)a; (void)b; *drop=0; return 1; }}
+static inline flex_t Bot_SaberBlockConeDot(const SithThing *target, rdVector3 hitPoint)
+{{
+    if (!target) return -1.0f;
+    rdVector3 toPt = Bot_Sub(hitPoint, target->position);
+    flex_t len = Bot_Len(toPt);
+    if (len < 0.001f) return 1.0f;
+    return (target->orient.lvec.x*toPt.x + target->orient.lvec.y*toPt.y + target->orient.lvec.z*toPt.z) / len;
+}}
 
 {extracted}
 
@@ -789,6 +875,8 @@ static void ResetHarness(SithWorld *w, SithSector *sec, SithThing *things, int n
     stubHasLOS = 1;
     stubChokeSpot = 0;
     stubLethalDrop = 0;
+    stubClearMaxDist = 1e6f;
+    stubConeMaxDist = 1e6f;
 
     memset(&tplConcBlast2, 0, sizeof(tplConcBlast2));
     tplConcBlast2.type = SITH_THING_WEAPON;
@@ -1599,8 +1687,8 @@ static void TestBugsAtoDAnd20MapFixes(void)
     assert(pStbp.kind == JKBM_PK_WEAPON && pStbp.bin == JKBM_STRIFLE && pStbp.ammo == JKBM_ENERGY);
     assert(Bot_MotsClassifyPickup("stpack.3do").bin == JKBM_STRIFLE);
 
-    SithSector thrustSec = {{SITH_SECTOR_USETHRUST, 122, {{0,0,0.5f}}, {{0,0,5.0f}}}};
-    SithSector skyCapSec = {{0, 124, {{0,0,2.0f}}, {{0,0,0.0f}}}};
+    SithSector thrustSec = {{SITH_SECTOR_USETHRUST, 122, {{0,0,0.5f}}, {{0,0,5.0f}}, 0, NULL}};
+    SithSector skyCapSec = {{0, 124, {{0,0,2.0f}}, {{0,0,0.0f}}, 0, NULL}};
     SithSector *foundThrust = NULL;
     self.attach_flags = 0;
     self.sector = &thrustSec;
@@ -1782,8 +1870,9 @@ static void TestPass4WbwCtfAndFreezerVerticalGap(void)
     GiveItem(&self, SITHBIN_STAT_YSALIMARI, 1.0f); /* bin 68 = real Ysalamiri stat */
     assert(Bot_MotsInForceBubble(&self) == 1);
 
-    /* 9d. Vertical catwalk gap (|dz| = 0.52 > 0.34 at 3D dist = 0.60):
-           Bryar (122) outscores Saber (131), while flat ground (|dz| = 0.0) keeps Saber! */
+    /* 9d. Vertical catwalk gap (|dz| = 0.52 > 0.34 at 3D dist = 0.60) AND v158
+           anti-saber-stare rule (Bryar 122 beats Saber 131 at 0.60u on flat ground
+           so bots shoot in ff-guns; Saber 131 only takes over at true contact < 0.46u)! */
     ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
     GiveItem(&self, JKBM_SABER, 1.0f);
     GiveItem(&self, JKBM_BRYAR, 1.0f);
@@ -1798,10 +1887,20 @@ static void TestPass4WbwCtfAndFreezerVerticalGap(void)
     GiveItem(&self, JKBM_SABER, 1.0f);
     GiveItem(&self, JKBM_BRYAR, 1.0f);
     GiveItem(&self, JKBM_ENERGY, 50.0f);
-    self.actorParams.pPlayer->curWeaponID = JKBM_BRYAR;
+    self.actorParams.pPlayer->curWeaponID = JKBM_SABER;
     enemy.position = (rdVector3){{0, 0.60f, 0.0f}};
     bot.now = 42.0f; bot.nextSelect = 0.0f;
     Bot_MotsSelectWeapon(&self, 0.60f);
+    assert(bot.keys[INPUT_FUNC_SELECT2] == 1 && mots.wantWeapon == JKBM_BRYAR);
+
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, JKBM_SABER, 1.0f);
+    GiveItem(&self, JKBM_BRYAR, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 50.0f);
+    self.actorParams.pPlayer->curWeaponID = JKBM_BRYAR;
+    enemy.position = (rdVector3){{0, 0.36f, 0.0f}};
+    bot.now = 44.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 0.36f);
     assert(bot.keys[INPUT_FUNC_SELECT1] == 1 && mots.wantWeapon == JKBM_SABER);
 
     /* 9e. Pass-5 > 5.0s flat-ground unarmed breakout (unless target HP < 35 or heavy gun owned) */
@@ -1905,7 +2004,192 @@ static void TestV157CustomModSkinPreservation(void)
     assert(strcmp(model, "kydarth.3do") == 0 && strcmp(sound, "kydarth.snd") == 0);
     stubNumVfsFiles = 0;
 
-    puts("PASS [10/10] Candidate v157 custom mod skin preservation (dlil/t800hy4/redmando + kyMJ/kydarth)");
+    puts("PASS [10/11] Candidate v157 custom mod skin preservation (dlil/t800hy4/redmando + kyMJ/kydarth)");
+}}
+
+static void TestV158FreezerEnduranceAndKillPace(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[8]={{0}}, self, enemy; SithPlayer own, ep;
+
+    /* 11a. Sealed thrust sky-cap detection (mdm02_freezer 124/173, mdm17_bespin 169/199)
+            & portal lintel duck/aim decisions */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    SithSector thrustCol={{0}}, skyCap={{0}};
+    thrustCol.id = 122; thrustCol.flags = SITH_SECTOR_USETHRUST; thrustCol.thrust = (rdVector3){{0, 0, 5.0f}};
+    SithSurfaceAdjoin capBottomAdj = {{SITHSURF_ADJOIN_ALLOW_MOVEMENT, &thrustCol, NULL}};
+    SithSurface capSurfs[2] = {{0}};
+    capSurfs[0].pAdjoin = &capBottomAdj;
+    capSurfs[0].surfaceInfo.face.normal = (rdVector3){{0, 0, 1.0f}}; /* bottom floor adjoin down to 122 */
+    capSurfs[1].pAdjoin = NULL;
+    capSurfs[1].surfaceInfo.face.normal = (rdVector3){{1.0f, 0, 0}}; /* solid chimney wall */
+    skyCap.id = 124; skyCap.numSurfaces = 2; skyCap.surfaces = capSurfs;
+    SithSector *belowOut = NULL;
+    assert(Bot_SectorIsSealedThrustCap(&skyCap, &belowOut) == 1 && belowOut == &thrustCol);
+    assert(Bot_SectorIsSealedThrustCap(&thrustCol, NULL) == 0);
+    self.sector = &skyCap; self.attach_flags = 0;
+    SithSector *detectedTs = NULL;
+    assert(Bot_InUpwardThrustColumn(&self, &detectedTs) == 1 && detectedTs == &thrustCol);
+
+    int duck=0, aimOvr=0;
+    jkBotMots_ThrustExitDecision(2.034f, 0.513f, 2.034f, 0.065f, &duck, &aimOvr);
+    assert(duck == 1); /* 2.034 + 0.065 > 2.034 - 0.03 -> DUCK under upper lintel! */
+    jkBotMots_ThrustExitDecision(2.08f, 0.513f, 2.034f, 0.065f, &duck, &aimOvr);
+    assert(duck == 1 && aimOvr == 1);
+    jkBotMots_ThrustExitDecision(0.90f, 0.513f, 2.034f, 0.065f, &duck, &aimOvr);
+    assert(duck == 0 && aimOvr == 0);
+
+    /* 11b. Diagonal rib-staircase side-pocket classification (mdm02_freezer Sec 54/55/75) */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    /* Build 0.40u-tall rib staircase step matching Freezer Sec 55:
+       2 movement portals centered at (-1.50, 2.50) and (-1.30, 2.70) (45 deg channel, width 0.55u),
+       slanted ceiling rib normal.z = -0.707, and side ear at (-1.73, 2.73) (perp ~ 0.325u). */
+    rdVector3 verts[12] = {{
+        {{-1.65f, 2.35f, 0.00f}}, {{-1.35f, 2.65f, 0.00f}}, {{-1.35f, 2.65f, 0.40f}}, {{-1.65f, 2.35f, 0.40f}},
+        {{-1.45f, 2.55f, 0.00f}}, {{-1.15f, 2.85f, 0.00f}}, {{-1.15f, 2.85f, 0.40f}}, {{-1.45f, 2.55f, 0.40f}},
+        {{-1.80f, 2.70f, 0.25f}}, {{-1.68f, 2.78f, 0.25f}}, {{-1.68f, 2.78f, 0.40f}}, {{-1.80f, 2.70f, 0.40f}},
+    }};
+    int vidx0[4] = {{0,1,2,3}}, vidx1[4] = {{4,5,6,7}}, vidx2[4] = {{8,9,10,11}};
+    SithSector adjA={{0}}, adjB={{0}}, ribSec={{0}};
+    SithSurfaceAdjoin moveA={{SITHSURF_ADJOIN_ALLOW_MOVEMENT, &adjA, NULL}};
+    SithSurfaceAdjoin moveB={{SITHSURF_ADJOIN_ALLOW_MOVEMENT, &adjB, NULL}};
+    SithSurface ribSurfs[3] = {{0}};
+    ribSurfs[0].pAdjoin = &moveA;
+    ribSurfs[0].surfaceInfo.face = (rdFace){{4, vidx0, {{0.7071f, 0.7071f, 0.0f}}}};
+    ribSurfs[1].pAdjoin = &moveB;
+    ribSurfs[1].surfaceInfo.face = (rdFace){{4, vidx1, {{-0.7071f, -0.7071f, 0.0f}}}};
+    ribSurfs[2].pAdjoin = NULL; ribSurfs[2].flags = SITH_SURFACE_HAS_COLLISION;
+    ribSurfs[2].surfaceInfo.face = (rdFace){{4, vidx2, {{0.5f, -0.5f, -0.7071f}}}};
+    ribSec.id = 55; ribSec.numSurfaces = 3; ribSec.surfaces = ribSurfs;
+    w.aVertices = verts; w.numVertices = 12;
+
+    rdVector3 chanOut={{0,0,0}};
+    /* Centerline point (-1.40, 2.60) -> NOT a pocket (corridor traversal stays 100% connected!) */
+    assert(Bot_InRecessedRibPocket((rdVector3){{-1.40f, 2.60f, 0.12f}}, &ribSec, &chanOut) == 0);
+    /* Recessed ear point (-1.725, 2.725) -> IS a pocket, and chanOut snaps back onto centerline! */
+    assert(Bot_InRecessedRibPocket((rdVector3){{-1.725f, 2.725f, 0.12f}}, &ribSec, &chanOut) == 1);
+    assert(fabsf((chanOut.x - (-1.40f)) - (chanOut.y - 2.60f)) < 0.05f);
+
+    /* 11c. Force Destruction (33) strict anti-suicide safety (Rank 4 range=2.0 -> minDist >= 2.55,
+            >= 3.20u forward ray, >= 2.30u +-10 deg cone, HP >= 65, grounded, not jumping) */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, SITHBIN_F_DESTRUCTION, 4.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 250.0f);
+    self.actorParams.health = 90.0f;
+    /* Too close (2.10 < 2.55) -> rejected! */
+    enemy.position = (rdVector3){{0, 2.10f, 0}};
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 0);
+    /* Safe open hall at 2.90u -> allowed! */
+    enemy.position = (rdVector3){{0, 2.90f, 0}};
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 1);
+    /* Obstructed forward wall/crate at 2.40u (< 3.20u) -> rejected! */
+    stubClearMaxDist = 2.40f;
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 0);
+    stubClearMaxDist = 1e6f;
+    /* Doorframe/rib inside +-10 deg autoAimFOV cone at 1.90u (< 2.30u) -> rejected! */
+    stubConeMaxDist = 1.90f;
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 0);
+    stubConeMaxDist = 1e6f;
+    /* Low HP (< 65) or airborne (!attach_flags) or run-jumping -> rejected! */
+    self.actorParams.health = 60.0f;
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 0);
+    self.actorParams.health = 90.0f;
+    self.attach_flags = 0;
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 0);
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    nav.runPhase = 1;
+    assert(Bot_MotsDestructionSafe(&self, &enemy, 2.0f) == 0);
+    nav.runPhase = 0;
+
+    /* 11d. Kill-Pace: Push >= 5.8s combat cooldown (2.4s emergency), Pull >= 6.8s,
+            Grip >= 4.8s, Chain Lightning >= 4.2s, & HARD BAN on item-pull in combat */
+    assert(jkBotMots_PushCooldownOk(10.0f, 0.0f, 0.0f, 0, 0) == 1);
+    assert(jkBotMots_PushCooldownOk(13.0f, 15.8f, 12.4f, 0, 0) == 0); /* 13.0 < 15.8 normal */
+    assert(jkBotMots_PushCooldownOk(13.0f, 15.8f, 12.4f, 1, 0) == 1); /* 13.0 >= 12.4 ringout */
+    assert(jkBotMots_PushCooldownOk(13.0f, 15.8f, 12.4f, 0, 1) == 1); /* 13.0 >= 12.4 point-blank emerg */
+    assert(jkBotMots_PushCooldownOk(11.5f, 15.8f, 12.4f, 1, 1) == 0); /* 11.5 < 12.4 even in emergency */
+    assert(jkBotMots_PushCooldownOk(15.9f, 15.8f, 12.4f, 0, 0) == 1); /* 15.9 >= 15.8 */
+
+    /* Item-pull banned whenever hasCombatTarget == 1 && targetDist <= 12.0u */
+    assert(jkBotMots_PullAllowed(20.0f, 0.0f, 1, 1, 3.5f) == 0);
+    assert(jkBotMots_PullAllowed(20.0f, 0.0f, 1, 1, 9.5f) == 0);
+    assert(jkBotMots_PullAllowed(20.0f, 0.0f, 1, 0, 20.0f) == 1);
+    /* Weapon-disarm pull requires now >= nextPullAt (6.8s cooldown) */
+    assert(jkBotMots_PullAllowed(14.0f, 16.8f, 0, 1, 2.0f) == 0);
+    assert(jkBotMots_PullAllowed(17.0f, 16.8f, 0, 1, 2.0f) == 1);
+
+    /* Verify Bot_RequestForce enforces 6.8s Pull and 4.8s Grip cooldowns */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, SITHBIN_F_PULL, 3.0f);
+    GiveItem(&self, SITHBIN_F_GRIP, 3.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 250.0f);
+    bot.now = 10.0f;
+    assert(Bot_RequestForce(&self, SITHBIN_F_PULL, 0.40f, 1) == 1);
+    bot.forceBin = bot.forceTarget = -1;
+    bot.now = 14.0f; bot.nextForce = 0.0f;
+    assert(Bot_RequestForce(&self, SITHBIN_F_PULL, 0.40f, 1) == 0); /* blocked by 6.8s cooldown! */
+    bot.now = 17.0f; bot.nextForce = 0.0f;
+    assert(Bot_RequestForce(&self, SITHBIN_F_PULL, 0.40f, 1) == 1);
+    bot.forceBin = bot.forceTarget = -1;
+    enemy.position = (rdVector3){{0, 0.85f, 0}};
+    bot.now = 20.0f; bot.nextForce = 0.0f;
+    assert(Bot_RequestForce(&self, SITHBIN_F_GRIP, 0.40f, 1) == 1);
+    bot.forceBin = bot.forceTarget = -1;
+    bot.now = 23.0f; bot.nextForce = 0.0f;
+    assert(Bot_RequestForce(&self, SITHBIN_F_GRIP, 0.40f, 1) == 0); /* blocked by 4.8s cooldown! */
+    bot.now = 25.0f; bot.nextForce = 0.0f;
+    assert(Bot_RequestForce(&self, SITHBIN_F_GRIP, 0.40f, 1) == 1);
+
+    /* 11e. Anti-Saber-Guard stall in ff-guns when holding any ranged gun (including Bryar!) */
+    assert(jkBotMots_SaberGuardAllowed(0, 0, 0, 1, 0, 90.0f, 1.40f) == 0); /* Bryar at 1.4u -> SHOOT, do not guard! */
+    assert(jkBotMots_SaberGuardAllowed(0, 0, 0, 1, 0, 22.0f, 3.10f) == 1); /* Critical <28 HP under distant fire -> guard ok */
+    assert(jkBotMots_SaberGuardAllowed(0, 1, 0, 1, 0, 90.0f, 2.00f) == 1); /* Flag/Fool carrier -> guard ok */
+    assert(jkBotMots_SaberGuardAllowed(0, 0, 0, 0, 0, 90.0f, 2.00f) == 1); /* Out of all ranged ammo at range -> guard ok */
+    assert(jkBotMots_SaberGuardAllowed(0, 0, 0, 0, 0, 90.0f, 0.90f) == 0); /* Out of ammo inside <=1.35u -> swing saber, do not passive guard! */
+
+    /* 11f. Rail Detonator (127) direct body aim when grounded & clear (instant detonation vs sticky floor!) */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    enemy.attach_flags = SITH_ATTACH_SURFACE;
+    self.position = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    enemy.position = (rdVector3){{0.0f, 2.80f, 0.0f}};
+    BotGunShot railShot = Bot_MotsPlanGunShot(&self, &enemy, JKBM_RAIL);
+    assert(railShot.floorAim == 0 && railShot.surfaceSplash == 0);
+    assert(fabsf(railShot.aim.y - 2.80f) < 0.05f && fabsf(railShot.aim.z) < 0.05f);
+
+    /* 11g. All 4 Ranked Jedi R7/R8 ff-guns archetypes carry Force Jump >= 3 (unlocks >=0.52u Freezer/Bespin ledges!) */
+    for (int rk = 7; rk <= 8; rk++) {{
+        for (uint32_t s = 0; s < 4; s++) {{
+            jkBotMotsLoadout lo;
+            assert(jkBotMots_PlanLoadout(rk, JKBM_FLAG_RANKED_JEDI, JKBM_PERS_AUTO, 0, s * 4u, &lo) == 1);
+            assert(lo.stars[JKBM_F_JUMP] >= 3);
+        }}
+    }}
+
+    /* 11h. Unfireable Rail (127) in close LOS (0.75u <= blast+0.30) yields immediately to Bryar/Repeater! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, JKBM_RAIL, 1.0f);
+    GiveItem(&self, JKBM_RAILCHARGES, 10.0f);
+    GiveItem(&self, JKBM_BRYAR, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 50.0f);
+    self.actorParams.pPlayer->curWeaponID = JKBM_RAIL;
+    enemy.position = (rdVector3){{0.0f, 0.75f, 0.0f}};
+    bot.now = 50.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 0.75f);
+    assert(mots.wantWeapon == JKBM_BRYAR);
+
+    /* 11i. Chain Lightning (39) fires BEFORE Force Push (38) inside <= 1.23u so wounded targets aren't shoved away! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Bot_MotsResetState();
+    GiveItem(&self, JKBM_F_PUSH, 3.0f);
+    GiveItem(&self, JKBM_F_CHAINLIGHT, 4.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 300.0f);
+    self.actorParams.pPlayer->curWeaponID = JKBM_RAIL;
+    enemy.position = (rdVector3){{0.0f, 1.10f, 0.0f}};
+    bot.now = 60.0f; bot.nextForce = 0.0f;
+    assert(Bot_MotsForceCombat(&self, &enemy, 2.0f) == 1);
+    assert(bot.forceBin == JKBM_F_CHAINLIGHT);
+
+    puts("PASS [11/11] Candidate v158 Freezer/Bespin thrust-cap & rib-pocket escape, Destruction ray safety & kill-pace");
 }}
 
 int main(void)
@@ -1920,7 +2204,8 @@ int main(void)
     TestPass3MetaScoutSeeingAndAntiAbsorb();
     TestPass4WbwCtfAndFreezerVerticalGap();
     TestV157CustomModSkinPreservation();
-    puts("ALL v156/v157 MOTS UNIT TESTS PASSED!");
+    TestV158FreezerEnduranceAndKillPace();
+    puts("ALL v156..v158 MOTS UNIT TESTS PASSED!");
     return 0;
 }}
 """

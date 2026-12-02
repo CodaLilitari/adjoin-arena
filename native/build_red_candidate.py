@@ -1,10 +1,10 @@
-"""Rebuild the opt-in candidate v157 client on the measured transfer client.
+"""Rebuild the opt-in candidate v158 client on the measured transfer client.
 
 Same pinned chain as native/build_red_custom.py, plus the shallow-wading
 and C3 door-access overlays, the 5 pinned Red transfer/tactics headers copied
 into src/src/AI/, and the consolidated candidate patch at
-native/candidate/candidate-v157.patch (Mysteries of the Sith bot support +
-custom mod skin preservation).
+native/candidate/candidate-v158.patch (Mysteries of the Sith bot support +
+Freezer/Bespin thrust-cap & rib-pocket escape, Destruction ray safety & kill-pace).
 The frozen receipt is native/red-candidate-build.json; this builder verifies
 against it when present and never overwrites checkout pins.
 """
@@ -25,8 +25,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v157.patch"
-CANDIDATE_SHA = "3de3be2c6392851f8922a54888d5232302782f68c4604eccc9a6992d20f70489"
+CANDIDATE=NATIVE/"candidate/candidate-v158.patch"
+CANDIDATE_SHA = "38de1181dde31376a04dd3007ea5c23dceb7fcbfa04e28e3101ec42678429b38"
 
 
 def _main_extra_includes(roots):
@@ -122,7 +122,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v157: Mysteries of the Sith (MotS) Full Native + WASM Bot Support + Companion Mod Skin Preservation — VFS-verified custom .3do/.snd skin preservation via jkRes_FileOpen/jkRes_FileClose under Main_path / JK_BOT_WEB_MOD=1 (dlil.3do/t800hy4.3do/redmando.3do verbatim without breaking 55-entry models.dat fallback or Team class 0), JK_BOT_WEB_CYCLE_MAPS=1 mid-rotation joiner map safety, WBW .GOO FFA + CTF bindings/doors, competitive MotS metas (0 Scout Seeing), Personalities, and KTFY with 100% JK1 parity (2026-12-02)",
+                    candidate_note="candidate v158: Mysteries of the Sith (MotS) Endurance & Kill-Pace — radial portal exit + duck out of upward 00_sectorthrust columns with sealed sky-cap exclusion (mdm02_freezer 124/173, mdm17_bespin 169/199), <=0.45u recessed rib-staircase side-pocket exclusion & crouch escape, MotS INPUT_FUNC_SLIDE sign fix, strict Force Destruction >=3.2u ray + +-10 deg cone safety, 8-dir 0.85u abyss runjump/Speed guard, and combat Force/Saber-Guard pace fixes with 100% JK1 parity (2026-12-02)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()
