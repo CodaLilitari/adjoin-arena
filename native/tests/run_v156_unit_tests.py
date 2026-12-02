@@ -136,8 +136,15 @@ def check_source_invariants(src_root: Path) -> None:
     assert "Bot_InUpwardThrustColumn" in bot_core_txt and "Bot_DoorPocketBridge" in bot_core_txt, (
         "jkBot.c must define Bot_InUpwardThrustColumn and declare Bot_DoorPocketBridge"
     )
-    assert "Bot_InjectThrustEdges" in nav_txt and '"mdm02switch0"' in nav_txt, (
-        "jkBotNavigation.inc must inject upward USETHRUST edges and skip invisible mdm02switch0"
+    assert "melee && weapon==SITHBIN_LIGHTSABER" not in bot_core_txt and "if (weapon==SITHBIN_LIGHTSABER && bot.saberWantThrust" not in bot_core_txt, (
+        "jkBot.c Bot_Combat must use Bot_IsSaberWeapon(weapon) instead of weapon==SITHBIN_LIGHTSABER"
+    )
+    beh_src_txt = (ai_dir / "jkBotBehavior.inc").read_text()
+    assert "(sithNet_MultiModeFlags&0x2)!=0" in beh_src_txt, (
+        "jkBotBehavior.inc must detect Friendly vs Unfriendly KTFY via 0x2 (NO_FF), not 0x1"
+    )
+    assert "Bot_InjectThrustEdges" in nav_txt and '"mdm02switch0"' in nav_txt and "branchRadii" in nav_txt, (
+        "jkBotNavigation.inc must inject upward USETHRUST edges, skip mdm02switch0, and anchor elevated KTFY branch"
     )
     assert "Bot_AddNode(p,sector,-1,8.0f)" in nav_txt, (
         "jkBotNavigation.inc v7 fallback must use Bot_AddNode on dry MotS sectors"
@@ -145,6 +152,9 @@ def check_source_invariants(src_root: Path) -> None:
     move_txt = (ai_dir / "jkBotNavigate.inc").read_text()
     assert "Bot_ThrustColumnMove" in move_txt and "Bot_IsSaberWeapon(curWep)" in move_txt and "Bot_IsConcussionWeapon(curWep)" in move_txt, (
         "jkBotNavigate.inc must define Bot_ThrustColumnMove and use Bot_IsSaberWeapon/Bot_IsConcussionWeapon"
+    )
+    assert "!autoCycleLift" in move_txt and "velLethal" in move_txt, (
+        "jkBotNavigate.inc must exempt autoCycle lifts from step-off/uncallable and brake lethal corner coasting"
     )
     traps_txt = (ai_dir / "jkBotTraps.inc").read_text()
     assert "Bot_RegisterFieldPairEx" in traps_txt and '"callbutton"' in traps_txt and '"callswitch0"' in traps_txt and "lift->autoCycle" in traps_txt, (
@@ -265,6 +275,7 @@ enum {{
 #define SITH_ATTACH_THINGFACE 0x4
 #define SITH_ATTACH_NOMOVE 0x8
 #define SITH_WF_INSTANT_IMPACT 0x20
+#define JKFLAG_PERSUASION 0x20
 #define JKFLAG_100 0x100
 #define BOT_FOOT_HEIGHT 0.09f
 #define BOT_DEG 57.2957795f
@@ -502,7 +513,6 @@ enum {{ ABSORB_RESERVE=0, PULL_ON_MOVE=1, ITEM_PULL=2, HEAVY_HOLD=3 }};
 #define BT(x) (20.0f)
 
 static int botSaberTrack = 1;
-static int botForceSightUpkeep = 1;
 static int botTacticsV2ForceConserve = 0;
 
 static struct {{
@@ -584,6 +594,7 @@ static int Bot_CtfOpponent(SithThing *self, int slot) {{ (void)self; (void)slot;
 static int Bot_IsPeaceful(SithThing *self, int slot) {{ (void)self; (void)slot; return 0; }}
 static int Bot_Persuaded(const SithThing *peer) {{ (void)peer; return 0; }}
 static int Bot_MotsInForceBubble(const SithThing *thing);
+static int Bot_MotsSeeingAllowed(const SithThing *self);
 static int Bot_MotsForceCombat(SithThing *self, SithThing *target, flex_t aimError);
 static int Bot_MotsHasWeapon(SithThing *self, int weapon);
 
@@ -1069,12 +1080,20 @@ static void TestMotsWeaponsAndOrdnance(void)
     assert(Bot_MotsOrdnanceTick(&self, &enemy) == 1);
     assert(bot.keys[INPUT_FUNC_FIRE2] == 1 && mots.numRemoteMines == 0);
 
-    /* Incoming +flashbomb2 triggers Force Seeing (23) defense */
-    GiveItem(&self, SITHBIN_F_SEEING, 2.0f);
+    /* Incoming +flashbomb2: Scout NEVER casts Seeing (turns head away instead!),
+       whereas non-Scout Jedi with Seeing casts Seeing (23) with 8.5s backoff! */
+    GiveItem(&self, SITHBIN_F_SEEING, 4.0f);
     GiveItem(&self, SITHBIN_FORCEMANA, 150.0f);
     things[3].type = SITH_THING_WEAPON;
     things[3].pTemplate = &tplFlash2;
     things[3].position = (rdVector3){{0, 1.5f, 0}};
+    self.playerInfo->personality = JKBM_PERS_SCOUT;
+    memset(bot.keys, 0, sizeof(bot.keys));
+    assert(Bot_MotsOrdnanceTick(&self, &enemy) == 1);
+    assert(bot.forceBin == -1 && mots.flashLookAwayUntil > bot.now);
+    self.playerInfo->personality = JKBM_PERS_JEDI;
+    self.orient.lvec = (rdVector3){{0, 1, 0}};
+    self.orient.rvec = (rdVector3){{1, 0, 0}};
     memset(bot.keys, 0, sizeof(bot.keys));
     Bot_MotsOrdnanceTick(&self, &enemy);
     assert(bot.forceBin == SITHBIN_F_SEEING);
@@ -1312,9 +1331,12 @@ static void TestKtfyObjectiveAndTeams(void)
     assert(fabsf(nav.objectivePos.x - 3.5f) < 1e-4f && fabsf(nav.objectivePos.z - 0.8f) < 1e-4f);
     self.actorParams.pPlayer->aItems[SITHBIN_YSALIMARI].amount = 0.0f;
 
-    /* 5d. Friendly KTFY (MULTIMODEFLAG_TEAMS = 0x1) vs Unfriendly KTFY (0):
-           Team 2 hunters NEVER attack fellow Team 2 hunters in Friendly KTFY,
-           but ALWAYS attack the Team 1 Fool! */
+    /* 5d. Retail kfy_main.cog Friendly KTFY (0x207: 0x1|0x2|0x4, NO_FF=0x2 ON) vs
+           Unfriendly KTFY (0x205: 0x1|0x4, TEAMS=0x1 STILL ON, NO_FF=0x2 OFF!):
+           - In Friendly KTFY (0x207), Team 2 hunters do NOT attack fellow hunters,
+             only the Team 1 Fool!
+           - In Unfriendly KTFY (0x205), ALL players may attack ALL players at all
+             times (even before t=30s when carrier == NULL and everyone is team 0)! */
     memset(&third, 0, sizeof(third)); memset(&tp, 0, sizeof(tp));
     third.type = SITH_THING_PLAYER; third.idx = 2; third.sector = &sec; third.actorParams.health = 100.0f;
     tp.flags = 1; tp.playerNetId = 3; tp.teamNum = 2; tp.pLocalPlayer = &third;
@@ -1322,7 +1344,7 @@ static void TestKtfyObjectiveAndTeams(void)
     third.actorParams.pPlayer = &jkPlayer_playerInfos[2];
     jkPlayer_maxPlayers = 3;
 
-    sithNet_MultiModeFlags = MULTIMODEFLAG_TEAMS; /* Friendly KTFY */
+    sithNet_MultiModeFlags = 0x207; /* Friendly KTFY (kfy_main.cog SetMultiModeFlags(0x7)) */
     jkPlayer_playerInfos[0].teamNum = 2; /* self = hunter */
     jkPlayer_playerInfos[1].teamNum = 1; /* slot 1 = Fool */
     jkPlayer_playerInfos[2].teamNum = 2; /* slot 2 = fellow hunter */
@@ -1330,8 +1352,12 @@ static void TestKtfyObjectiveAndTeams(void)
     assert(Bot_EnemyAllowed(&self, 2) == 0);     /* Must NOT attack fellow hunter! */
     assert(Bot_ProtectedPlayer(&self, 2) == 1);  /* Fellow hunter protected from splash/ChainLight! */
 
-    sithNet_MultiModeFlags = 0; /* Unfriendly KTFY */
-    assert(Bot_EnemyAllowed(&self, 1) == 1);
+    sithNet_MultiModeFlags = 0x205; /* Unfriendly KTFY (0x1 TEAMS still set, 0x2 cleared!) */
+    jkPlayer_playerInfos[0].teamNum = 0;
+    jkPlayer_playerInfos[1].teamNum = 0; /* Pre-30s: nobody carries Ysalamiri yet! */
+    jkPlayer_playerInfos[2].teamNum = 0;
+    assert(Bot_MotsKtfyCarrier() == NULL);
+    assert(Bot_EnemyAllowed(&self, 1) == 1);     /* Unfriendly FFA combat works pre-30s! */
     assert(Bot_EnemyAllowed(&self, 2) == 1);
     puts("PASS [5/6] KTFY 30s startup lockout, redundant carrier detection, Fool dry circuit & Friendly/Unfriendly rules");
 }}
@@ -1550,7 +1576,119 @@ static void TestBugsAtoDAnd20MapFixes(void)
     self.attach_flags = SITH_ATTACH_SURFACE;
     assert(Bot_InUpwardThrustColumn(&self, NULL) == 0);
     stubSectorAtOverride = NULL;
-    puts("PASS [7/7] Bugs A-D & 20-map MotS fixes (0/1-based prior, Carbonite/Rail hold, specialist skins, pickups & airlifts)");
+    puts("PASS [7/8] Bugs A-D & 20-map MotS fixes (0/1-based prior, Carbonite/Rail hold, specialist skins, pickups & airlifts)");
+}}
+
+/* ------------------------------------------------------------------------- */
+/* Suite 8: Pass-3 Scout Seeing Hard Ban, Meta Loadouts & Anti-Absorb (#323) */
+/* ------------------------------------------------------------------------- */
+static void TestPass3MetaScoutSeeingAndAntiAbsorb(void)
+{{
+    /* 8a. Competitive MotS Meta Loadouts (#323):
+       - Zero unspent stars at R6 (18*), R7 (21*), R8 (24*) across all 4 FF-guns
+         archetypes, both FF-sabers Duelist variants, and both Personality Jedi builds!
+       - Core Ranked Jedi builds (juggernaut/bruiser/warlock) & Duelist spend 0* on Seeing!
+       - Sabers Duelist spends 0* on Pull (24) (Jedi sabers are 100% unpullable)! */
+    for (int r = 6; r <= 8; r++) {{
+        for (uint32_t s = 0; s < 8; s++) {{
+            jkBotMotsLoadout gunPlan, sabPlan;
+            assert(jkBotMots_PlanLoadout(r, JKBM_FLAG_RANKED_JEDI, JKBM_PERS_AUTO, 0, s * 4u, &gunPlan) == 1);
+            assert(jkBotMots_LoadoutLegal(&gunPlan) == 1);
+            assert(gunPlan.spent == r * 3 && gunPlan.unspent == 0);
+            if (gunPlan.archetype != JKBM_ARCH_BULWARK)
+                assert(gunPlan.stars[JKBM_F_SEEING] == 0);
+            else
+                assert(gunPlan.stars[JKBM_F_SEEING] <= 1);
+            if (r == 8 && gunPlan.archetype == JKBM_ARCH_JUGGERNAUT) {{
+                assert(gunPlan.stars[JKBM_F_PROTECTION] == 4 &&
+                       gunPlan.stars[JKBM_F_ABSORB] == 4 &&
+                       gunPlan.stars[JKBM_F_CHAINLIGHT] == 4 &&
+                       gunPlan.stars[JKBM_F_SPEED] == 4);
+            }}
+
+            assert(jkBotMots_PlanLoadout(r, JKBM_FLAG_RANKED_JEDI | JKBM_FLAG_SABERS, JKBM_PERS_AUTO, 1, s * 4u, &sabPlan) == 1);
+            assert(jkBotMots_LoadoutLegal(&sabPlan) == 1);
+            assert(sabPlan.spent == r * 3 && sabPlan.unspent == 0);
+            assert(sabPlan.stars[JKBM_F_PULL] == 0 && sabPlan.stars[JKBM_F_SEEING] == 0);
+        }}
+    }}
+    for (uint32_t s = 0; s < 4; s++) {{
+        jkBotMotsLoadout pj;
+        assert(jkBotMots_PlanLoadout(7, 0, JKBM_PERS_JEDI, 0, s * 4u, &pj) == 1);
+        assert(jkBotMots_LoadoutLegal(&pj) == 1);
+        assert(pj.spent == 21 && pj.unspent == 0 && pj.stars[JKBM_F_SEEING] <= 1);
+    }}
+
+    /* 8b. Scout (personality == 3) HARD BAN on SITHBIN_F_SEEING (23):
+       0 Seeing casts across 500 ticks even with Seeing 4, 350 mana, blinded, or
+       cloaked enemy — saves mana for proactive Persuasion 2 (26, 250 mana)! */
+    SithWorld w; SithSector sec; SithThing things[4]={{0}}, self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    self.actorParams.pPlayer->personality = JKBM_PERS_SCOUT;
+    jkPlayer_personality = JKBM_PERS_SCOUT;
+    GiveItem(&self, SITHBIN_FORCEMANA, 350.0f);
+    GiveItem(&self, SITHBIN_F_SEEING, 4.0f);
+    GiveItem(&self, SITHBIN_F_PERSUASION, 2.0f);
+    GiveItem(&self, SITHBIN_F_JUMP, 2.0f);
+    enemy.position = (rdVector3){{0, 2.5f, 0}};
+    enemy.jkFlags = JKFLAG_PERSUASION;
+    self.actorParams.flags = SITH_AF_BLIND;
+    assert(Bot_ForceReady(&self, SITHBIN_F_SEEING, 30.0f) == 0);
+    self.actorParams.flags = 0;
+
+    int persuasionCast = 0;
+    for (int step = 0; step < 500; step++) {{
+        int prevForceBin = bot.forceBin;
+        bot.now = 10.0f + step * 0.05f;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        CallForceControl(&self, &enemy, 2.0f);
+        assert(bot.forceBin != SITHBIN_F_SEEING);
+        int seeKey = Bot_PowerKey(SITHBIN_F_SEEING);
+        if (seeKey >= 0) assert(bot.keys[seeKey] == 0);
+        if (prevForceBin != SITHBIN_F_PERSUASION && bot.forceBin == SITHBIN_F_PERSUASION) {{
+            persuasionCast++;
+            self.actorParams.pPlayer->aItems[SITHBIN_F_PERSUASION].state |= SITHINVENTORY_ITEM_ACTIVATED;
+        }}
+    }}
+    assert(persuasionCast == 1);
+
+    /* 8c. Non-Scout Jedi reactive Seeing + 8.5s spam-proof backoff & Anti-Absorb Grip gate */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, SITHBIN_FORCEMANA, 400.0f);
+    GiveItem(&self, SITHBIN_F_SEEING, 1.0f);
+    GiveItem(&self, SITHBIN_F_GRIP, 4.0f);
+    enemy.position = (rdVector3){{0, 0.85f, 0}};
+    /* Uncloaked enemy + Absorb active: neither Seeing (23) nor Grip (31) may fire! */
+    enemy.actorParams.pPlayer->aItems[SITHBIN_F_ABSORB].state = SITHINVENTORY_ITEM_ACTIVATED;
+    bot.now = 20.0f; bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == -1);
+
+    /* Cloaked enemy (0x20): Jedi casts Seeing ONCE, then 8.5s backoff blocks repeat spam! */
+    enemy.jkFlags = JKFLAG_PERSUASION;
+    bot.now = 21.0f; bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_SEEING);
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    /* Even if Seeing failed to activate (e.g. edge of unindexed bubble), 100 frames later is still blocked! */
+    for (int f = 1; f <= 100; f++) {{
+        bot.now = 21.0f + f * 0.05f; /* up to 26.0s (< 29.5s backoff) */
+        bot.nextForce = 0.0f;
+        CallForceControl(&self, &enemy, 1.0f);
+        assert(bot.forceBin != SITHBIN_F_SEEING);
+    }}
+
+    /* 8d. MotS FF-guns spawn weapon priority: BlasTech (132) beats Saber (131) at >= 0.75u! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, JKBM_SABER, 1.0f);
+    GiveItem(&self, JKBM_BLASTECH, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 50.0f);
+    self.actorParams.pPlayer->curWeaponID = JKBM_SABER;
+    enemy.position = (rdVector3){{0, 1.25f, 0}};
+    bot.now = 30.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 1.25f);
+    assert(mots.wantWeapon == JKBM_BLASTECH);
+    puts("PASS [8/8] Pass-3 Scout Seeing hard ban, competitive meta loadouts, Seeing backoff, Anti-Absorb & BlasTech priority");
 }}
 
 int main(void)
@@ -1562,6 +1700,7 @@ int main(void)
     TestKtfyObjectiveAndTeams();
     TestJk1Parity();
     TestBugsAtoDAnd20MapFixes();
+    TestPass3MetaScoutSeeingAndAntiAbsorb();
     puts("ALL v156 MOTS UNIT TESTS PASSED!");
     return 0;
 }}
