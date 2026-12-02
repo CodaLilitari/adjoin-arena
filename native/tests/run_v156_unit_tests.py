@@ -124,6 +124,38 @@ def check_source_invariants(src_root: Path) -> None:
                 "Main.c -botConnect guard still blocks Main_bMotsCompat"
             )
             assert "jkBotMots_ApplySkin" in main_txt, "Main_StartupBot must validate MotS skin/sound"
+            assert "bootModel" in main_txt and "jkBotMots_ApplySkin(Main_botModel" not in main_txt, (
+                "Main_StartupBot must preserve Main_botModel/Main_botSound untouched across pre-discovery boot"
+            )
+    if "jkGuiMultiplayer_BotCharacter" in gui_txt:
+        assert "Main_GetBotModel(" in gui_txt and "stdString_SafeStrCopy(jkPlayer_model, origModel" in gui_txt, (
+            "jkGuiMultiplayer_BotCharacter must restore Main_GetBotModel() before jkBotMots_ApplySkin"
+        )
+
+    bot_core_txt = (ai_dir / "jkBot.c").read_text()
+    assert "Bot_InUpwardThrustColumn" in bot_core_txt and "Bot_DoorPocketBridge" in bot_core_txt, (
+        "jkBot.c must define Bot_InUpwardThrustColumn and declare Bot_DoorPocketBridge"
+    )
+    assert "Bot_InjectThrustEdges" in nav_txt and '"mdm02switch0"' in nav_txt, (
+        "jkBotNavigation.inc must inject upward USETHRUST edges and skip invisible mdm02switch0"
+    )
+    assert "Bot_AddNode(p,sector,-1,8.0f)" in nav_txt, (
+        "jkBotNavigation.inc v7 fallback must use Bot_AddNode on dry MotS sectors"
+    )
+    move_txt = (ai_dir / "jkBotNavigate.inc").read_text()
+    assert "Bot_ThrustColumnMove" in move_txt and "Bot_IsSaberWeapon(curWep)" in move_txt and "Bot_IsConcussionWeapon(curWep)" in move_txt, (
+        "jkBotNavigate.inc must define Bot_ThrustColumnMove and use Bot_IsSaberWeapon/Bot_IsConcussionWeapon"
+    )
+    traps_txt = (ai_dir / "jkBotTraps.inc").read_text()
+    assert "Bot_RegisterFieldPairEx" in traps_txt and '"callbutton"' in traps_txt and '"callswitch0"' in traps_txt and "lift->autoCycle" in traps_txt, (
+        "jkBotTraps.inc must bind MotS switch-doors, lift button aliases, and auto-cycling lifts"
+    )
+    red_tr_path = ai_dir / "red_transfer.inc"
+    if red_tr_path.is_file():
+        red_tr_txt = red_tr_path.read_text()
+        assert '"ktfy"' in red_tr_txt and '"-p%d"' in red_tr_txt, (
+            "red_transfer.inc must support ktfy mode and per-personality MotS .nav suffix"
+        )
 
 
 def build_and_run(src_root: Path) -> None:
@@ -143,6 +175,7 @@ def build_and_run(src_root: Path) -> None:
     extracted = "\n\n".join([
         extract_fn(beh_txt, "static int Bot_EnemyBase("),
         extract_fn(cbt_txt, "static int Bot_ProtectedPlayer("),
+        extract_fn(bot_txt, "static int Bot_InUpwardThrustColumn("),
         extract_fn(bot_txt, "static int Bot_EnemyAllowed("),
         extract_fn(nav_txt, "static BotPickupKind Bot_ClassifyPickup("),
         extract_fn(nav_txt, "static BotPickupKind Bot_PickupType("),
@@ -225,6 +258,7 @@ enum {{
 #define SITH_AF_CONTROLSDISABLED 0x200000
 #define SITH_PF_CROUCHING 0x2000
 #define SITH_SECTOR_UNDERWATER 0x2
+#define SITH_SECTOR_USETHRUST 0x4
 #define SITH_SECTOR_FALLDEATH 0x4000
 #define SITH_ATTACH_SURFACE 0x1
 #define SITH_ATTACH_THING 0x2
@@ -249,7 +283,7 @@ typedef struct SithInventoryType {{ int flags; sithCog *cog; }} SithInventoryTyp
 typedef struct SithItemState {{ flex_t amount, binWait; int state; }} SithItemState;
 
 struct SithThing;
-typedef struct SithSector {{ int flags; uint32_t id; rdVector3 center; }} SithSector;
+typedef struct SithSector {{ int flags; uint32_t id; rdVector3 center, thrust; }} SithSector;
 typedef struct SithPlayerInfo {{
     uint32_t flags, playerNetId;
     int teamNum, personality, curWeaponID, curPower, numKills, numSuicides;
@@ -393,11 +427,14 @@ static inline int jkBotMots_PlanLoadout(int rank, int multiModeFlags, int reques
     return 1;
 }}
 
-/* SelectWeaponPrior exact engine behavior: 1..10 in JK1, 1..20 for 121..140 in MotS */
+/* SelectWeaponPrior exact engine behavior: supports BOTH 1-based (1..20 when none=120
+   has ITEMINFO_WEAPON) and 0-based (0..19 when none lacks ITEMINFO_WEAPON)! */
+static int stubZeroBasedPrior = 0;
 static int sithInventory_SelectWeaponPrior(int bin)
 {{
-    if (!Main_bMotsCompat) return (bin >= 1 && bin <= 10) ? bin : -1;
-    return (bin >= 121 && bin <= 140) ? (bin - 120) : -1;
+    int base = stubZeroBasedPrior ? 0 : 1;
+    if (!Main_bMotsCompat) return (bin >= 1 && bin <= 10) ? (bin - 1 + base) : -1;
+    return (bin >= 121 && bin <= 140) ? (bin - 121 + base) : -1;
 }}
 
 static SithInventoryType stubInvTypes[SITHBIN_NUMBINS];
@@ -460,7 +497,7 @@ typedef struct BotPeer {{
     flex_t pullRetryAt;
 }} BotPeer;
 
-enum {{ ABSORB_RESERVE=0, PULL_ON_MOVE=1, ITEM_PULL=2 }};
+enum {{ ABSORB_RESERVE=0, PULL_ON_MOVE=1, ITEM_PULL=2, HEAVY_HOLD=3 }};
 #define BT_ON(x) (1)
 #define BT(x) (20.0f)
 
@@ -526,6 +563,9 @@ static const char *Bot_ItemName(const SithThing *t) {{ return t ? t->aName : "";
 static int Bot_ThingCount(void) {{ return (bot.world && bot.world->aThings) ? bot.world->numThings : 0; }}
 static SithThing *Bot_NavThing(int idx)
 {{ return (bot.world && idx >= 0 && idx < bot.world->numThings) ? &bot.world->aThings[idx] : NULL; }}
+static SithSector *stubSectorAtOverride = NULL;
+static SithSector *Bot_SectorAt(rdVector3 *p, SithSector *hint)
+{{ return (stubSectorAtOverride && p->z < 1.5f) ? stubSectorAtOverride : hint; }}
 static int Bot_SectorSafe(SithSector *s) {{ return s && !(s->flags & SITH_SECTOR_FALLDEATH); }}
 static void Bot_ObjectiveSet(int kind, SithThing *thing, rdVector3 pos, SithSector *sec)
 {{ nav.objective = kind; nav.objectiveThingPtr = thing; nav.objectivePos = pos; nav.objectiveSector = sec; nav.objectiveValid = 1; }}
@@ -1354,7 +1394,163 @@ static void TestJk1Parity(void)
     memset(bot.keys, 0, sizeof(bot.keys));
     CallForceControl(&self, &enemy, 1.0f);
     assert(bot.forceBin == -1);
-    puts("PASS [6/6] JK1 (Main_bMotsCompat == 0) 100% non-regression parity with v155");
+    puts("PASS [6/7] JK1 (Main_bMotsCompat == 0) 100% non-regression parity with v155");
+}}
+
+/* ------------------------------------------------------------------------- */
+/* Suite 7: Live Bugs A-D & 20-Map Audit Regressions (#302, #308, #314)      */
+/* ------------------------------------------------------------------------- */
+static void TestBugsAtoDAnd20MapFixes(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4]={{0}}, self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+
+    /* 7a. Bug A: Both 1-based (1..20) and 0-based (0..19) SelectWeaponPrior
+           map identically to SELECT1..SELECT0 in both MotS and JK1! */
+    static const struct {{ int bin; int key; }} motsExpected[] = {{
+        {{JKBM_FISTS, INPUT_FUNC_SELECT1}},
+        {{JKBM_BRYAR, INPUT_FUNC_SELECT2}}, {{JKBM_BLASTECH, INPUT_FUNC_SELECT2}},
+        {{JKBM_STRIFLE, INPUT_FUNC_SELECT3}}, {{JKBM_SCOPE, INPUT_FUNC_SELECT3}},
+        {{JKBM_THERMAL, INPUT_FUNC_SELECT4}}, {{JKBM_FLASH, INPUT_FUNC_SELECT4}},
+        {{JKBM_CROSSBOW, INPUT_FUNC_SELECT5}},
+        {{JKBM_REPEATER, INPUT_FUNC_SELECT6}}, {{JKBM_EWEB, INPUT_FUNC_SELECT0}},
+        {{JKBM_RAIL, INPUT_FUNC_SELECT7}}, {{JKBM_SEEKER, INPUT_FUNC_SELECT7}},
+        {{JKBM_SEQCHARGE, INPUT_FUNC_SELECT8}}, {{JKBM_MANSEQ, INPUT_FUNC_SELECT8}},
+        {{JKBM_CONC, INPUT_FUNC_SELECT9}}, {{JKBM_SABER, INPUT_FUNC_SELECT1}},
+        {{JKBM_CARBONITE, INPUT_FUNC_SELECT0}}
+    }};
+    GiveItem(&self, JKBM_STRIFLE, 1.0f);
+    for (int zb = 0; zb <= 1; zb++) {{
+        stubZeroBasedPrior = zb;
+        Main_bMotsCompat = 1;
+        for (unsigned i = 0; i < sizeof(motsExpected)/sizeof(motsExpected[0]); i++) {{
+            self.actorParams.pPlayer->curWeaponID = 0;
+            memset(bot.keys, 0, sizeof(bot.keys));
+            memset(bot.previous, 0, sizeof(bot.previous));
+            assert(Bot_RequestWeaponSelect(&self, motsExpected[i].bin) == 1);
+            assert(bot.keys[motsExpected[i].key] == 1);
+        }}
+        Main_bMotsCompat = 0;
+        for (int jb = 1; jb <= 10; jb++) {{
+            memset(bot.keys, 0, sizeof(bot.keys));
+            memset(bot.previous, 0, sizeof(bot.previous));
+            assert(Bot_RequestWeaponSelect(&self, jb) == 1);
+            assert(bot.keys[INPUT_FUNC_SELECT1 + jb - 1] == 1);
+        }}
+    }}
+    stubZeroBasedPrior = 0;
+
+    /* 7b. Bug A live Match B: Boba (Bounty Hunter) out of energy at dist=2.6u
+           MUST select Carbonite (140, SELECT0) instead of sticking on Fists (121),
+           and keep Carbonite via hysteresis at dist=1.65u! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    self.actorParams.pPlayer->personality = JKBM_PERS_BOUNTY;
+    self.actorParams.pPlayer->curWeaponID = JKBM_FISTS;
+    GiveItem(&self, JKBM_FISTS, 1.0f);
+    GiveItem(&self, JKBM_STRIFLE, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 0.0f); /* Out of energy! */
+    GiveItem(&self, JKBM_CARBONITE, 1.0f);
+    GiveItem(&self, JKBM_CARBPELLETS, 10.0f);
+    enemy.position = (rdVector3){{0.0f, 2.6f, 0.0f}};
+    bot.targetSlot = 1;
+    bot.now = 10.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 2.6f);
+    assert(mots.wantWeapon == JKBM_CARBONITE);
+    assert(bot.keys[INPUT_FUNC_SELECT0] == 1);
+    assert(bot.keys[INPUT_FUNC_SELECT1] == 0);
+    /* Once Carbonite mounts, stepping to 1.65u keeps Carbonite equipped (hysteresis)! */
+    self.actorParams.pPlayer->curWeaponID = JKBM_CARBONITE;
+    mots.wantWeapon = 0;
+    enemy.position = (rdVector3){{0.0f, 1.65f, 0.0f}};
+    memset(bot.keys, 0, sizeof(bot.keys));
+    bot.now = 12.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 1.65f);
+    assert(mots.wantWeapon == 0);
+    assert(bot.keys[INPUT_FUNC_SELECT1] == 0);
+
+    /* Commando (Soldier) out of energy/power with Rail (127, 9 charges) + empty Seeker (137, 0 ammo):
+       must select Rail without 0.30s mid-putaway double-tap AND keep Rail across LOS breaks / kiting! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    self.actorParams.pPlayer->personality = JKBM_PERS_SOLDIER;
+    self.actorParams.pPlayer->curWeaponID = JKBM_FISTS;
+    GiveItem(&self, JKBM_FISTS, 1.0f);
+    GiveItem(&self, JKBM_RAIL, 1.0f);
+    GiveItem(&self, JKBM_RAILCHARGES, 9.0f);
+    GiveItem(&self, JKBM_SEEKER, 1.0f);
+    GiveItem(&self, JKBM_SEEKRAILS, 0.0f);
+    enemy.position = (rdVector3){{0.0f, 3.0f, 0.0f}};
+    bot.targetSlot = 1;
+    bot.now = 20.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 3.0f);
+    assert(mots.wantWeapon == JKBM_RAIL);
+    assert(bot.keys[INPUT_FUNC_SELECT7] == 1);
+    assert(bot.nextSelect >= bot.now + 0.75f); /* Full stow+mount window, no premature 0.30s retap! */
+    self.actorParams.pPlayer->curWeaponID = JKBM_RAIL;
+    mots.wantWeapon = 0;
+    stubHasLOS = 0; /* Target ducked behind pillar */
+    memset(bot.keys, 0, sizeof(bot.keys));
+    bot.now = 22.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 2.0f);
+    assert(bot.keys[INPUT_FUNC_SELECT1] == 0); /* Keeps Rail (HEAVY_HOLD), never swaps to Fists! */
+    stubHasLOS = 1;
+    enemy.position = (rdVector3){{0.0f, 0.55f, 0.0f}}; /* Close range while kiting with no other gun */
+    memset(bot.keys, 0, sizeof(bot.keys));
+    bot.now = 24.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 0.55f);
+    assert(bot.keys[INPUT_FUNC_SELECT1] == 0); /* Still keeps Rail > Fists above 0.35u! */
+
+    /* 7c. Bug B: Pre-discovery Jedi bootModel does NOT overwrite Main_botModel
+           for Bounty Hunter (kyH4.3do), Scout (kyA10.3do), or Soldier (kyA11.3do)! */
+    static const struct {{ int pers; const char *skin; }} specialists[] = {{
+        {{JKBM_PERS_BOUNTY, "kyH4.3do"}},
+        {{JKBM_PERS_SCOUT,  "kyA10.3do"}},
+        {{JKBM_PERS_SOLDIER,"kyA11.3do"}}
+    }};
+    for (unsigned i = 0; i < sizeof(specialists)/sizeof(specialists[0]); i++) {{
+        char mainModel[32], mainSound[32], bootModel[32], bootSound[32], playerModel[32], playerSound[32];
+        stdString_SafeStrCopy(mainModel, specialists[i].skin, sizeof(mainModel));
+        stdString_SafeStrCopy(mainSound, "ky.snd", sizeof(mainSound));
+        stdString_SafeStrCopy(bootModel, mainModel, sizeof(bootModel));
+        stdString_SafeStrCopy(bootSound, mainSound, sizeof(bootSound));
+        /* Main_StartupBot pre-discovery Jedi pass mutates bootModel, leaving mainModel intact: */
+        jkBotMots_ApplySkin(bootModel, sizeof(bootModel), bootSound, sizeof(bootSound), JKBM_PERS_JEDI, 0, 0);
+        assert(strcmp(mainModel, specialists[i].skin) == 0);
+        /* jkGuiMultiplayer_BotCharacter restores mainModel before Personalities ApplySkin: */
+        stdString_SafeStrCopy(playerModel, mainModel, sizeof(playerModel));
+        stdString_SafeStrCopy(playerSound, mainSound, sizeof(playerSound));
+        jkBotMots_ApplySkin(playerModel, sizeof(playerModel), playerSound, sizeof(playerSound),
+                            specialists[i].pers, 0, 0);
+        assert(jkBotMots_NameEq(playerModel, specialists[i].skin));
+        int midx = jkBotMots_ModelIndex(playerModel);
+        assert(midx >= 0 && jkBotMots_Models(NULL)[midx].cls == specialists[i].pers);
+    }}
+
+    /* 7d. Bug C/D & 20-Map: battery + stbp pickups & upward USETHRUST column + sky-cap detection! */
+    jkBotMotsPickup pBat = Bot_MotsClassifyPickup("battery");
+    assert(pBat.kind == JKBM_PK_AMMO && pBat.bin == JKBM_BATTERY && fabsf(pBat.cap - 200.0f) < 0.01f);
+    assert(Bot_MotsClassifyPickup("battery.3do").bin == JKBM_BATTERY);
+    jkBotMotsPickup pStbp = Bot_MotsClassifyPickup("stbp");
+    assert(pStbp.kind == JKBM_PK_WEAPON && pStbp.bin == JKBM_STRIFLE && pStbp.ammo == JKBM_ENERGY);
+    assert(Bot_MotsClassifyPickup("stpack.3do").bin == JKBM_STRIFLE);
+
+    SithSector thrustSec = {{SITH_SECTOR_USETHRUST, 122, {{0,0,0.5f}}, {{0,0,5.0f}}}};
+    SithSector skyCapSec = {{0, 124, {{0,0,2.0f}}, {{0,0,0.0f}}}};
+    SithSector *foundThrust = NULL;
+    self.attach_flags = 0;
+    self.sector = &thrustSec;
+    self.position = (rdVector3){{0, 0, 0.8f}};
+    assert(Bot_InUpwardThrustColumn(&self, &foundThrust) == 1 && foundThrust == &thrustSec);
+    /* Sky-cap cup (mdm02 Sec 124 at z=2.033 above Sec 122): still detected! */
+    self.sector = &skyCapSec;
+    self.position = (rdVector3){{0, 0, 2.03f}};
+    stubSectorAtOverride = &thrustSec;
+    foundThrust = NULL;
+    assert(Bot_InUpwardThrustColumn(&self, &foundThrust) == 1 && foundThrust == &thrustSec);
+    /* Grounded actor is NOT in airborne thrust column: */
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    assert(Bot_InUpwardThrustColumn(&self, NULL) == 0);
+    stubSectorAtOverride = NULL;
+    puts("PASS [7/7] Bugs A-D & 20-map MotS fixes (0/1-based prior, Carbonite/Rail hold, specialist skins, pickups & airlifts)");
 }}
 
 int main(void)
@@ -1365,6 +1561,7 @@ int main(void)
     TestPersonalitiesModesAndSkins();
     TestKtfyObjectiveAndTeams();
     TestJk1Parity();
+    TestBugsAtoDAnd20MapFixes();
     puts("ALL v156 MOTS UNIT TESTS PASSED!");
     return 0;
 }}

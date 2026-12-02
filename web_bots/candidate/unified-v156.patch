@@ -1,6 +1,6 @@
 diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
---- a/src/AI/jkBot.c	2026-12-01 23:55:48.665128622 -0500
-+++ b/src/AI/jkBot.c	2026-12-01 23:55:48.730817588 -0500
+--- a/src/AI/jkBot.c	2026-12-02 02:27:51.827441862 -0500
++++ b/src/AI/jkBot.c	2026-12-02 02:27:51.898878098 -0500
 @@ -16,6 +16,7 @@
   * combat, networking and respawn remain the original game's responsibility.
   */
@@ -138,16 +138,21 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  #include "AI/jkBotTactics.inc"
  #include "AI/jkBotBehavior.inc"
  #include "AI/jkBotBrain.inc"
-@@ -220,6 +287,8 @@
+@@ -220,6 +287,13 @@
      return sithSector_FindSectorAtPos(bot.world,p);
  }
  
 +static int Bot_IsLiftThing(const SithThing *thing);
++#ifdef JKBOT_MOTS_ACTIVE
++static int Bot_IsFallDeathLiftSector(const SithSector *sec, flex_t z);
++static int Bot_DoorPocketBridge(rdVector3 probe, SithSector *hint, rdVector3 *standingOut, SithSector **sectorOut);
++static void Bot_ThrustColumnMove(SithThing *self, int inCombat);
++#endif
 +
  static int Bot_StaticFixture(const SithThing *thing)
  {
      if (!thing || thing->type!=SITH_THING_COG || thing->collide!=SITH_COLLIDE_FACE ||
-@@ -229,6 +298,21 @@
+@@ -229,6 +303,42 @@
           thing->trackParams.loadedFrames<2 && !(thing->trackParams.flags&3));
  }
  
@@ -166,10 +171,31 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
 +        Bot_Horizontal(Bot_Sub(frames[1].pos,frames[0].pos))>=0.05f;
 +}
 +
++#ifdef JKBOT_MOTS_ACTIVE
++static int Bot_InUpwardThrustColumn(const SithThing *self, SithSector **thrustSecOut)
++{
++    if (!self || !self->sector || self->attach_flags) return 0;
++    if ((self->sector->flags&SITH_SECTOR_USETHRUST) && self->sector->thrust.z>0.5f) {
++        if (thrustSecOut) *thrustSecOut=self->sector;
++        return 1;
++    }
++    static const flex_t drops[]={0.35f,0.90f,1.60f,2.30f};
++    for (unsigned i=0;i<sizeof(drops)/sizeof(drops[0]);i++) {
++        rdVector3 p={self->position.x,self->position.y,self->position.z-drops[i]};
++        SithSector *s=Bot_SectorAt(&p,self->sector);
++        if (s && (s->flags&SITH_SECTOR_USETHRUST) && s->thrust.z>0.5f) {
++            if (thrustSecOut) *thrustSecOut=s;
++            return 1;
++        }
++    }
++    return 0;
++}
++#endif
++
  /* Every collision query owns and balances one stack level. */
  static int Bot_Clear(SithThing *self, SithSector *sector, rdVector3 from,
                       rdVector3 to, flex_t radius, int staticOnly)
-@@ -248,8 +332,7 @@
+@@ -248,8 +358,7 @@
          /* Ordinary physics prevents body overlap. A melee player must be
             allowed to approach its opponent inside the steering probe radius. */
          if (!staticOnly && self && self->actorParams.pPlayer &&
@@ -179,7 +205,19 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              bot.targetSlot>=0 && bot.targetSlot<(int)jkPlayer_maxPlayers &&
              bot.targetSlot<JKPLAYER_NUM_INFOS && (hit->type&SITHCOLLISION_THING) &&
              hit->pThingCollided==jkPlayer_playerInfos[bot.targetSlot].pLocalPlayer) continue;
-@@ -265,10 +348,6 @@
+@@ -259,16 +368,17 @@
+              hit->pThingCollided->type!=SITH_THING_WEAPON &&
+              hit->pThingCollided->type!=SITH_THING_PARTICLE)) { clear=0; break; }
+         if ((hit->type&SITHCOLLISION_ADJOINCROSS) && hit->surface &&
+-            hit->surface->pAdjoin && !Bot_SectorSafe(hit->surface->pAdjoin->sector)) { clear=0; break; }
++            hit->surface->pAdjoin && !Bot_SectorSafe(hit->surface->pAdjoin->sector)
++#ifdef JKBOT_MOTS_ACTIVE
++            && !(Main_bMotsCompat && Bot_IsFallDeathLiftSector(hit->surface->pAdjoin->sector,
++                                                               from.z+direction.z*hit->distance))
++#endif
++           ) { clear=0; break; }
+     }
+     sithCollision_DecreaseStackLevel();
      return clear;
  }
  
@@ -190,7 +228,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  static int Bot_ShallowBed(SithSurface *s, flex_t immersion, SithSector *body)
  {
      const int mask=SITH_SURFACE_FLOOR|SITH_SURFACE_HAS_COLLISION|SITH_SURFACE_WATER;
-@@ -281,18 +360,20 @@
+@@ -281,18 +391,20 @@
          immersion>=0.0f && immersion<=BOT_FOOT_HEIGHT*0.5f;
  }
  
@@ -215,7 +253,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      while ((hit=sithCollision_PopStack())!=NULL) {
          if ((hit->type&SITHCOLLISION_ADJOINCROSS) && hit->surface && hit->surface->pAdjoin) {
              SithSector *from=hit->surface->pSector, *to=hit->surface->pAdjoin->sector;
-@@ -305,35 +386,66 @@
+@@ -305,35 +417,66 @@
          }
          SithSector *supportSector=NULL;
          SithSurface *surface=NULL;
@@ -291,7 +329,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  static int Bot_RequestForce(SithThing *self,int bin,flex_t holdSeconds,int targetSlot);
  
  static int Lily_Command(int kind,const unsigned char *p,int size,uint32_t seq,double expiry);
-@@ -372,8 +484,27 @@
+@@ -372,8 +515,27 @@
      return 1;
  }
  
@@ -320,7 +358,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  static int Bot_KineticEnemyAllowed(SithThing *self,int slot)
  {
  #ifdef PLATFORM_WSRELAY
-@@ -381,7 +512,7 @@
+@@ -381,7 +543,7 @@
          if (!sithDuel_AreOpponents(playerThingIdx, slot)) return 0;
      }
  #endif
@@ -329,7 +367,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      return Bot_EnemyBase(self,slot) && !Bot_IsPeaceful(self,slot);
  }
  
-@@ -393,17 +524,43 @@
+@@ -393,17 +555,43 @@
          Bot_Dot(delta,self->orient.lvec)>=-0.12f*distance && sithCollision_HasLOS(self,target,0);
  }
  
@@ -376,7 +414,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          bot.targetSlot=-1; bot.nextScan=bot.now+(bot.elite ? 0.06f : 0.18f); return NULL;
      }
      SithThing *target=NULL;
-@@ -423,7 +580,9 @@
+@@ -423,7 +611,9 @@
              SithThing *t=jkPlayer_playerInfos[i].pLocalPlayer;
              if (!Bot_CanAcquire(self,t)) continue;
              flex_t d=Bot_Distance(t->position,self->position);
@@ -387,7 +425,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              if (companion.policy.mode && companion.policy.net==jkPlayer_playerInfos[i].playerNetId &&
                  companion.policy.guid==t->guid && companion.policy.signature==t->signature) score*=0.45f;
              if (score<best) { best=score; bestSlot=(int)i; }
-@@ -444,6 +603,16 @@
+@@ -444,6 +634,16 @@
  
  #define JKBOT_HAS_SABER_TRACK 1
  static int botSaberTrack=1;
@@ -404,7 +442,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  #include "AI/jkBotCombat.inc"
  
  static flex_t Bot_Aim(SithThing *self, rdVector3 at, int combat)
-@@ -458,9 +627,10 @@
+@@ -458,9 +658,10 @@
         mouse delta as this frame's rotation, with no rate limit of its own;
         the keyboard path caps yaw at maxRotVelocity (200 deg/s) and pitch at
         90 deg/s. The bot turns up to turn_rate degrees a second, straight
@@ -417,7 +455,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          bot.rawTurn=Bot_Clamp(yaw,-step,step); bot.rawPitch=Bot_Clamp(pitch,-step,step);
          bot.axes[INPUT_FUNC_TURN]=bot.axes[INPUT_FUNC_PITCH]=0;
          return Bot_Max(fabsf(yaw),fabsf(pitch));
-@@ -474,9 +644,273 @@
+@@ -474,9 +675,273 @@
      return Bot_Max(fabsf(yaw),fabsf(pitch));
  }
  
@@ -691,7 +729,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      flex_t length=Bot_Horizontal(direction);
      if (length<0.001f) return 0;
      direction.x/=length; direction.y/=length; direction.z=0;
-@@ -490,27 +924,57 @@
+@@ -490,27 +955,62 @@
      int steps=(int)ceilf(lookahead/0.075f);
      flex_t step=lookahead/steps;
      flex_t supportedZ=self->position.z;
@@ -716,7 +754,12 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
 -        p.z=previous.z+0.02f;
 -        if (!Bot_Floor(p,hint,allowDrop ? BOT_MAX_DROP+0.3f : 0.43f,&floor,&sector)) return 0;
 +        p.z=previous.z+0.04f;
-+        if (!Bot_Floor(p,hint,floorProbe,&floor,&sector) ||
++        int haveFloor=Bot_Floor(p,hint,floorProbe,&floor,&sector);
++#ifdef JKBOT_MOTS_ACTIVE
++        if (!haveFloor && Main_bMotsCompat)
++            haveFloor=Bot_DoorPocketBridge(p,hint,&floor,&sector);
++#endif
++        if (!haveFloor ||
 +            Bot_SectorLethalTrap(self,floor,sector) ||
 +            (selfDry && !allowWater && sector && (sector->flags&SITH_SECTOR_UNDERWATER))) {
 +            botGroundFailDrop=1; return 0;
@@ -754,7 +797,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          supportedZ=floor.z; previous=sweep; hint=sector;
      }
      /* The short probes allow contact at their endpoints. For Speed, also
-@@ -555,23 +1019,37 @@
+@@ -555,23 +1055,37 @@
  {
      flex_t drag=self->physicsParams.surfDrag;
      flex_t thrust=self->actorParams.maxThrust+self->actorParams.extraSpeed;
@@ -803,7 +846,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  }
  
  /* Allow the run or the diagonal only with a continuous, drop-free,
-@@ -583,48 +1061,98 @@
+@@ -583,48 +1097,98 @@
      return runway>0 && Bot_GroundCorridor(self,desired,0,runway,1,&blocked);
  }
  
@@ -914,7 +957,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  
  /* The stock activate test, without its side effects: from the eye, along
     the view, moveSize+0.1 ahead, a COG-linked surface or a captured thing
-@@ -659,6 +1187,31 @@
+@@ -659,6 +1223,31 @@
      return found;
  }
  
@@ -946,7 +989,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  static void Bot_Move(SithThing *self, rdVector3 desired, int allowDrop)
  {
      rdVector3 blocked;
-@@ -667,48 +1220,132 @@
+@@ -667,48 +1256,136 @@
      flex_t len=Bot_Horizontal(desired);
      if (len<0.001f) return;
      desired.x/=len; desired.y/=len; desired.z=0;
@@ -1007,12 +1050,16 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
 +                if (isLift) continue;
 +                rdVector3 toDoor=Bot_Sub(t->position,self->position);
 +                flex_t dh=Bot_Horizontal(toDoor);
-+                if (dh<0.04f || dh>=doorDist || fabsf(toDoor.z)>0.45f) continue;
++                flex_t maxDoorZ=Main_bMotsCompat ? 1.55f : 0.45f;
++                if (dh<0.04f || dh>=doorDist || fabsf(toDoor.z)>maxDoorZ) continue;
 +                if ((toDoor.x*desired.x+toDoor.y*desired.y)/dh<0.65f) continue;
 +                doorDist=dh; doorAhead=t;
 +            }
 +            if (doorAhead) {
-+                Bot_Aim(self,doorAhead->position,0);
++                rdVector3 doorAim=doorAhead->position;
++                if (Main_bMotsCompat && fabsf(doorAim.z-self->position.z)>0.22f)
++                    doorAim.z=self->position.z;
++                Bot_Aim(self,doorAim,0);
 +                Bot_ThrustAxes(self,desired,0);
 +                bot.axes[INPUT_FUNC_FORWARD]*=0.55f; bot.axes[INPUT_FUNC_SLIDE]*=0.55f;
 +                bot.keys[INPUT_FUNC_FAST]=0;
@@ -1102,7 +1149,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      if (fast) bot.keys[INPUT_FUNC_FAST]=1;
      if (diagonal) bot.boostedAt=bot.now;
      if (BT_ON(EXACT_THRUST)) Bot_ThrustAxes(self,desired,diagonal);
-@@ -718,12 +1355,789 @@
+@@ -718,12 +1395,789 @@
      }
  }
  
@@ -1892,7 +1939,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  
  /* water_fight: a heavy gun kicks its shooter back 80 force units. Hold it
     through the run-up and the jump, and while the swimmer has all but
-@@ -803,20 +2217,30 @@
+@@ -803,20 +2257,30 @@
  {
      SithThing *item=Bot_NavThing(index);
      if (!item || item->type!=SITH_THING_ITEM || !Bot_SectorSafe(item->sector) ||
@@ -1927,7 +1974,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
           sithInventory_GetInventory(self,ammo)<32)) value=Bot_Max(value,10.0f);
      return value;
  }
-@@ -887,19 +2311,17 @@
+@@ -887,19 +2351,17 @@
     pending a host ACK. Decide while the planned identity is still live. */
  void jkBot_ObserveItemTouch(SithThing *player,const SithThing *item)
  {
@@ -1957,7 +2004,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          player->actorParams.endurance<4000 || !Bot_WetSupply(player,item) ||
          item!=Bot_NavThing(bot.armItem-1) || item->guid!=bot.armGuid || item->signature!=bot.armSignature) return;
      Bot_ReturnFromDive("return-after-contact");
-@@ -1075,7 +2497,8 @@
+@@ -1075,7 +2537,8 @@
      bot.armNext=bot.now+0.75f;
      for (int i=0;i<bot.nNodes;i++) {
          BotNode *node=&bot.nodes[i]; SithThing *item=Bot_NavThing(node->item);
@@ -1967,7 +2014,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          if (item->collide==SITH_COLLIDE_SPHERE &&
              Bot_Distance(node->pos,item->position)>=self->moveSize+item->collideSize) continue;
          const BotGoalPaths *paths=safe!=&all && Bot_OptionalSupply(self,item) ? safe : &all;
-@@ -1207,6 +2630,7 @@
+@@ -1207,6 +2670,7 @@
          fprintf(stderr,"BOT_GEAR name=%s t=%.2f event=loose item=%d weapon=%d dist=%.2f direct=%d\n",bot.name,(double)bot.now,
              index,Bot_PickupType(item).bin,(double)Bot_Distance(self->position,item->position),direct);
      }
@@ -1975,7 +2022,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      if (!direct) bot.nextPlan=bot.now+1.5f;
      if (bot.armItem!=index+1) bot.armAt=bot.now;
      bot.armNode=anchor+1; bot.armItem=index+1; bot.armDirect=direct;
-@@ -1221,17 +2645,41 @@
+@@ -1221,17 +2685,41 @@
          nav.combatJumpUntil>bot.now || bot.nextRecovery>0 || enemyDistance<0.45f ||
          (!self->attach_flags && !(self->sector->flags&SITH_SECTOR_UNDERWATER))) return 0;
      SithThing *item=Bot_NavThing(bot.armItem-1);
@@ -2018,7 +2065,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      /* Reach the transient pack by its checked final span before the ordinary
         graph follower retires the approach node at its arrival radius. */
      if (!bot.armDirect && Bot_Transient(Bot_NavThing(bot.armItem-1)) && bot.armNode>0 &&
-@@ -1258,11 +2706,14 @@
+@@ -1258,11 +2746,14 @@
              bot.axes[INPUT_FUNC_FORWARD]=0.4f*Bot_Dot(direction,self->orient.lvec);
              bot.axes[INPUT_FUNC_SLIDE]=0.4f*Bot_Dot(direction,self->orient.rvec);
          }
@@ -2037,7 +2084,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              else bot.tele.refused=1;
          }
          bot.followingRoute=1; bot.routeMode=swim ? BOT_ROUTE_SWIM : BOT_ROUTE_WALK;
-@@ -1274,6 +2725,20 @@
+@@ -1274,6 +2765,20 @@
  
  static flex_t Bot_EngagementForward(int melee,flex_t distance)
  {
@@ -2058,7 +2105,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      if (!companion.policy.mode)
          return melee ? 1.0f : distance>BT(GUN_FAR) ? 0.5f : distance<BT(GUN_NEAR) ? -0.5f : 0.0f;
      flex_t range=companion.policy.range;
-@@ -1288,25 +2753,193 @@
+@@ -1288,25 +2793,193 @@
      return 0;
  }
  
@@ -2258,7 +2305,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              Bot_Navigate(self);
              routed=bot.goal>=0 || bot.routeAim;
          }
-@@ -1317,61 +2950,341 @@
+@@ -1317,61 +2990,341 @@
      int swimFight=BT_ON(WATER_FIGHT) && bot.routeMode==BOT_ROUTE_SWIM && !bot.routeAim &&
          bot.followingRoute && bot.routePos<bot.routeCount && bot.axes[INPUT_FUNC_PITCH]==0 &&
          !nav.seekingSurface && !Bot_NeedsAir(self) && distance<6.0f &&
@@ -2613,7 +2660,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      }
  }
  
-@@ -1408,25 +3321,30 @@
+@@ -1408,25 +3361,30 @@
  
  static int Bot_DeadEnd(SithThing *self)
  {
@@ -2654,7 +2701,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      int index=floor ? (int)(floor-bot.world->aThings) : -1;
      for (int k=0;door && k<nav.liftCount;k++) if (nav.lifts[k].thing==index) door=0;
      if (!nav.deadLogged) {
-@@ -1436,6 +3354,59 @@
+@@ -1436,6 +3394,59 @@
              (double)self->position.y,(double)self->position.z,door ? index : -1);
          fflush(stderr);
      }
@@ -2714,7 +2761,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      /* A fight from the pit, or a recovery jump, does not restart the count;
         the door waits for both. */
      if (!door || bot.targetSlot>=0 || !self->attach_flags) return 0;
-@@ -1445,13 +3416,17 @@
+@@ -1445,13 +3456,17 @@
      rdVector3 seam;
      if (!nav.deadSeamUntil) nav.deadSeamUntil=bot.now+2.0f;
      if (Bot_DoorSeam(floor,&seam)) {
@@ -2736,7 +2783,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              if (bot.now>nav.deadSeamUntil && bot.now>=bot.nextJump) { bot.keys[INPUT_FUNC_JUMP]=1; bot.nextJump=bot.now+1.5f; }
              return 1;
          }
-@@ -1464,11 +3439,15 @@
+@@ -1464,11 +3479,15 @@
      /* Over the seam the ray can meet the other piece: any piece will do. */
      int piece=0;
      if (bot.now>=bot.nextUse && !bot.previous[INPUT_FUNC_ACTIVATE] && Bot_UseTarget(self) && botUseThing) {
@@ -2753,7 +2800,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          fprintf(stderr,"BOT_DEADEND name=%s t=%.2f event=door thing=%d\n",bot.name,(double)bot.now,(int)(botUseThing-bot.world->aThings));
          fflush(stderr);
      }
-@@ -1501,7 +3480,7 @@
+@@ -1501,7 +3520,7 @@
      bot.stalledNode=node; bot.stalledGoal=bot.goal;
      if (node>=0) bot.routeStallTime+=bot.frameDt;
      if (bot.now-bot.stuckAt<2.0f || bot.nextRecovery>0) return;
@@ -2762,7 +2809,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          bot.stuckAt=bot.now; bot.routeStallTime=0;
          return;
      }
-@@ -1515,7 +3494,8 @@
+@@ -1515,7 +3534,8 @@
      bot.routeStallTime=0;
      bot.recoverySide=(Bot_Random()&1u) ? 1 : -1; bot.nextRecovery=bot.now+1.5f;
      bot.goal=-1; bot.routeCount=0; bot.nextPlan=0;
@@ -2772,7 +2819,17 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          bot.keys[INPUT_FUNC_ACTIVATE]=1; bot.tele.uses++;
      }
      if (self->attach_flags && bot.now>=bot.nextJump) {
-@@ -1597,6 +3577,78 @@
+@@ -1540,6 +3560,9 @@
+     if (nav.waitUntil>bot.now || nav.liftWaitAt>0 || nav.crossingEntry) return 1;
+     if (nav.objectiveValid && (nav.objective==BOT_OBJECTIVE_DEFEND || nav.objective==BOT_OBJECTIVE_ESCORT)) return 1;
+     if (self->sector->flags&SITH_SECTOR_UNDERWATER) return 0;
++#ifdef JKBOT_MOTS_ACTIVE
++    if (Main_bMotsCompat && Bot_InUpwardThrustColumn(self,NULL)) return 0;
++#endif
+     /* On dry ground a fight may stay put, and a bot the planner gave no
+        destination has nothing to escape from. This runs after the planner. */
+     return bot.targetSlot>=0 || (bot.goal<0 && !bot.armItem && !nav.diveEscape);
+@@ -1597,6 +3620,78 @@
              Bot_RememberFailedDive();
          }
          nav.diveEscape=BOT_DIVE_AIR;
@@ -2851,7 +2908,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      }
      nav.waterExitUntil=0; nav.seekingSurface=0; nav.jumpUntil=0;
      if (nav.forceJumpPending) {
-@@ -1649,10 +3701,56 @@
+@@ -1649,10 +3744,56 @@
              after<0 ? "unknown" : after!=bot.pullCheckWeapon ? "disarm" : "kept");
          bot.pullCheckAt=0;
      }
@@ -2909,7 +2966,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      if (wet!=bot.tele.wasWet) {
          if (wet) {
              bot.tele.wetSince=bot.now;
-@@ -1667,6 +3765,7 @@
+@@ -1667,6 +3808,7 @@
  }
  
  #include "AI/jkBotTraps.inc"
@@ -2917,7 +2974,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  
  
  #include "AI/jkBotLily.inc"
-@@ -1681,7 +3780,8 @@
+@@ -1681,7 +3823,8 @@
      char stars[256];
      size_t used=0;
      unsigned active=0;
@@ -2927,7 +2984,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          if (sithInventory_IsInventoryActivated(self,bin)) active|=1u<<(bin-SITHBIN_F_JUMP);
          int n=snprintf(stars+used,sizeof(stars)-used,"%s%.6g",used ? "," : "",
              (double)sithInventory_GetInventory(self,bin));
-@@ -1700,7 +3800,9 @@
+@@ -1700,7 +3843,9 @@
  void jkBot_Configure(const char *name, const char *skin)
  {
      (void)skin;
@@ -2938,7 +2995,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      Lily_Configure();
      Bot_ConfigureTactics();
      Companion_Configure();
-@@ -1711,12 +3813,15 @@
+@@ -1711,12 +3856,15 @@
      bot.forceBin=bot.forceTarget=bot.forceEffectBin=bot.forceEffectTarget=-1;
      const char *elite=getenv("JK_BOT_ELITE");
      bot.elite=elite && (!strcmp(elite,"1") || !strcmp(elite,"0")) ? *elite=='1' : bot.competitiveForce;
@@ -2954,7 +3011,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      bot.random=0x714a21fdu;
      for (const unsigned char *p=(const unsigned char *)bot.name;*p;p++) bot.random=(bot.random^*p)*16777619u;
      if (!bot.random) bot.random=1;
-@@ -1728,18 +3833,57 @@
+@@ -1728,18 +3876,57 @@
  
  void jkBot_OnJoined(void)
  {
@@ -3015,7 +3072,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      memset(bot.axes,0,sizeof(bot.axes)); memset(bot.keys,0,sizeof(bot.keys));
      memset(bot.previous,0,sizeof(bot.previous)); memset(bot.presses,0,sizeof(bot.presses));
  }
-@@ -1765,6 +3909,7 @@
+@@ -1765,6 +3952,7 @@
      memset(bot.presses,0,sizeof(bot.presses));
      if (!bot.enabled || !bot.joined || !sithNet_isMulti || (g_submodeFlags&8) ||
          !sithWorld_g_pCurrentWorld || !sithPlayer_g_pLocalPlayerThing || !sithPlayer_g_pLocalPlayer) return;
@@ -3023,7 +3080,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      if (!isfinite(dt) || dt<=0) return;
      if (lily.enabled) lily.tickMs=(double)dt*1000.0;
      bot.frameDt=Bot_Min(dt,0.25f); bot.now+=bot.frameDt;
-@@ -1778,22 +3923,51 @@
+@@ -1778,22 +3966,51 @@
      if (bot.now>=bot.nextBehavior) Bot_ReloadBehavior();
      if (bot.now>=tactics.nextFile) Bot_ReloadTactics();
      bot.moveRun=bot.moveBoost=0;
@@ -3079,7 +3136,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          bot.nextRecovery=bot.routeStallTime=0;
      }
      if (!bot.graphDone) Bot_BuildGraphStep();
-@@ -1808,6 +3982,8 @@
+@@ -1808,6 +4025,8 @@
      }
  #endif
      int dead=(self->flags&SITH_TF_DEAD)!=0 || self->actorParams.health<=0;
@@ -3088,7 +3145,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
      Companion_Tick(self,dead);
      if (!dead && !bot.wasDead && bot.previousHealth>self->actorParams.health+0.5f) {
          bot.hurtUntil=bot.now+2.5f;
-@@ -1820,24 +3996,67 @@
+@@ -1820,24 +4039,67 @@
      } else {
          if (bot.wasDead) {
              nav.waterExitUntil=0; nav.seekingSurface=0; bot.nextRecovery=0; bot.routeStallTime=0;
@@ -3159,7 +3216,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          /* Combat and sound investigation can own many consecutive ticks. */
          if (self->sector->flags&SITH_SECTOR_UNDERWATER) {
              if (!nav.waterSince || bot.wasDead) nav.waterSince=bot.now;
-@@ -1849,28 +4068,75 @@
+@@ -1849,28 +4111,79 @@
              Bot_CheckAirReturn(self);
              int releasingPower=bot.forceBin>=0;
              Bot_CheckPursuit(self);
@@ -3234,12 +3291,16 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              if (!Bot_DeadEnd(self)) Bot_Recovery(self);
              if (!releasingPower) Bot_TryMovementSpeed(self);
 +            if (!Hint_Walk(self)) Platform_Recover(self);
++#ifdef JKBOT_MOTS_ACTIVE
++            if (Main_bMotsCompat && !nav.waterExitUntil && Bot_InUpwardThrustColumn(self,NULL))
++                Bot_ThrustColumnMove(self,target!=NULL);
++#endif
              Bot_GuardGround(self);
 +            Bot_ReactorHoldSafe(self);
              Bot_MoveTelemetry(self);
          }
      }
-@@ -1886,7 +4152,7 @@
+@@ -1886,7 +4199,7 @@
      if (bot.now>=bot.nextLog) {
          bot.nextLog=bot.now+10.0f;
          int next=bot.routePos<bot.routeCount ? bot.route[bot.routePos] : -1;
@@ -3248,7 +3309,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              bot.name,(double)bot.now,self->sector->id,(double)self->position.x,(double)self->position.y,
              (double)self->position.z,(double)self->actorParams.health,sithInventory_GetCurrentWeapon(self),
              bot.targetSlot,bot.goal,bot.routePos,bot.routeCount,sithPlayer_g_pLocalPlayer->numKills,
-@@ -1894,8 +4160,9 @@
+@@ -1894,8 +4207,9 @@
              (double)self->actorParams.headPYR.x,next,bot.routeMode,bot.followingRoute,
              (double)Bot_Max(0,bot.nextRecovery-bot.now),nav.waterExitUntil>0 ? nav.waterExitPhase : -1,
              nav.waterExitFrom,nav.waterExitTo,bot.keys[INPUT_FUNC_JUMP],bot.keys[INPUT_FUNC_DUCK],
@@ -3260,7 +3321,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
              bot.name,(double)bot.now,(double)bot.tele.alive,(double)bot.tele.wet,(double)bot.tele.steps,
              (double)bot.tele.wanted,(double)bot.tele.fast,(double)bot.tele.diagonal,(double)bot.tele.blocked,
              (double)bot.tele.pitched,bot.crossing,bot.confine.strikes,bot.dodges,(double)bot.tele.airFire,bot.tele.uses,
-@@ -1909,7 +4176,16 @@
+@@ -1909,7 +4223,16 @@
              (double)bot.tele.speedNo[0],(double)bot.tele.speedNo[1],(double)bot.tele.speedNo[2],(double)bot.tele.speedNo[3],(double)bot.tele.speedNo[4],(double)bot.tele.speedNo[5],
              (double)bot.tele.runNo[0],(double)bot.tele.runNo[1],(double)bot.tele.runNo[2],(double)bot.tele.runNo[3],
              (double)bot.tele.runNo[4],bot.tele.lipSteps,bot.tele.trapsSprung,bot.tele.trapEscapes,bot.tele.trapOpen,bot.tele.trapBusy,
@@ -3278,7 +3339,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
          bot.tele.alive=bot.tele.wet=bot.tele.steps=bot.tele.wanted=bot.tele.fast=bot.tele.diagonal=bot.tele.blocked=bot.tele.pitched=bot.tele.airFire=0; bot.dodges=0; bot.tele.uses=0;
          bot.tele.conc[0]=bot.tele.conc[1]=0; bot.tele.concDist[0]=bot.tele.concDist[1]=0;
          bot.tele.pulls=bot.tele.disarms=bot.tele.pullCancels=bot.tele.itemPulls=bot.tele.itemCaught=bot.tele.heavySwitch=0;
-@@ -1917,6 +4193,16 @@
+@@ -1917,6 +4240,16 @@
          bot.tele.aimError=bot.tele.aimTime=bot.tele.onTarget=0; bot.tele.jumpMisses=0;
          bot.tele.wetFire=bot.tele.speedUp=0; bot.tele.exitYields=bot.tele.loose=0; memset(bot.tele.speedNo,0,sizeof(bot.tele.speedNo)); memset(bot.tele.runNo,0,sizeof(bot.tele.runNo)); bot.tele.lipSteps=bot.tele.trapsSprung=bot.tele.trapEscapes=bot.tele.trapOpen=bot.tele.trapBusy=0; bot.tele.trapNearest=1e20f;
          bot.tele.trapsDisarmed=bot.tele.fieldsOpened=0; bot.tele.gateWait=0; bot.tele.liftCalls=bot.tele.liftSteps=bot.tele.liftHops=bot.tele.deadEndUses=bot.tele.saberHeavy=bot.tele.saberLight=0; bot.tele.legAxis=bot.tele.legSquare=0;
@@ -3297,7 +3358,7 @@ diff -ruN a/src/AI/jkBot.c b/src/AI/jkBot.c
  }
 diff -ruN a/src/AI/jkBotBehavior.h b/src/AI/jkBotBehavior.h
 --- a/src/AI/jkBotBehavior.h	2026-11-29 23:06:14.805677129 -0500
-+++ b/src/AI/jkBotBehavior.h	2026-12-01 23:55:48.729720007 -0500
++++ b/src/AI/jkBotBehavior.h	2026-12-02 02:27:51.899211379 -0500
 @@ -8,5 +8,9 @@
      int pullPendingWeapon, pullWeapon;
      flex_t pullRetryAt, pullRetryDelay;
@@ -3310,7 +3371,7 @@ diff -ruN a/src/AI/jkBotBehavior.h b/src/AI/jkBotBehavior.h
  #endif
 diff -ruN a/src/AI/jkBotBehavior.inc b/src/AI/jkBotBehavior.inc
 --- a/src/AI/jkBotBehavior.inc	2026-11-29 23:06:14.813241551 -0500
-+++ b/src/AI/jkBotBehavior.inc	2026-12-01 23:55:48.730707878 -0500
++++ b/src/AI/jkBotBehavior.inc	2026-12-02 02:27:51.899282297 -0500
 @@ -8,8 +8,20 @@
          t->type!=SITH_THING_PLAYER || !t->sector ||
          (t->flags&(SITH_TF_DEAD|SITH_TF_DISABLED|SITH_TF_DESTROYED))) return 0;
@@ -3432,7 +3493,7 @@ diff -ruN a/src/AI/jkBotBehavior.inc b/src/AI/jkBotBehavior.inc
  }
 diff -ruN a/src/AI/jkBotCombat.inc b/src/AI/jkBotCombat.inc
 --- a/src/AI/jkBotCombat.inc	2026-11-29 23:06:14.864837233 -0500
-+++ b/src/AI/jkBotCombat.inc	2026-12-01 23:55:48.730539386 -0500
++++ b/src/AI/jkBotCombat.inc	2026-12-02 02:27:51.899573056 -0500
 @@ -1,34 +1,11 @@
  /* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT */
  #include "Primitives/rdMatrix.h"
@@ -5023,7 +5084,7 @@ diff -ruN a/src/AI/jkBotCombat.inc b/src/AI/jkBotCombat.inc
              Bot_HasWeapon(self,current) ? why : "ammo");
 diff -ruN a/src/AI/jkBotCompanion.inc b/src/AI/jkBotCompanion.inc
 --- a/src/AI/jkBotCompanion.inc	2026-11-29 23:06:14.847608342 -0500
-+++ b/src/AI/jkBotCompanion.inc	2026-12-01 23:55:48.729218711 -0500
++++ b/src/AI/jkBotCompanion.inc	2026-12-02 02:27:51.899762973 -0500
 @@ -416,10 +416,13 @@
          }
      } else companion.heardKind=0;
@@ -5042,7 +5103,7 @@ diff -ruN a/src/AI/jkBotCompanion.inc b/src/AI/jkBotCompanion.inc
      Companion_Event(CP_STATE,p,sizeof(p));
 diff -ruN a/src/AI/jkBotForce.inc b/src/AI/jkBotForce.inc
 --- a/src/AI/jkBotForce.inc	2026-11-29 23:06:14.813295998 -0500
-+++ b/src/AI/jkBotForce.inc	2026-12-01 23:55:48.729914818 -0500
++++ b/src/AI/jkBotForce.inc	2026-12-02 02:27:51.899823794 -0500
 @@ -2,13 +2,22 @@
     Use ordinary inventory hotkeys: stock COGs own eligibility, cost and effects. */
  static int Bot_PowerKey(int bin)
@@ -6298,7 +6359,7 @@ diff -ruN a/src/AI/jkBotForce.inc b/src/AI/jkBotForce.inc
  { Bot_ForceControl(self,target,aimError,1); }
 diff -ruN a/src/AI/jkBotHearing.inc b/src/AI/jkBotHearing.inc
 --- a/src/AI/jkBotHearing.inc	2026-11-29 23:06:14.813306222 -0500
-+++ b/src/AI/jkBotHearing.inc	2026-12-01 23:55:48.731899831 -0500
++++ b/src/AI/jkBotHearing.inc	2026-12-02 02:27:51.900021532 -0500
 @@ -52,6 +52,8 @@
          if (mode>=SITH_SC_LWALKHARD && mode<=SITH_SC_LANDHURT) return BOT_HEARD_MOVE;
          if (mode>=SITH_SC_FIRE1 && mode<=SITH_SC_FIRE4) return BOT_HEARD_WEAPON;
@@ -6409,7 +6470,7 @@ diff -ruN a/src/AI/jkBotHearing.inc b/src/AI/jkBotHearing.inc
      return 1;
 diff -ruN a/src/AI/jkBotLily.inc b/src/AI/jkBotLily.inc
 --- a/src/AI/jkBotLily.inc	2026-11-29 23:06:14.815689085 -0500
-+++ b/src/AI/jkBotLily.inc	2026-12-01 23:55:48.729780713 -0500
++++ b/src/AI/jkBotLily.inc	2026-12-02 02:27:51.900079072 -0500
 @@ -187,23 +187,22 @@
  }
  static int Lily_FireAllowed(SithThing *self,int weapon)
@@ -6464,7 +6525,7 @@ diff -ruN a/src/AI/jkBotLily.inc b/src/AI/jkBotLily.inc
      }
 diff -ruN a/src/AI/jkBotLoadout.h b/src/AI/jkBotLoadout.h
 --- a/src/AI/jkBotLoadout.h	2026-11-29 23:06:14.805741324 -0500
-+++ b/src/AI/jkBotLoadout.h	2026-12-01 23:55:48.729833880 -0500
++++ b/src/AI/jkBotLoadout.h	2026-12-02 02:27:51.900175460 -0500
 @@ -1,6 +1,8 @@
  #ifndef _JKBOTLOADOUT_H
  #define _JKBOTLOADOUT_H
@@ -6718,8 +6779,8 @@ diff -ruN a/src/AI/jkBotLoadout.h b/src/AI/jkBotLoadout.h
  #endif
 diff -ruN a/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
 --- a/src/AI/jkBotMots.h	1969-12-31 19:00:00.000000000 -0500
-+++ b/src/AI/jkBotMots.h	2026-12-01 23:55:48.729334601 -0500
-@@ -0,0 +1,641 @@
++++ b/src/AI/jkBotMots.h	2026-12-02 02:27:51.900266654 -0500
+@@ -0,0 +1,643 @@
 +/* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT
 + *
 + * Mysteries of the Sith (Main_bMotsCompat) support for the ordinary-client bot.
@@ -6936,6 +6997,7 @@ diff -ruN a/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
 +        {"bryarpistol","bryp.3do",{JKBM_PK_WEAPON,JKBM_BLASTECH,JKBM_ENERGY,500.0f}},
 +        {"greedopistol","ggun.3do",{JKBM_PK_WEAPON,JKBM_BLASTECH,JKBM_ENERGY,500.0f}},
 +        {"strifle","strp.3do",{JKBM_PK_WEAPON,JKBM_STRIFLE,JKBM_ENERGY,500.0f}},
++        {"stbp","stpack.3do",{JKBM_PK_WEAPON,JKBM_STRIFLE,JKBM_ENERGY,500.0f}},
 +        {"scope","scpe.3do",{JKBM_PK_WEAPON,JKBM_SCOPE,JKBM_ENERGY,500.0f}},
 +        {"npscope","scpe.3do",{JKBM_PK_WEAPON,JKBM_SCOPE,JKBM_ENERGY,500.0f}},
 +        {"crossbow","bowp.3do",{JKBM_PK_WEAPON,JKBM_CROSSBOW,JKBM_POWER,500.0f}},
@@ -6959,6 +7021,7 @@ diff -ruN a/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
 +        {"fivepellets","cbnpk5.3do",{JKBM_PK_AMMO,JKBM_CARBPELLETS,0,20.0f}},
 +        {"onepellet","cbnpk1.3do",{JKBM_PK_AMMO,JKBM_CARBPELLETS,0,20.0f}},
 +        {"ewebammo","epack.3do",{JKBM_PK_AMMO,JKBM_EWEBROUNDS,0,800.0f}},
++        {"battery","battery.3do",{JKBM_PK_AMMO,JKBM_BATTERY,0,200.0f}},
 +        {"bactatank","bact.3do",{JKBM_PK_BACTA,JKBM_BACTA,0,5.0f}},
 +        {"healthpack","hepk.3do",{JKBM_PK_HEALTH,0,0,100.0f}},
 +        {"shieldrecharge","shld.3do",{JKBM_PK_SHIELD,JKBM_SHIELDS,0,200.0f}},
@@ -7363,8 +7426,8 @@ diff -ruN a/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
 +#endif /* _JKBOTMOTS_H */
 diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 --- a/src/AI/jkBotMots.inc	1969-12-31 19:00:00.000000000 -0500
-+++ b/src/AI/jkBotMots.inc	2026-12-01 23:55:48.730092439 -0500
-@@ -0,0 +1,1093 @@
++++ b/src/AI/jkBotMots.inc	2026-12-02 02:27:51.900613825 -0500
+@@ -0,0 +1,1116 @@
 +/* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT
 + *
 + * Runtime Mysteries of the Sith (Main_bMotsCompat) combat, Force, Personality
@@ -7484,8 +7547,13 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +    if (!self || !Bot_IsValidCombatWeapon(chosenBin,Main_bMotsCompat)) return 0;
 +    if (Main_bMotsCompat && chosenBin==JKBM_SCOPE &&
 +        sithInventory_GetInventory(self,JKBM_STRIFLE)<=0) return 0;
-+    int ord=sithInventory_SelectWeaponPrior(chosenBin);
-+    if (ord<1 || ord>20) ord=Main_bMotsCompat ? (chosenBin-120) : chosenBin;
++    int fistsBin=Main_bMotsCompat ? JKBM_FISTS : SITHBIN_FISTS;
++    int maxOrd=Main_bMotsCompat ? 20 : 10;
++    int basePrior=sithInventory_SelectWeaponPrior(fistsBin);
++    int prior=sithInventory_SelectWeaponPrior(chosenBin);
++    int ord=(prior>=0 && basePrior>=0) ? (prior-basePrior+1)
++                                       : (Main_bMotsCompat ? (chosenBin-120) : chosenBin);
++    if (ord<1 || ord>maxOrd) ord=Main_bMotsCompat ? (chosenBin-120) : chosenBin;
 +    int off=jkBotMots_SelectKeyOffset(ord);
 +    if (off<0) return 0;
 +    int key=INPUT_FUNC_SELECT1+off;
@@ -7497,16 +7565,10 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +    int cur=sithInventory_GetCurrentWeapon(self);
 +    if (cur==chosenBin) { mots.wantWeapon=0; return 0; }
 +    mots.wantWeapon=chosenBin;
-+    mots.wantWeaponUntil=bot.now+1.50f;
++    mots.wantWeaponUntil=bot.now+2.50f;
 +    if (bot.previous[key]) return 0;
 +    bot.keys[key]=1;
-+    int sib=jkBotMots_SiblingBin(chosenBin);
 +    mots.reTapAfter=bot.now+JKBM_RETAP_DELAY;
-+    if (sib>0 && cur!=sib && sithInventory_IsInventoryAvailable(self,sib) &&
-+        sithInventory_GetInventory(self,sib)>0) {
-+        if (bot.nextSelect>bot.now+JKBM_RETAP_DELAY)
-+            bot.nextSelect=bot.now+JKBM_RETAP_DELAY;
-+    }
 +    return 1;
 +}
 +
@@ -7911,6 +7973,14 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +    flex_t dz=target ? (self->position.z-target->position.z) : 0.0f;
 +    int selfFool=(nav.ktfy && Bot_MotsKtfyCarrier()==self);
 +    int targetOnEweb=target ? Bot_MotsOnEweb(target) : 0;
++    int hasNonExplosive=Bot_MotsHasWeapon(self,JKBM_SCOPE) ||
++                        Bot_MotsHasWeapon(self,JKBM_REPEATER) ||
++                        Bot_MotsHasWeapon(self,JKBM_CROSSBOW) ||
++                        Bot_MotsHasWeapon(self,JKBM_STRIFLE) ||
++                        Bot_MotsHasWeapon(self,JKBM_BLASTECH) ||
++                        Bot_MotsHasWeapon(self,JKBM_BRYAR) ||
++                        Bot_MotsHasWeapon(self,JKBM_SABER) ||
++                        (Bot_MotsHasWeapon(self,JKBM_CARBONITE) && (!target || distance<=1.85f));
 +
 +    for (unsigned ci=0;ci<sizeof(candidates)/sizeof(candidates[0]);ci++) {
 +        int w=candidates[ci];
@@ -7971,8 +8041,15 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +                if (target && distance<=1.45f && !Bot_MotsCarboniteImmune(target) &&
 +                    !(self->sector->flags&SITH_SECTOR_UNDERWATER)) {
 +                    score=prof.ambusher ? 97.0f : (selfFool ? 93.0f : 91.0f);
-+                } else if (!target && prof.ambusher) {
++                } else if (current==JKBM_CARBONITE && target && distance<=1.85f &&
++                           !Bot_MotsCarboniteImmune(target) &&
++                           !(self->sector->flags&SITH_SECTOR_UNDERWATER)) {
++                    score=88.0f;
++                } else if (!target && prof.ambusher && !(self->sector->flags&SITH_SECTOR_UNDERWATER)) {
 +                    score=62.0f;
++                } else if (!(self->sector->flags&SITH_SECTOR_UNDERWATER) &&
++                           (!target || !Bot_MotsCarboniteImmune(target))) {
++                    score=28.0f;
 +                } else {
 +                    score=-15.0f;
 +                }
@@ -7981,8 +8058,17 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +        if (w==JKBM_CONC || w==JKBM_RAIL || w==JKBM_SEEKER) {
 +            if (target) {
 +                BotGunShot shot=Bot_MotsChooseGunShot(self,target,w);
-+                if (shot.blast<0.0f || (!shot.beam && !Bot_GunSafe(self,target,&shot,0.02f)))
-+                    continue;
++                int safe=(shot.blast>=0.0f) && (shot.beam!=NULL || Bot_GunSafe(self,target,&shot,0.02f));
++                if (!safe) {
++                    int splashSelf=(shot.blast<0.0f) ||
++                        (shot.blast>0.0f && Bot_Distance(self->position,shot.aim)<=shot.blast+0.18f) ||
++                        Bot_ProtectedNear(self,shot.aim,Bot_Max(shot.blast,0.65f));
++                    int keep=BT_ON(HEAVY_HOLD) &&
++                        ((!splashSelf && (!sithCollision_HasLOS(self,target,0) || w==current)) ||
++                         (!hasNonExplosive && distance>0.35f));
++                    if (!keep) continue;
++                    if (splashSelf) score=35.0f;
++                }
 +            }
 +        }
 +        if (w==current && w!=JKBM_BRYAR) score+=6.0f;
@@ -7991,7 +8077,7 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +
 +    if (chosen && chosen!=current && bot.now>=bot.nextSelect) {
 +        if (Bot_RequestWeaponSelect(self,chosen))
-+            bot.nextSelect=bot.now+((mots.wantWeapon && jkBotMots_SiblingBin(chosen)>0) ? JKBM_RETAP_DELAY : 0.65f);
++            bot.nextSelect=bot.now+0.80f;
 +    }
 +    return current;
 +}
@@ -8460,7 +8546,7 @@ diff -ruN a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 +}
 diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 --- a/src/AI/jkBotNavigate.inc	2026-11-29 23:06:14.853576047 -0500
-+++ b/src/AI/jkBotNavigate.inc	2026-12-01 23:55:48.731166371 -0500
++++ b/src/AI/jkBotNavigate.inc	2026-12-02 02:27:51.900698820 -0500
 @@ -3,7 +3,7 @@
     upward stroke inside checked water clearance, including its lateral drift. */
  static void Bot_SwimUp(SithThing *self)
@@ -8498,7 +8584,29 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          /* Stock swimming thrusts along the view, twice as hard as the rise
             and sink keys. Look up or down a steep leg and push forward. */
          flex_t want=Bot_Clamp(atan2f(delta.z,Bot_Max(horizontal,0.02f))*BOT_DEG,-75.0f,75.0f);
-@@ -388,13 +389,48 @@
+@@ -361,8 +362,19 @@
+     /* Where the deck will be by the time the bot is over it. */
+     flex_t soon=below-nav.liftRate*0.15f;
+     int moving=still<0.2f, onLedge=(self->attach_flags&SITH_ATTACH_SURFACE)!=0;
+-    int go=moving ? soon>=0.02f && soon<=0.35f :
+-        still>=0.3f && below>=0.02f && below<=1.6f && (below<=1.0f || self->actorParams.health>=50);
++    int shaftHazard=0;
++#ifdef JKBOT_MOTS_ACTIVE
++    if (Main_bMotsCompat && thing->trackParams.aFrames && thing->trackParams.loadedFrames>=2) {
++        flex_t lowTop=Bot_Min(thing->trackParams.aFrames[0].pos.z,thing->trackParams.aFrames[1].pos.z)+lift->top;
++        shaftHazard=Bot_DropIsLethal(over,self->sector) ||
++            Bot_InLiftPit((rdVector3){over.x,over.y,lowTop});
++    }
++#endif
++    int go=shaftHazard
++        ? (moving ? (nav.liftRate>=-0.45f && soon>=0.01f && soon<=0.28f)
++                  : (still>=0.20f && below>=0.01f && below<=0.45f))
++        : (moving ? soon>=0.02f && soon<=0.35f :
++           still>=0.3f && below>=0.02f && below<=1.6f && (below<=1.0f || self->actorParams.health>=50));
+     Bot_Aim(self,over,0);
+     if (nav.hopUntil>bot.now) {
+         /* Committed; but not into the empty shaft once the deck has risen past. */
+@@ -388,13 +400,48 @@
      return 1;
  }
  
@@ -8550,7 +8658,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      rdVector3 eye=self->position, at={0,0,0}, spot={0,0,0};
      eye.x+=self->actorParams.eyeOffset.x; eye.y+=self->actorParams.eyeOffset.y; eye.z+=self->actorParams.eyeOffset.z;
      int best=-1;
-@@ -402,23 +438,122 @@
+@@ -402,23 +449,122 @@
          SithSurface *s=&bot.world->surfaces[lift->button[i]];
          rdVector3 c, n=s->surfaceInfo.face.normal;
          flex_t nh=Bot_Horizontal(n);
@@ -8680,7 +8788,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          fprintf(stderr,"BOT_LIFT name=%s t=%.2f event=press lift=%d button=%d riding=%d\n",bot.name,(double)bot.now,id-1,lift->button[best],riding);
          fflush(stderr);
      }
-@@ -505,51 +640,340 @@
+@@ -505,51 +651,340 @@
      return 1;
  }
  
@@ -9035,7 +9143,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      int shelfLeg=BT_ON(LIFT_HOP) && from>=0 && nav.liftForNode[from] && !nav.liftForNode[to] &&
          fabsf(bot.nodes[to].pos.z-bot.nodes[from].pos.z)>0.3f;
      if (shelfLeg && nav.shelfBackUntil<=bot.now) {
-@@ -569,15 +993,10 @@
+@@ -569,15 +1004,10 @@
              return 1;
          }
          if (riding) {
@@ -9051,7 +9159,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              if ((nav.liftRate>0.02f && dz>=-0.40f && dz<=0.19f) ||
                  (nav.liftRate< -0.02f && dz>=0.015f && dz<=0.42f)) {
                  nav.waitUntil=bot.now+0.4f;
-@@ -588,43 +1007,156 @@
+@@ -588,43 +1018,165 @@
                  if (dz>=-0.015f && dz<0.22f) { nav.ledgeTo=to+1; nav.ledgeUntil=bot.now+0.45f; }
                  return 1;
              }
@@ -9062,8 +9170,14 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +    int atFrame0=Bot_Distance(thing->position,thing->trackParams.aFrames[0].pos)<0.09f;
      int stuck=BT_ON(LIFT_CALL) && !atStop && still>=0.8f;
 -    /* lift_hop: off a ledge partway up the shaft. */
++    flex_t minHopDz=0.25f;
++#ifdef JKBOT_MOTS_ACTIVE
++    if (Main_bMotsCompat) minHopDz=0.15f;
++#endif
      if (!riding && BT_ON(LIFT_HOP) && from>=0 && !nav.liftForNode[from] && nav.liftForNode[to] &&
-         fabsf(bot.nodes[from].pos.z-bot.nodes[to].pos.z)>0.25f && Bot_LiftHop(self,lift,id,thing,from,to,still)) return 1;
+-        fabsf(bot.nodes[from].pos.z-bot.nodes[to].pos.z)>0.25f && Bot_LiftHop(self,lift,id,thing,from,to,still)) return 1;
++        fabsf(bot.nodes[from].pos.z-bot.nodes[to].pos.z)>minHopDz &&
++        Bot_LiftHop(self,lift,id,thing,from,to,still)) return 1;
      nav.hopUntil=0;
 +    int diagonal=Bot_Horizontal(Bot_Sub(thing->trackParams.aFrames[0].pos,thing->trackParams.aFrames[1].pos))>0.25f;
      if (riding) {
@@ -9189,7 +9303,11 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +        /* An enter-only lift (e.g. SPEEDER.COG) parked at the opposite stop with
 +           zero buttons/thresholds/plates cannot be called from here: abandon
 +           quickly instead of waiting 18s forever (only after Bot_BindLifts ran!). */
-+        if (nav.liftsBound && !atStop && still>=1.5f && !lift->buttons && !lift->thresholds && !lift->plates) {
++        flex_t uncallSec=1.5f;
++#ifdef JKBOT_MOTS_ACTIVE
++        if (Main_bMotsCompat || lift->autoCycle) uncallSec=8.0f;
++#endif
++        if (nav.liftsBound && !atStop && still>=uncallSec && !lift->buttons && !lift->thresholds && !lift->plates) {
 +            fprintf(stderr,"BOT_LIFT name=%s t=%.2f event=uncallable lift=%d node=%d\n",
 +                bot.name,(double)bot.now,id-1,to);
 +            fflush(stderr);
@@ -9224,7 +9342,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      return 1;
  }
  
-@@ -672,34 +1204,68 @@
+@@ -672,34 +1224,68 @@
     was aimed at: the next plan has to find another way up, or another goal. */
  static int Bot_JumpFailed(int from, int to)
  {
@@ -9306,7 +9424,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      const BotNode *aim=&bot.nodes[to];
      int struck=0;
      for (int i=0;i<bot.nNodes;i++) {
-@@ -707,8 +1273,8 @@
+@@ -707,8 +1293,8 @@
          if (Bot_Horizontal(d)<1.2f && fabsf(d.z)<0.35f) { Bot_AvoidNode(&bot.nodes[i],seconds); struck++; }
      }
      bot.tele.jumpMisses++;
@@ -9317,7 +9435,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      fflush(stderr);
      bot.goal=-1; bot.routeCount=bot.routePos=0; bot.nextPlan=0;
  }
-@@ -719,55 +1285,60 @@
+@@ -719,55 +1305,60 @@
      bot.axes[INPUT_FUNC_FORWARD]=bot.axes[INPUT_FUNC_SLIDE]=0;
      bot.keys[INPUT_FUNC_JUMP]=0;
      nav.forceJumpPending=1; nav.forceChargeUntil=bot.now+hold;
@@ -9396,7 +9514,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          if (Bot_StartForceJump(self,landing,flight,hold)) {
              bot.goal=-1; bot.routeCount=0; bot.nextPlan=0;
              return 1;
-@@ -815,16 +1386,17 @@
+@@ -815,16 +1406,17 @@
          rdVector3 leg=Bot_Sub(bot.nodes[b].pos,bot.nodes[a].pos);
          flex_t length=Bot_Horizontal(leg);
          if (mode==BOT_ROUTE_GATE) mode=BOT_ROUTE_WALK; /* an open field is walked */
@@ -9418,7 +9536,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
  static int Bot_BrakeAhead(SithThing *self,flex_t within)
  {
      flex_t total=Bot_Horizontal(Bot_Sub(bot.nodes[bot.route[bot.routePos]].pos,self->position));
-@@ -832,39 +1404,29 @@
+@@ -832,39 +1424,29 @@
          int a=bot.route[i-1], b=bot.route[i], mode=-1;
          for (int k=0;k<bot.nodes[a].nEdges;k++)
              if (bot.nodes[a].edges[k].to==b) { mode=bot.nodes[a].edges[k].drop; break; }
@@ -9473,7 +9591,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      if (nav.shelfBackUntil>bot.now && nav.shelfLift>0 && nav.shelfLift<=nav.liftCount) {
          SithThing *deck=Bot_NavThing(nav.lifts[nav.shelfLift-1].thing);
          if (deck && self->attachedThing==deck) {
-@@ -889,7 +1451,7 @@
+@@ -889,7 +1471,7 @@
                      const BotEdge *edge=&stop->edges[j]; const BotNode *next=&bot.nodes[edge->to];
                      flex_t dist=Bot_Horizontal(Bot_Sub(stop->pos,next->pos));
                      if (edge->drop==BOT_ROUTE_LIFT && !nav.liftForNode[edge->to] &&
@@ -9482,7 +9600,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
                          best=edge->to; nearest=dist;
                      }
                  }
-@@ -905,7 +1467,11 @@
+@@ -905,7 +1487,11 @@
          }
          if (self->attach_flags&SITH_ATTACH_SURFACE) nav.dismountUntil=0;
      }
@@ -9495,7 +9613,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) return;
      flex_t radius=Bot_Max(self->moveSize,0.025f);
      flex_t f=bot.axes[INPUT_FUNC_FORWARD], s=bot.axes[INPUT_FUNC_SLIDE]*BOT_STRAFE_GAIN;
-@@ -913,19 +1479,19 @@
+@@ -913,19 +1499,19 @@
      rdVector3 input={f*self->orient.lvec.x+s*self->orient.rvec.x,f*self->orient.lvec.y+s*self->orient.rvec.y,0};
      rdVector3 velocity=self->physicsParams.vel;
      flex_t speed=Bot_Horizontal(velocity), drag=self->physicsParams.surfDrag;
@@ -9520,7 +9638,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          rdVector3 pos=Bot_Sub(self->position,deck->position);
          flex_t margin=radius*0.55f;
          flex_t distances[4]={pos.x-lift->minX+margin,lift->maxX-pos.x+margin,
-@@ -934,73 +1500,297 @@
+@@ -934,73 +1520,319 @@
          for (int j=1;j<4;j++) if (distances[j]<distances[nearest]) nearest=j;
          rdVector3 dirs[4]={{-1,0,0},{1,0,0},{0,-1,0},{0,1,0}};
          if (distances[nearest]<0) {
@@ -9536,7 +9654,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +            if (!waitingThis && !lowDeck) {
 +                rdVector3 pitProbe={deck->position.x,deck->position.y,self->position.z+0.15f};
 +                rdVector3 pitFloor; SithSector *pitSec=NULL;
-+                if (Bot_Floor(pitProbe,self->sector,1.2f,&pitFloor,&pitSec) &&
++                if (!Bot_Floor(pitProbe,self->sector,1.2f,&pitFloor,&pitSec) ||
 +                    self->position.z-pitFloor.z>0.18f) recessedPit=1;
 +            }
 +            if (!waitingThis && !lowDeck && !recessedPit) continue;
@@ -9573,7 +9691,8 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 -        bot.routeMode==BOT_ROUTE_DROP || bot.routeMode==BOT_ROUTE_RUNJUMP ||
 -        bot.routeMode==BOT_ROUTE_WATER_ENTRY || bot.routeMode==BOT_ROUTE_WATER_EXIT) return;
 +        nav.hopUntil>bot.now || nav.liftStep || nav.deadDropUntil>bot.now || nav.crossingEntry ||
-+        bot.routeMode==BOT_ROUTE_LIFT || bot.routeMode==BOT_ROUTE_DROP || bot.routeMode==BOT_ROUTE_JUMP ||
++        (bot.routeMode==BOT_ROUTE_LIFT && (!Main_bMotsCompat || (self->attach_flags&(SITH_ATTACH_THING|SITH_ATTACH_THINGFACE)))) ||
++        bot.routeMode==BOT_ROUTE_DROP || bot.routeMode==BOT_ROUTE_JUMP ||
 +        bot.routeMode==BOT_ROUTE_RUNJUMP || bot.routeMode==BOT_ROUTE_WATER_ENTRY ||
 +        bot.routeMode==BOT_ROUTE_WATER_EXIT) return;
      rdVector3 pos=self->position, floor;
@@ -9634,16 +9753,32 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +            flex_t maxLook=0.32f;
 +            if (self->actorParams.extraSpeed>0.01f && drag>=1.0f)
 +                maxLook+=Bot_Min(0.42f,speed/drag*0.65f);
++            else if (Main_bMotsCompat && drag>=1.0f)
++                maxLook=Bot_Max(maxLook,0.26f+Bot_Min(0.38f,speed/drag*0.55f));
++            flex_t startLook=Main_bMotsCompat ? 0.16f : 0.26f;
++            flex_t lethalDist=0.0f;
 +            rdVector3 prevP=pos;
-+            for (flex_t d=0.26f;d<=maxLook+0.01f;d+=0.14f) {
++            for (flex_t d=startLook;d<=maxLook+0.01f;d+=0.12f) {
 +                flex_t probeD=Bot_Min(d,maxLook);
 +                rdVector3 fwdP={pos.x+moveRef.x/refLen*probeD,pos.y+moveRef.y/refLen*probeD,pos.z};
 +                if (!Bot_Clear(self,self->sector,prevP,fwdP,radius*0.65f,0)) break;
 +                if (Bot_DropIsLethal(fwdP,self->sector)) {
-+                    lethalAhead=1; nearLethal=1; narrowBeam=1; bot.keys[INPUT_FUNC_FAST]=0;
++                    lethalAhead=1; nearLethal=1; narrowBeam=1; lethalDist=probeD;
++                    bot.keys[INPUT_FUNC_FAST]=0;
 +                    break;
 +                }
 +                prevP=fwdP;
++            }
++            if (Main_bMotsCompat && lethalAhead && lethalDist<=0.28f && inLen>0.05f &&
++                Bot_Dot(input,moveRef)>0.0f) {
++                rdVector3 back={-moveRef.x/refLen,-moveRef.y/refLen,0};
++                if (speed>0.12f && Bot_Dot(velocity,moveRef)>0.05f) Bot_ThrustAxes(self,back,0);
++                else bot.axes[INPUT_FUNC_FORWARD]=bot.axes[INPUT_FUNC_SLIDE]=0;
++                f=bot.axes[INPUT_FUNC_FORWARD]; s=bot.axes[INPUT_FUNC_SLIDE]*BOT_STRAFE_GAIN;
++                if (f<0) f*=0.5f;
++                input=(rdVector3){f*self->orient.lvec.x+s*self->orient.rvec.x,
++                                  f*self->orient.lvec.y+s*self->orient.rvec.y,0};
++                inLen=Bot_Horizontal(input);
 +            }
 +        }
 +        if (!lethalAhead) {
@@ -9754,7 +9889,12 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +            d=Bot_Min(coast,d+0.045f);
 +            rdVector3 ahead={pos.x+dir.x*d,pos.y+dir.y*d,previous.z};
 +            if (!Bot_Clear(self,self->sector,previous,ahead,radius*0.8f,0)) { clearPath=0; break; }
-+            int noSafeFloor=!Bot_Floor(ahead,self->sector,dropLimit,&floor,&sector) ||
++            int haveAheadFloor=Bot_Floor(ahead,self->sector,dropLimit,&floor,&sector);
++#ifdef JKBOT_MOTS_ACTIVE
++            if (!haveAheadFloor && Main_bMotsCompat)
++                haveAheadFloor=Bot_DoorPocketBridge(ahead,self->sector,&floor,&sector);
++#endif
++            int noSafeFloor=!haveAheadFloor ||
 +                Bot_SectorLethalTrap(self,floor,sector);
 +            int unplannedWater=!noSafeFloor && !allowWater && sector && (sector->flags&SITH_SECTOR_UNDERWATER);
 +            /* Distinguish a real discontinuous cliff ledge (prevFloorZ - floor.z > 0.25f)
@@ -9843,7 +9983,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              return; /* Keep actual gun aim available through the ballistic coast. */
          }
      }
-@@ -1014,15 +1804,47 @@
+@@ -1014,15 +1846,47 @@
          if (Bot_ApproachShore(self,&bot.nodes[nav.diveBank])) return;
      }
      if (Bot_JoinMove(self)) return;
@@ -9892,7 +10032,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              return;
          }
          if (!self->attach_flags && bot.now>=nav.forceChargeUntil) {
-@@ -1032,14 +1854,22 @@
+@@ -1032,14 +1896,22 @@
              bot.axes[INPUT_FUNC_FORWARD]=bot.axes[INPUT_FUNC_SLIDE]=0;
              Bot_Aim(self,nav.jumpTarget,0); return;
          } else {
@@ -9920,7 +10060,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              Bot_NavDirectMove(self,nav.jumpTarget,0);
              return;
          }
-@@ -1047,7 +1877,6 @@
+@@ -1047,7 +1919,6 @@
      if (!Lily_Routing() && (bot.now>=bot.nextPlan || bot.goal<0 || bot.routePos>=bot.routeCount)) Bot_Plan(self);
      if (Bot_JoinMove(self)) return;
      if (bot.goal<0 || bot.routePos>=bot.routeCount) {
@@ -9928,7 +10068,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          bot.axes[INPUT_FUNC_TURN]=0.35f;
          if (self->sector->flags&SITH_SECTOR_UNDERWATER) bot.keys[INPUT_FUNC_JUMP]=1;
          return;
-@@ -1067,7 +1896,14 @@
+@@ -1067,7 +1938,14 @@
              rdVector3 objectiveDelta=Bot_Sub(nav.objectivePos,self->position);
              flex_t horizontal=Bot_Horizontal(objectiveDelta);
              flex_t stop=nav.objective==BOT_OBJECTIVE_ESCORT ? 0.65f : nav.objective==BOT_OBJECTIVE_DEFEND ? 0.35f : 0.04f;
@@ -9944,7 +10084,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
                  nav.waitUntil=bot.now+0.3f;
                  bot.axes[INPUT_FUNC_TURN]=nav.objective==BOT_OBJECTIVE_DEFEND ? 0.12f : 0;
                  return;
-@@ -1075,6 +1911,7 @@
+@@ -1075,6 +1953,7 @@
              if (horizontal<1.6f && fabsf(objectiveDelta.z)<0.4f &&
                  Bot_Clear(self,self->sector,self->position,nav.objectivePos,0.025f,1)) {
                  Bot_Aim(self,nav.objectivePos,0);
@@ -9952,7 +10092,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
                  Bot_Move(self,objectiveDelta,0);
                  return;
              }
-@@ -1115,14 +1952,99 @@
+@@ -1115,14 +1994,99 @@
          if (Bot_Walkable(&actual,node,&drop) && !drop) mode=BOT_ROUTE_WALK;
      }
      if (mode==BOT_ROUTE_GATE) {
@@ -10011,7 +10151,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +                        bot.nextSelect=bot.now+0.4f;
 +                    return;
 +                }
-+                if (!(bkind==2 && curWep==SITHBIN_CONCUSSION_RIFLE && Bot_ConcBeam())) return;
++                if (!(bkind==2 && Bot_IsConcussionWeapon(curWep) && Bot_ConcBeam())) return;
 +            }
 +            if (distCenter<=(wantSaber ? (horiz ? 0.65f : 0.48f) : 1.1f) && error<(horiz ? 35.0f : 20.0f)) {
 +                /* Jump-slash to reach overhead ceiling grates (e.g. JHS 1360/1276 at +0.51). */
@@ -10021,8 +10161,8 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +                /* Secondary saber heavy chop (FIRE2) reliably cuts recessed grates
 +                   (00_slashgrate.cog type==16); glass breaks on primary or saber
 +                   (use Concussion alt-beam FIRE2 if Concussion is the only gun). */
-+                int key=((bkind==1 && curWep==SITHBIN_LIGHTSABER) ||
-+                         (bkind==2 && curWep==SITHBIN_CONCUSSION_RIFLE && distCenter<1.35f)) ?
++                int key=((bkind==1 && Bot_IsSaberWeapon(curWep)) ||
++                         (bkind==2 && Bot_IsConcussionWeapon(curWep) && distCenter<1.35f)) ?
 +                    INPUT_FUNC_FIRE2 : INPUT_FUNC_FIRE1;
 +                if (!bot.previous[key]) {
 +                    bot.keys[key]=1;
@@ -10053,7 +10193,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      bot.routeMode=mode;
      if (mode==BOT_ROUTE_RUNJUMP && from>=0 && Bot_RunJumpMove(self,from,nodeIndex)) return;
      bot.routeAim=mode==BOT_ROUTE_JUMP || mode==BOT_ROUTE_FORCEJUMP || mode==BOT_ROUTE_WATER_EXIT;
-@@ -1178,6 +2100,21 @@
+@@ -1178,6 +2142,21 @@
      }
      if (Bot_EnterWater(self,node,mode,from)) return;
      if (mode==BOT_ROUTE_SWIM || mode==BOT_ROUTE_WATER_ENTRY || (self->sector->flags&SITH_SECTOR_UNDERWATER)) {
@@ -10075,7 +10215,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
          /* Dijkstra omits the start anchor. At a portal the actual swimmer
             may have to approach that anchor before the verified edge is clear. */
          if (mode==BOT_ROUTE_SWIM && from>=0 && (bot.nodes[from].sector->flags&SITH_SECTOR_UNDERWATER) &&
-@@ -1191,6 +2128,14 @@
+@@ -1191,6 +2170,14 @@
          if (shore && span>0.16f) swimProbe=Bot_Mix(self->position,node->pos,0.16f/span);
          if (mode==BOT_ROUTE_SWIM &&
              !Bot_WaterClear(self->sector,self->position,swimProbe,self->moveSize)) {
@@ -10090,7 +10230,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              /* During a surface hop the next stroke can clip the lip while
                 falling in dry air. Keep the selected bank until landing or
                 reentry instead of marking it unreachable for this one frame. */
-@@ -1204,6 +2149,15 @@
+@@ -1204,6 +2191,15 @@
                  Bot_NavDirectMove(self,bot.nodes[from].pos,1);
                  return;
              }
@@ -10106,7 +10246,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              Bot_AvoidNode(node,5); bot.goal=-1; bot.routeCount=0; bot.nextPlan=0;
              return;
          }
-@@ -1212,27 +2166,42 @@
+@@ -1212,27 +2208,42 @@
              mode!=BOT_ROUTE_SWIM && mode!=BOT_ROUTE_WATER_ENTRY && mode!=BOT_ROUTE_WATER_EXIT) {
              /* Slipped in on a leg meant for dry ground. A surface hop toward
                 its ledge only splashes back; set the leg aside and let the
@@ -10163,7 +10303,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      if (mode==BOT_ROUTE_FORCEJUMP && BT_ON(FJUMP_STANDSTILL) && from>=0 && from!=nodeIndex &&
          (self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE)) && bot.now>=bot.nextJump) {
          /* fjump_standstill: the leg was checked from its launch node, and a
-@@ -1266,16 +2235,33 @@
+@@ -1266,16 +2277,33 @@
              return;
          }
      }
@@ -10200,7 +10340,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
              return;
          }
          if (!bot.forceEnabled || sithInventory_GetInventory(self,SITHBIN_FORCEMANA)<20) {
-@@ -1287,22 +2273,91 @@
+@@ -1287,22 +2315,91 @@
          actual.pos=self->position; actual.sector=self->sector;
          flex_t duration;
          flex_t horizontal=Bot_Horizontal(d);
@@ -10304,7 +10444,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
      }
      if (BT_ON(LEG_AXIS) && mode==BOT_ROUTE_WALK && from>=0 && from!=nodeIndex && self->attach_flags) {
          /* leg_axis: from a few hundredths off a leg's line, the straight way
-@@ -1321,7 +2376,7 @@
+@@ -1321,7 +2418,7 @@
                 way and the slant must suit the whole body as well. */
              int squaring=BT_ON(LEG_SQUARE) && nav.squareNode==nodeIndex+1 && bot.now<nav.squareUntil;
              if (fabsf(off)>0.015f && fabsf(off)<0.3f && along>-0.3f && along<length &&
@@ -10313,7 +10453,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
                  flex_t ahead=Bot_Clamp(along,0,length)+0.04f;
                  rdVector3 onto={a.x+ux*ahead-self->position.x,a.y+uy*ahead-self->position.y,0};
                  flex_t step=Bot_Horizontal(onto);
-@@ -1330,8 +2385,12 @@
+@@ -1330,8 +2427,12 @@
                     meets the jamb too; step square onto the line, and keep
                     at it until the body is clear of the jamb. */
                  rdVector3 square={off*uy,-off*ux,0}, across={square.x/fabsf(off),square.y/fabsf(off),0};
@@ -10328,7 +10468,7 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
                  } else if (BT_ON(LEG_SQUARE) && Bot_SafeDirection(self,across,0,fabsf(off),&blocked)) {
                      d=square; bot.moveRun=bot.moveBoost=0; bot.tele.legAxis+=bot.frameDt; bot.tele.legSquare+=bot.frameDt;
                      nav.squareNode=nodeIndex+1; nav.squareUntil=bot.now+1.0f;
-@@ -1339,5 +2398,29 @@
+@@ -1339,5 +2440,98 @@
              }
          }
      }
@@ -10358,9 +10498,78 @@ diff -ruN a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 +    }
      Bot_Move(self,d,mode==BOT_ROUTE_DROP && self->actorParams.health>=30);
  }
++
++#ifdef JKBOT_MOTS_ACTIVE
++/* Steer cleanly out of MotS upward SITH_SECTOR_USETHRUST airlifts (mdm02_freezer
++   122/171, mdm17_bespin 167/197, mdm08_cargo 66, k5 12, k2 318), grabbing any
++   uncollected sky-cap pickup first and gliding onto the upper dry mezzanine. */
++static void Bot_ThrustColumnMove(SithThing *self, int inCombat)
++{
++    SithSector *thrustSec=NULL;
++    if (!self || !Bot_InUpwardThrustColumn(self,&thrustSec) || !thrustSec) return;
++    int exitNode=-1;
++    if (bot.followingRoute && bot.routePos<bot.routeCount) {
++        for (int r=bot.routePos;r<bot.routeCount;r++) {
++            int ni=bot.route[r];
++            if (ni<0 || ni>=bot.nNodes) continue;
++            BotNode *n=&bot.nodes[ni];
++            if (n->item>=0) {
++                SithThing *it=Bot_NavThing(n->item);
++                if (it && !(it->flags&(SITH_TF_DISABLED|SITH_TF_DESTROYED)) &&
++                    Bot_Horizontal(Bot_Sub(n->pos,thrustSec->center))<=0.85f) {
++                    exitNode=ni; break;
++                }
++            }
++            if (n->sector && !(n->sector->flags&(SITH_SECTOR_USETHRUST|SITH_SECTOR_UNDERWATER)) &&
++                n->pos.z>=thrustSec->center.z-0.15f) {
++                exitNode=ni; break;
++            }
++        }
++    }
++    if (exitNode<0) {
++        flex_t bestScore=1e20f;
++        for (int i=0;i<bot.nNodes;i++) {
++            BotNode *n=&bot.nodes[i];
++            if (nav.liftForNode[i] || !n->sector ||
++                (n->sector->flags&(SITH_SECTOR_USETHRUST|SITH_SECTOR_UNDERWATER))) continue;
++            if (n->pos.z<thrustSec->center.z-0.15f) continue;
++            flex_t hd=Bot_Horizontal(Bot_Sub(n->pos,self->position));
++            if (hd<0.16f || hd>2.25f) continue;
++            rdVector3 colHi={self->position.x,self->position.y,n->pos.z+0.05f};
++            SithSector *colSec=Bot_SectorAt(&colHi,thrustSec);
++            if (!colSec || !Bot_Clear(self,colSec,colHi,n->pos,0.04f,1)) continue;
++            flex_t score=hd+0.4f*fabsf(self->position.z-n->pos.z);
++            if (score<bestScore) { bestScore=score; exitNode=i; }
++        }
++    }
++    if (exitNode<0) return;
++    rdVector3 target=bot.nodes[exitNode].pos;
++    rdVector3 dir=Bot_Sub(target,self->position); dir.z=0;
++    flex_t dh=Bot_Horizontal(dir);
++    if (dh<0.02f) return;
++    dir.x/=dh; dir.y/=dh;
++    rdVector3 probe={self->position.x+dir.x*0.38f,self->position.y+dir.y*0.38f,self->position.z};
++    if (!Bot_Clear(self,self->sector,self->position,probe,self->collideSize*0.75f,0)) {
++        if (self->position.z>target.z+0.12f) bot.keys[INPUT_FUNC_DUCK]=1;
++        for (int k=1;k<=4;k++) for (int sg=-1;sg<=1;sg+=2) {
++            flex_t a=(flex_t)(sg*k)*(flex_t)(M_PI/6.0);
++            rdVector3 alt={dir.x*cosf(a)-dir.y*sinf(a),dir.x*sinf(a)+dir.y*cosf(a),0};
++            rdVector3 ap={self->position.x+alt.x*0.38f,self->position.y+alt.y*0.38f,self->position.z};
++            if (Bot_Clear(self,self->sector,self->position,ap,self->collideSize*0.75f,0)) {
++                dir=alt; k=5; break;
++            }
++        }
++    }
++    if (!inCombat) {
++        bot.routeAim=1;
++        Bot_Aim(self,(rdVector3){target.x,target.y,self->position.z},0);
++    }
++    Bot_ThrustAxes(self,dir,1);
++}
++#endif
 diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
---- a/src/AI/jkBotNavigation.inc	2026-12-01 23:55:48.665490156 -0500
-+++ b/src/AI/jkBotNavigation.inc	2026-12-01 23:55:48.731420448 -0500
+--- a/src/AI/jkBotNavigation.inc	2026-12-02 02:27:51.827788577 -0500
++++ b/src/AI/jkBotNavigation.inc	2026-12-02 02:27:51.900854147 -0500
 @@ -10,16 +10,25 @@
  #include "Primitives/rdModel3.h"
  
@@ -10396,7 +10605,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 -    int buttons, button[5], thresholds, threshold[3];
 +       buttons to press, threshold adjoins to cross, and floor pressure plates. */
 +    int buttons, button[8], thresholds, threshold[4], plates, plate[4];
-+    int noCall[2]; flex_t failUntil[2];
++    int noCall[2], autoCycle; flex_t failUntil[2];
  } BotLift;
  typedef struct BotTeamEntry { int team, node; rdVector3 inside; SithSector *sector; } BotTeamEntry;
 +typedef struct BotSpawnPoint { rdVector3 pos; SithSector *sector; int index, team; } BotSpawnPoint;
@@ -10719,7 +10928,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      flex_t reach=self->moveSize+item->collideSize;
      if (Bot_Distance(node->pos,item->position)>reach-0.002f) return 0;
      return Bot_Distance(self->position,item->position)>=reach || !sithCollision_HasLOS(self,item,0);
-@@ -729,14 +888,55 @@
+@@ -729,16 +888,129 @@
      }
  }
  
@@ -10738,6 +10947,76 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +    for (int i=0;i<nav.liftCount;i++) if (nav.lifts[i].thing==idx) return 1;
 +    return 0;
 +}
++
++#ifdef JKBOT_MOTS_ACTIVE
++static int Bot_IsFallDeathLiftSector(const SithSector *sec, flex_t z)
++{
++    if (!sec || !(sec->flags&SITH_SECTOR_FALLDEATH) || (sec->flags&SITH_SECTOR_NOACTORENTER)) return 0;
++    for (int i=0;i<nav.liftCount;i++) {
++        const BotLift *lift=&nav.lifts[i];
++        const BotNode *n0=&bot.nodes[lift->node[0]], *n1=&bot.nodes[lift->node[1]];
++        SithThing *t=Bot_NavThing(lift->thing);
++        if (n0->sector==sec || n1->sector==sec || (t && t->sector==sec)) {
++            flex_t minZ=Bot_Min(n0->pos.z,n1->pos.z);
++            if (z>=minZ-0.35f) return 1;
++        }
++    }
++    return 0;
++}
++
++/* MotS clamshell doors (10x10door on mdm02_freezer/mdm17_bespin, 09_octdoor on
++   mdm07_vaporator) sit in thin 2-portal sectors with -0.36..-1.10u recessed floor
++   pockets bridged by the bottom door leaf at frame 1. */
++static int Bot_DoorPocketBridge(rdVector3 probe, SithSector *hint,
++                                rdVector3 *standingOut, SithSector **sectorOut)
++{
++    if (!Main_bMotsCompat || !bot.world || !bot.world->aThings || !bot.world->surfaces) return 0;
++    SithSector *sec=Bot_SectorAt(&probe,hint);
++    if (!sec || !Bot_SectorSafe(sec) || (sec->flags&SITH_SECTOR_UNDERWATER)) return 0;
++    int hasVertDoor=0, nThings=Bot_ThingCount();
++    for (int i=0;i<nThings;i++) {
++        SithThing *t=&bot.world->aThings[i];
++        if (t->sector!=sec || t->type!=SITH_THING_COG || t->moveType!=SITH_MT_PATH ||
++            (t->flags&(SITH_TF_DISABLED|SITH_TF_DESTROYED)) ||
++            t->trackParams.loadedFrames!=2 || !t->trackParams.aFrames || Bot_IsLiftThing(t))
++            continue;
++        if (fabsf(t->trackParams.aFrames[1].pos.z-t->trackParams.aFrames[0].pos.z)>0.15f) {
++            hasVertDoor=1; break;
++        }
++    }
++    if (!hasVertDoor) return 0;
++    int moveAdjoins=0;
++    flex_t bestZ=0.0f, bestDz=1e9f;
++    for (int si=0;si<bot.world->numSurfaces;si++) {
++        SithSurface *s=&bot.world->surfaces[si];
++        if (s->pSector!=sec || !s->pAdjoin ||
++            !(s->pAdjoin->flags&SITHSURF_ADJOIN_ALLOW_MOVEMENT) ||
++            (s->pAdjoin->flags&SITHSURF_ADJOIN_ALLOW_AI_ONLY)) continue;
++        rdVector3 n=s->surfaceInfo.face.normal, c;
++        flex_t nh=Bot_Horizontal(n);
++        if (nh<0.75f || !Bot_FaceCenter(s,&c)) continue;
++        moveAdjoins++;
++        if (moveAdjoins>4) return 0;
++        rdVector3 probes[2]={
++            {probe.x-n.x/nh*0.18f,probe.y-n.y/nh*0.18f,probe.z+0.08f},
++            {c.x-n.x/nh*0.16f,c.y-n.y/nh*0.16f,probe.z+0.08f}
++        };
++        for (int pi=0;pi<2;pi++) {
++            rdVector3 nbFloor; SithSector *nbSec=NULL;
++            if (Bot_Floor(probes[pi],s->pAdjoin->sector,0.55f,&nbFloor,&nbSec) &&
++                nbSec!=sec && !(nbSec->flags&SITH_SECTOR_UNDERWATER)) {
++                flex_t dz=fabsf(nbFloor.z-probe.z);
++                if (dz<bestDz && dz<=0.32f) { bestDz=dz; bestZ=nbFloor.z; }
++                break;
++            }
++        }
++    }
++    if (moveAdjoins<2 || bestDz>0.32f) return 0;
++    if (standingOut) *standingOut=(rdVector3){probe.x,probe.y,bestZ};
++    if (sectorOut) *sectorOut=sec;
++    return 1;
++}
++#endif
 +
 +static int Bot_InLiftPit(rdVector3 pos)
 +{
@@ -10776,9 +11055,14 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +        int named=strstr(name,"lift") || strstr(name,"elev") || strstr(name,"platform");
 +        if (!named && !((thing->flags&SITH_TF_STANDABLE) && Bot_CogElevatorThing(i))) continue;
          SithPathFrame *frames=thing->trackParams.aFrames;
-         if (Bot_Distance(frames[0].rot,frames[1].rot)>0.1f) continue;
+-        if (Bot_Distance(frames[0].rot,frames[1].rot)>0.1f) continue;
++        if (Main_bMotsCompat
++            ? (fabsf(frames[0].rot.x-frames[1].rot.x)>2.0f || fabsf(frames[0].rot.z-frames[1].rot.z)>2.0f)
++            : (Bot_Distance(frames[0].rot,frames[1].rot)>0.1f)) continue;
          rdModel3 *model=thing->renderData.model3;
-@@ -754,12 +954,19 @@
+         if (!model->numGeos || !model->aGeos[0].aMeshes) continue;
+         flex_t top=-1e20f, bottom=1e20f, minX=1e20f, maxX=-1e20f, minY=1e20f, maxY=-1e20f;
+@@ -754,12 +1026,22 @@
                  minY=Bot_Min(minY,y); maxY=Bot_Max(maxY,y);
              }
          }
@@ -10794,7 +11078,10 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +            for (unsigned w=0;w<sizeof(zWiggle)/sizeof(zWiggle[0]) && !ok;w++) {
 +                rdVector3 cand=frames[k].pos; cand.z+=top+BOT_FOOT_HEIGHT+zWiggle[w];
 +                SithSector *sec=Bot_SectorAt(&cand,thing->sector);
-+                if (Bot_SectorSafe(sec) && sithIntersect_IsSphereInSector(&cand,0.03f,sec)) {
++                int secOk=Bot_SectorSafe(sec) ||
++                    (Main_bMotsCompat && sec && (thing->flags&SITH_TF_STANDABLE) &&
++                     (sec->flags&SITH_SECTOR_FALLDEATH) && !(sec->flags&SITH_SECTOR_NOACTORENTER));
++                if (secOk && sithIntersect_IsSphereInSector(&cand,0.03f,sec)) {
 +                    deck[k]=cand; sector[k]=sec; ok=1;
 +                }
 +            }
@@ -10802,7 +11089,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          }
          if (!valid || bot.nNodes+2>BOT_NODES) continue;
          int liftIndex=nav.liftCount++;
-@@ -775,6 +982,278 @@
+@@ -775,6 +1057,336 @@
      }
  }
  
@@ -10869,6 +11156,64 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +        fflush(stderr);
 +    }
 +}
++
++#ifdef JKBOT_MOTS_ACTIVE
++/* Connect MotS upward SITH_SECTOR_USETHRUST airlifts (mdm02_freezer 122/171,
++   mdm17_bespin 167/197, mdm08_cargo 66, k5 12, k2 318) from lower entry floors
++   to upper rim floors and any sky-cap pickups. */
++static void Bot_InjectThrustEdges(void)
++{
++    if (!Main_bMotsCompat || !bot.world) return;
++    for (int si=0;si<bot.world->numSectors;si++) {
++        SithSector *ts=&bot.world->aSectors[si];
++        if (!Bot_SectorSafe(ts) || !(ts->flags&SITH_SECTOR_USETHRUST) || ts->thrust.z<=0.5f) continue;
++        int entries[16], nEntries=0;
++        for (int i=0;i<bot.nNodes && nEntries<16;i++) {
++            BotNode *a=&bot.nodes[i];
++            if (nav.liftForNode[i] || !a->sector || (a->sector->flags&SITH_SECTOR_UNDERWATER)) continue;
++            flex_t hd=Bot_Horizontal(Bot_Sub(a->pos,ts->center));
++            if (a->sector==ts || (hd<=1.20f && a->pos.z<=ts->center.z+0.25f)) {
++                rdVector3 inCol={ts->center.x,ts->center.y,a->pos.z+0.06f};
++                if (a->sector==ts || Bot_Clear(NULL,a->sector,a->pos,inCol,0.04f,1))
++                    entries[nEntries++]=i;
++            }
++        }
++        if (!nEntries) continue;
++        int exits[24], nExits=0;
++        for (int j=0;j<bot.nNodes && nExits<24;j++) {
++            BotNode *b=&bot.nodes[j];
++            if (nav.liftForNode[j] || !b->sector || (b->sector->flags&SITH_SECTOR_UNDERWATER)) continue;
++            flex_t hd=Bot_Horizontal(Bot_Sub(b->pos,ts->center));
++            if (hd>1.95f || b->pos.z<=bot.nodes[entries[0]].pos.z+0.25f) continue;
++            int inCap=(b->item>=0 && hd<=0.85f);
++            if (!inCap && (b->sector->flags&SITH_SECTOR_USETHRUST)) continue;
++            rdVector3 colHi={ts->center.x,ts->center.y,b->pos.z+0.05f};
++            SithSector *colSec=Bot_SectorAt(&colHi,ts);
++            if (!inCap && (!colSec || !Bot_Clear(NULL,colSec,colHi,b->pos,0.04f,1))) continue;
++            exits[nExits++]=j;
++        }
++        for (int ei=0;ei<nEntries;ei++) {
++            int from=entries[ei];
++            for (int xj=0;xj<nExits;xj++) {
++                int to=exits[xj];
++                if (from!=to && bot.nodes[to].pos.z>bot.nodes[from].pos.z+0.25f)
++                    Bot_AddEdge(from,to,BOT_ROUTE_JUMP);
++            }
++        }
++        /* Link any sky-cap pickup node inside the airlift top out onto upper dry rims. */
++        for (int ci=0;ci<nExits;ci++) {
++            int cap=exits[ci];
++            if (bot.nodes[cap].item<0) continue;
++            for (int xj=0;xj<nExits;xj++) {
++                int rim=exits[xj];
++                if (cap!=rim && bot.nodes[rim].item<0 &&
++                    !(bot.nodes[rim].sector->flags&SITH_SECTOR_USETHRUST))
++                    Bot_AddEdge(cap,rim,BOT_ROUTE_DROP);
++            }
++        }
++    }
++}
++#endif
 +
 +static void Bot_AddDeckNodes(void)
 +{
@@ -11081,7 +11426,17 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
  static void Bot_BuildNodes(SithThing *self)
  {
      memset(&nav,0,sizeof(nav)); nav.lastGoal=-1; nav.objectiveRouteNode=-1; nav.selectedEntry=-1;
-@@ -808,6 +1287,7 @@
+@@ -791,6 +1403,9 @@
+     /* Preserve authored spawn and pickup locations before generic geometry. */
+     for (int i=0;i<Bot_ThingCount();i++) {
+         SithThing *t=&bot.world->aThings[i];
++        if (Main_bMotsCompat && t->type==SITH_THING_ITEM &&
++            (t->flags&0x10u) && Bot_NameIs(Bot_ItemName(t),"mdm02switch0"))
++            continue;
+         if (t->type==SITH_THING_PLAYER || (t->type==SITH_THING_ITEM && !(t->itemParams.flags&SITH_ITEM_BACKPACK))) {
+             int node=Bot_AddNode(t->position,t->sector,t->type==SITH_THING_ITEM ? i : -1,1.1f);
+             if (t->type==SITH_THING_ITEM) {
+@@ -808,6 +1423,7 @@
      }
      Bot_AddTeamEntries();
      Bot_AddLiftNodes();
@@ -11089,7 +11444,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      /* Put a representative floor node in every safe sector before spending
         capacity on detail. This avoids starving later sectors in c3/m5. */
      for (int i=0;i<bot.world->numSectors;i++) {
-@@ -815,6 +1295,19 @@
+@@ -815,6 +1431,22 @@
          if (!Bot_SectorSafe(sector)) continue;
          Bot_AddNode(sector->center,sector,-1,8.0f);
      }
@@ -11102,14 +11457,17 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +        if (have) continue;
 +        rdVector3 p=sector->center;
 +        for (int step=0;step<80;step++) {
-+            if (Bot_AddRawNode(p,sector,-1)>=0) break;
++            int added=(Main_bMotsCompat && !(sector->flags&SITH_SECTOR_UNDERWATER))
++                ? Bot_AddNode(p,sector,-1,8.0f)
++                : Bot_AddRawNode(p,sector,-1);
++            if (added>=0) break;
 +            p.z-=0.5f;
 +        }
 +    }
      /* Door things are absent from static graph construction. Live movement
         still collides with them and presses ordinary ACTIVATE. */
      for (int i=0;i<bot.world->numSurfaces && bot.nNodes<BOT_NODES;i++) {
-@@ -838,8 +1331,14 @@
+@@ -838,8 +1470,15 @@
                  Bot_AddNode(Bot_Mix(p,near,part*1.25f/span),s->pSector,-1,0.5f);
          }
      }
@@ -11119,6 +11477,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +    Bot_InjectShaftEdges();
 +    Bot_InitSpawnPoints();
 +#ifdef JKBOT_MOTS_ACTIVE
++    Bot_InjectThrustEdges();
 +    Bot_MotsBindKtfy();
 +#endif
 +    fprintf(stderr,"BOT_NAV nodes=%d map=%s name=%s item_nodes=%d missing_item_nodes=%d truncated=%d ctf=%d lifts=%d spawns=%d\n",
@@ -11126,7 +11485,21 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      fflush(stderr);
  }
  
-@@ -910,14 +1409,9 @@
+@@ -884,7 +1523,12 @@
+         rdVector3 sample=Bot_Mix(from,to,(crossing[i-1]+crossing[i])/(2.0f*length)),floor;
+         SithSector *support=NULL;
+         sample.z+=0.02f;
+-        if (!Bot_Floor(sample,hint,BOT_MAX_DROP+0.3f,&floor,&support)) return 0;
++        int okFloor=Bot_Floor(sample,hint,BOT_MAX_DROP+0.3f,&floor,&support);
++#ifdef JKBOT_MOTS_ACTIVE
++        if (!okFloor && Main_bMotsCompat)
++            okFloor=Bot_DoorPocketBridge(sample,hint,&floor,&support);
++#endif
++        if (!okFloor) return 0;
+         rdVector3 above=floor; above.z+=0.010f;
+         /* Use the collision engine, not a sector-plane containment test:
+            a valid body can span an open portal into the adjoining sector. */
+@@ -910,14 +1554,9 @@
      if (climbing && delta.z>1.15f*length) return 0;
      rdVector3 sweepA=a->pos, sweepB=b->pos;
      if (dropping) sweepB.z=sweepA.z;
@@ -11141,7 +11514,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          if (!Bot_Clear(NULL,a->sector,a->pos,raisedA,0.058f,1) ||
              !Bot_Clear(NULL,b->sector,b->pos,raisedB,0.058f,1) ||
              !Bot_Clear(NULL,a->sector,raisedA,raisedB,0.058f,1)) return 0;
-@@ -926,10 +1420,12 @@
+@@ -926,10 +1565,17 @@
      int steps=(int)ceilf(length/(climbing ? 0.075f : 0.22f));
      for (int i=1;i<=steps;i++) {
          rdVector3 p=Bot_Mix(a->pos,b->pos,(flex_t)i/(flex_t)steps), floor;
@@ -11151,12 +11524,17 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 -        if (!Bot_Floor(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,&floor,&floorSector)) return 0;
 +        /* Match the engine's grounded-player ray on uphill inclines so
 +           non-floor collision chutes (e.g. JHS 124->58) are rejected. */
-+        if (!Bot_FloorWithFlags(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,
-+                                &floor,&floorSector,(climbing || delta.z>0.015f) ? RAYCAST_10 : 0)) return 0;
++        int okSpanFloor=Bot_FloorWithFlags(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,
++                                           &floor,&floorSector,(climbing || delta.z>0.015f) ? RAYCAST_10 : 0);
++#ifdef JKBOT_MOTS_ACTIVE
++        if (!okSpanFloor && Main_bMotsCompat && !climbing)
++            okSpanFloor=Bot_DoorPocketBridge(p,hint,&floor,&floorSector);
++#endif
++        if (!okSpanFloor) return 0;
          if (climbing) {
              flex_t expected=a->pos.z+delta.z*(flex_t)i/(flex_t)steps;
              if (fabsf(floor.z-expected)>0.035f ||
-@@ -944,30 +1440,89 @@
+@@ -944,30 +1590,99 @@
      return 1;
  }
  
@@ -11178,7 +11556,12 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +        rdVector3 p=Bot_Mix(a->pos,b->pos,(flex_t)i/(flex_t)steps), floor;
 +        p.z=Bot_Max(previousZ,p.z)+0.02f;
 +        SithSector *floorSector;
-+        if (!Bot_FloorWithFlags(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,&floor,&floorSector,rayFlags)) return 0;
++        int okStepFloor=Bot_FloorWithFlags(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,&floor,&floorSector,rayFlags);
++#ifdef JKBOT_MOTS_ACTIVE
++        if (!okStepFloor && Main_bMotsCompat && delta.z<=0.015f)
++            okStepFloor=Bot_DoorPocketBridge(p,hint,&floor,&floorSector);
++#endif
++        if (!okStepFloor) return 0;
 +        if (floor.z-previousZ>BOT_STEP_UP || previousZ-floor.z>BOT_MAX_DROP) return 0;
 +        { rdVector3 head={floor.x,floor.y,floor.z+0.055f};
 +          if (!Bot_Clear(NULL,floorSector,floor,head,0.02f,1)) return 0; }
@@ -11192,7 +11575,12 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 +    {
 +        rdVector3 p=b->pos, floor; SithSector *floorSector;
 +        p.z=Bot_Max(previousZ,p.z)+0.02f;
-+        if (!Bot_FloorWithFlags(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,&floor,&floorSector,rayFlags)) return 0;
++        int okEndFloor=Bot_FloorWithFlags(p,hint,dropping ? BOT_MAX_DROP+0.3f : 0.52f,&floor,&floorSector,rayFlags);
++#ifdef JKBOT_MOTS_ACTIVE
++        if (!okEndFloor && Main_bMotsCompat && delta.z<=0.015f)
++            okEndFloor=Bot_DoorPocketBridge(p,hint,&floor,&floorSector);
++#endif
++        if (!okEndFloor) return 0;
 +        if (floor.z-previousZ>BOT_STEP_UP || previousZ-floor.z>BOT_MAX_DROP) return 0;
 +        if (fabsf(floor.z-b->pos.z)>0.2f) return 0;
 +    }
@@ -11251,7 +11639,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          if (!force) {
              if (!Bot_Clear(NULL,sector,previous,next,0.055f,1)) return 0;
          } else {
-@@ -977,13 +1532,126 @@
+@@ -977,13 +1692,126 @@
          }
          sector=Bot_SectorAt(&next,sector);
          if (!Bot_SectorSafe(sector)) return 0;
@@ -11379,7 +11767,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
  
  /* Dry Force jumps release from a standstill. At full charge, integrate the
     stock free-air drag, gravity and repeatedly scaled forward thrust at the
-@@ -999,7 +1667,7 @@
+@@ -999,7 +1827,7 @@
      const int unsafe=SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY;
      /* fjump_standstill also checks level and slightly lower landings this way. */
      flex_t lowest=BT_ON(FJUMP_STANDSTILL) ? -0.18f : 0.0f;
@@ -11388,7 +11776,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          !Bot_SectorSafe(a->sector) || !Bot_SectorSafe(b->sector) ||
          ((a->sector->flags|b->sector->flags)&unsafe)) return 0;
      flex_t dt=bot.physicsStep,control=Bot_Max(dt,bot.frameDt);
-@@ -1037,16 +1705,43 @@
+@@ -1037,16 +1865,43 @@
          along+=speed*step;
          pos.x=a->pos.x+along*directionX; pos.y=a->pos.y+along*directionY; pos.z+=vz*step;
          if (!lands && i%3!=2) continue;
@@ -11437,7 +11825,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              *seconds=t+step; return 1;
          }
      }
-@@ -1064,9 +1759,9 @@
+@@ -1064,9 +1919,9 @@
             so the leg is flown from a standstill on air thrust. The arcs
             below assume running speed through the air: they passed legs the
             bot then fell short of, into the wall under the ledge. */
@@ -11450,7 +11838,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              if (Bot_FullForceJump(a,b,charges[i],duration)) { *hold=charges[i]; return 1; }
          }
          return 0;
-@@ -1124,12 +1819,40 @@
+@@ -1124,12 +1979,40 @@
  #include "AI/jkBotWaterExit.inc"
  
  
@@ -11491,7 +11879,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          /* Evaluate the checked descent or bank jump before considering a
             direct movement edge across a nearly level shoreline. */
          if ((a->sector->flags & b->sector->flags & SITH_SECTOR_UNDERWATER)!=0) {
-@@ -1152,7 +1875,7 @@
+@@ -1152,7 +2035,7 @@
          if (!Bot_WaterSurface(a,radius,&surface) ||
              !Bot_Floor(b->pos,b->sector,BOT_FOOT_HEIGHT+0.04f,&floor,&support) ||
              support!=b->sector || fabsf(floor.z-b->pos.z)>0.025f ||
@@ -11500,7 +11888,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          surface.z+=radius;
          if (Bot_SectorAt(&surface,a->sector)!=b->sector ||
              !Bot_WaterClear(b->sector,surface,b->pos,radius)) return -1;
-@@ -1160,8 +1883,24 @@
+@@ -1160,8 +2043,24 @@
      }
      if (nav.liftForNode[from] || nav.liftForNode[to]) {
          if (nav.liftForNode[from] && nav.liftForNode[from]==nav.liftForNode[to]) return BOT_ROUTE_LIFT;
@@ -11526,16 +11914,19 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          /* A fixed shelf can connect to the middle of a vertical lift's
             travel. Probe the actual doorway at shelf height in both directions. */
          if (BT_ON(LIFT_HOP) && (!nav.liftForNode[from] || !nav.liftForNode[to]) && Bot_Horizontal(delta)<0.6f) {
-@@ -1171,8 +1910,6 @@
+@@ -1171,19 +2070,22 @@
              const rdVector3 p=bot.nodes[lift->node[0]].pos, q=bot.nodes[lift->node[1]].pos;
              rdVector3 over={p.x,p.y,shelf->pos.z};
              flex_t radius=sithPlayer_g_pLocalPlayerThing ? sithPlayer_g_pLocalPlayerThing->moveSize : 0.065f;
 -            /* The old outward hop aligns separately at the lip. A new inward
 -               route must clear the body along its actual approach. */
              flex_t margin=nav.liftForNode[from] ? Bot_Max(radius,0.045f) : 0.045f;
-             if (Bot_Horizontal(Bot_Sub(p,q))<0.025f && shelf->pos.z>Bot_Min(p.z,q.z)+0.3f &&
-                 shelf->pos.z<Bot_Max(p.z,q.z)-0.3f && Bot_Clear(NULL,shelf->sector,shelf->pos,over,margin,1))
-@@ -1180,10 +1917,14 @@
+-            if (Bot_Horizontal(Bot_Sub(p,q))<0.025f && shelf->pos.z>Bot_Min(p.z,q.z)+0.3f &&
+-                shelf->pos.z<Bot_Max(p.z,q.z)-0.3f && Bot_Clear(NULL,shelf->sector,shelf->pos,over,margin,1))
++            flex_t minHopDz=Main_bMotsCompat ? 0.15f : 0.3f;
++            if (Bot_Horizontal(Bot_Sub(p,q))<0.025f && shelf->pos.z>Bot_Min(p.z,q.z)+minHopDz &&
++                shelf->pos.z<Bot_Max(p.z,q.z)-minHopDz && Bot_Clear(NULL,shelf->sector,shelf->pos,over,margin,1))
+                 return BOT_ROUTE_LIFT;
          }
          return -1;
      }
@@ -11550,7 +11941,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (Bot_ForceJumpable(a,b,&duration)) return BOT_ROUTE_FORCEJUMP;
      return -1;
  }
-@@ -1203,14 +1944,99 @@
+@@ -1203,14 +2105,99 @@
      /* Ballistic arcs and moving lifts can clear a door above its aperture.
         Classify straight walking legs from their actual geometry. */
      edge->c3Doors=mode==BOT_ROUTE_WALK ? Bot_C3CrossingMask(node->pos,bot.nodes[to].pos) : 0;
@@ -11652,7 +12043,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
  static void Bot_BuildGraphStep(void)
  {
      nav.fjBuild=1;
-@@ -1221,23 +2047,43 @@
+@@ -1221,23 +2208,45 @@
          int i=bot.buildNode, candidates[BOT_CANDIDATES];
          flex_t distances[BOT_CANDIDATES];
          BotNode *a=&bot.nodes[i];
@@ -11667,7 +12058,10 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 -            /* Distance-ranked candidates near a stop can all be closer than
 -               the gun halfway along its shaft. Give eligible pickups a slot. */
              if (BT_ON(LIFT_HOP)) for (int j=0;j<bot.nNodes;j++) {
-                 if (bot.nodes[j].item<0 || fabsf(bot.nodes[j].pos.z-a->pos.z)<0.3f ||
+-                if (bot.nodes[j].item<0 || fabsf(bot.nodes[j].pos.z-a->pos.z)<0.3f ||
++                flex_t minHopDz=Main_bMotsCompat ? 0.15f : 0.3f;
++                if ((!Main_bMotsCompat && bot.nodes[j].item<0) ||
++                    fabsf(bot.nodes[j].pos.z-a->pos.z)<minHopDz ||
                      nav.liftForNode[j] || Bot_Horizontal(Bot_Sub(bot.nodes[j].pos,a->pos))>=0.6f) continue;
                  if (Bot_EdgeMode(i,j)==BOT_ROUTE_LIFT) Bot_AddEdge(i,j,BOT_ROUTE_LIFT);
              }
@@ -11698,7 +12092,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              int first=a->sector==bot.nodes[j].sector ? 0 : BOT_CANDIDATES/2;
              int last=first+BOT_CANDIDATES/2;
              for (int k=first;k<last;k++) if (distance<distances[k]) {
-@@ -1245,6 +2091,19 @@
+@@ -1245,6 +2254,19 @@
                  candidates[k]=j; distances[k]=distance; break;
              }
          }
@@ -11718,11 +12112,14 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          for (int rank=0;rank<BOT_CANDIDATES/2 && a->nEdges<BOT_PLAIN_EDGES;rank++) {
              for (int group=1;group>=0 && a->nEdges<BOT_PLAIN_EDGES;group--) {
                  int j=candidates[rank+group*BOT_CANDIDATES/2];
-@@ -1257,10 +2116,12 @@
+@@ -1257,10 +2279,15 @@
      nav.fjBuild=0;
      if (!bot.graphDone && bot.buildNode==bot.nNodes) {
          bot.graphDone=1;
 +        Bot_InjectShaftEdges();
++#ifdef JKBOT_MOTS_ACTIVE
++        Bot_InjectThrustEdges();
++#endif
          fprintf(stderr,"BOT_NAV_READY nodes=%d directed_edges=%d name=%s map=%s item_nodes=%d missing_item_nodes=%d truncated=%d\n",
              bot.nNodes,bot.graphEdges,bot.name,bot.world->map_jkl_fname,nav.itemNodes,nav.missingItemNodes,nav.truncated);
          if (sithPlayer_g_pLocalPlayerThing) Bot_NavCoverage(sithPlayer_g_pLocalPlayerThing);
@@ -11731,7 +12128,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      }
  }
  
-@@ -1272,14 +2133,15 @@
+@@ -1272,14 +2299,15 @@
      if (bot.sabersOnly || !self->actorParams.pPlayer || !Bot_LivePack(pack) || Bot_FailedDive(pack)) return 0;
      int count=pack->itemParams.numBins;
      if (count<1 || count>(int)(sizeof(pack->itemParams.contents)/sizeof(pack->itemParams.contents[0]))) return 0;
@@ -11751,7 +12148,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          {SITHBIN_BRYARPISTOL,SITHBIN_ENERGY,1,500,5},
          {SITHBIN_STORMTROOPER_RIFLE,SITHBIN_ENERGY,1,500,8},
          {SITHBIN_TUSKEN_PROD,SITHBIN_POWER,2,500,9},
-@@ -1287,8 +2149,27 @@
+@@ -1287,8 +2315,27 @@
          {SITHBIN_RAIL_DETONATOR,SITHBIN_RAILCHARGES,1,30,12},
          {SITHBIN_CONCUSSION_RIFLE,SITHBIN_POWER,8,500,18}
      };
@@ -11780,7 +12177,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          int gun=guns[i].gun,ammo=guns[i].ammo;
          flex_t owned=sithInventory_GetInventory(self,gun);
          if (!sithInventory_IsInventoryAvailable(self,gun) || (owned<=0 && stock[gun]<1)) continue;
-@@ -1304,9 +2185,18 @@
+@@ -1304,9 +2351,18 @@
      /* pack_deny: a heavy gun in a pack with a shot for it is worth the walk
         even to a bot that holds one: the ammunition, and nobody else arms
         himself from it. */
@@ -11802,7 +12199,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          best=Bot_Max(best,BT(PACK_DENY));
      return best;
  }
-@@ -1322,6 +2212,18 @@
+@@ -1322,6 +2378,18 @@
  static int Bot_Starved(SithThing *self)
  {
      if (!BT_ON(RESUPPLY) || bot.sabersOnly || !self->actorParams.pPlayer) return 0;
@@ -11821,7 +12218,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      return !((Bot_HasWeapon(self,SITHBIN_CONCUSSION_RIFLE) && sithInventory_GetInventory(self,SITHBIN_POWER)>=16) ||
               (Bot_HasWeapon(self,SITHBIN_RAIL_DETONATOR) && sithInventory_GetInventory(self,SITHBIN_RAILCHARGES)>=2) ||
               (Bot_HasWeapon(self,SITHBIN_REPEATER) && sithInventory_GetInventory(self,SITHBIN_POWER)>=20) ||
-@@ -1332,7 +2234,16 @@
+@@ -1332,7 +2400,16 @@
  /* What a gun pickup is worth: a missing gun, or a refill for one held. */
  static flex_t Bot_GunPickupValue(SithThing *self,BotPickupKind pickup,flex_t availability)
  {
@@ -11839,7 +12236,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      flex_t value=0, quantity=sithInventory_GetInventory(self,pickup.bin);
      if (!sithInventory_IsInventoryAvailable(self,pickup.bin) || quantity<=0) {
          value=BT(VALUE_WEAPON);
-@@ -1342,47 +2253,133 @@
+@@ -1342,47 +2419,133 @@
              if (pickup.bin==SITHBIN_CONCUSSION_RIFLE) value=BT(VALUE_CONC);
              else if (pickup.bin==SITHBIN_RAIL_DETONATOR) value=BT(VALUE_RAIL);
              else if (pickup.bin==SITHBIN_REPEATER) value=BT(VALUE_REPEATER);
@@ -11981,7 +12378,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      flex_t value=0;
      flex_t quantity=pickup.bin ? sithInventory_GetInventory(self,pickup.bin) : 0;
      switch (pickup.kind) {
-@@ -1394,33 +2391,71 @@
+@@ -1394,33 +2557,76 @@
                 planning not implemented by the combat driver. Do not spend
                 routes collecting ammunition the bot will never select. */
              /* thermals: a few to throw where guns serve badly. */
@@ -11995,6 +12392,11 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
                  break;
              }
 +#ifdef JKBOT_MOTS_ACTIVE
++            if (Main_bMotsCompat && pickup.bin==JKBM_BATTERY) {
++                if (!bot.sabersOnly && quantity<150.0f)
++                    value=(sithInventory_GetInventory(self,JKBM_GOGGLES)>0 && quantity<50.0f) ? 2.5f : 0.6f;
++                break;
++            }
 +            if (Main_bMotsCompat && pickup.bin==JKBM_FLASH) {
 +                if (!bot.sabersOnly && quantity<6) value=quantity<1 ? 3.5f : 1.2f;
 +                break;
@@ -12060,7 +12462,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          case BOT_ITEM_MANA: {
              flex_t maxMana=sithInventory_GetInventory(self,SITHBIN_JEDI_RANK)*50.0f;
              if (bot.forceEnabled && maxMana>0 && quantity<maxMana)
-@@ -1429,6 +2464,18 @@
+@@ -1429,6 +2635,18 @@
          }
          case BOT_ITEM_LIGHT:
          case BOT_ITEM_DARK:
@@ -12079,7 +12481,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              if (bot.forceEnabled && quantity<1 && sithInventory_GetInventory(self,SITHBIN_JEDI_RANK)>0 &&
                  ((sithInventory_GetInventory(self,SITHBIN_ALIGNMENT)>=0)==(pickup.kind==BOT_ITEM_LIGHT))) value=7.0f;
              break;
-@@ -1439,7 +2486,7 @@
+@@ -1439,7 +2657,7 @@
              if (!sithInventory_IsInventoryActivated(self,SITHBIN_SUPERSHIELDS)) value=9.0f;
              break;
          case BOT_ITEM_REVIVE:
@@ -12088,7 +12490,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
                  value=self->actorParams.health<50 ? 18.0f : 9.0f;
              break;
          case BOT_ITEM_PACK:
-@@ -1450,6 +2497,32 @@
+@@ -1450,6 +2668,32 @@
              break;
          default: break;
      }
@@ -12121,7 +12523,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (companion.policy.mode && value>0) {
          if (pickup.kind==BOT_ITEM_WEAPON && pickup.bin==companion.policy.weapon &&
              availability==1.0f && self->actorParams.health>=40) value*=2.5f;
-@@ -1462,6 +2535,45 @@
+@@ -1462,6 +2706,45 @@
      return value*availability;
  }
  
@@ -12167,7 +12569,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
  static int Bot_EquipmentMode(void)
  { return bot.elite && !bot.sabersOnly && !nav.ctf && !companion.policy.mode; }
  
-@@ -1507,11 +2619,35 @@
+@@ -1507,11 +2790,35 @@
  static flex_t Bot_GoalPickup(SithThing *self,const BotNode *node)
  {
      flex_t value=Bot_ItemValue(self,node->item);
@@ -12203,7 +12605,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (bin==SITHBIN_ENERGY) return sithInventory_GetInventory(self,SITHBIN_BRYARPISTOL)>0 ||
          sithInventory_GetInventory(self,SITHBIN_STORMTROOPER_RIFLE)>0;
      if (bin==SITHBIN_POWER) return sithInventory_GetInventory(self,SITHBIN_CONCUSSION_RIFLE)>0 ||
-@@ -1585,6 +2721,12 @@
+@@ -1585,6 +2892,12 @@
          nav.objective=BOT_OBJECTIVE_AIR;
          return;
      }
@@ -12216,7 +12618,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (!nav.ctf || !self->actorParams.pPlayer) return;
      int team=self->actorParams.pPlayer->teamNum;
      nav.objectiveTeam=team;
-@@ -1601,12 +2743,35 @@
+@@ -1601,12 +2914,35 @@
      if (enemyCarrier==self) {
          /* Taking our dropped flag returns it before we can score. If an
             opponent carries it, hold near home rather than chasing with both
@@ -12256,7 +12658,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (ownCarrier) {
          Bot_ObjectiveSet(BOT_OBJECTIVE_INTERCEPT,ownCarrier,ownCarrier->position,ownCarrier->sector);
          return;
-@@ -1647,10 +2812,36 @@
+@@ -1647,10 +2983,36 @@
  {
      unsigned denied=Bot_C3DeniedMask(self);
      int heap[BOT_NODES], positions[BOT_NODES], count=1;
@@ -12294,7 +12696,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      heap[0]=start; positions[start]=0; distance[start]=0;
      while (count) {
          int v=heap[0], last=heap[--count]; positions[v]=-2;
-@@ -1665,15 +2856,42 @@
+@@ -1665,15 +3027,42 @@
              heap[at]=last; positions[last]=at;
          }
          BotNode *n=&bot.nodes[v];
@@ -12337,7 +12739,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              flex_t d=distance[v]+e->cost+Bot_BrainEdgePrior(v,e->to,e->drop,e->cost);
              if (e->drop==BOT_ROUTE_GATE) {
                  flex_t gate=Bot_GateCost(v,e->to);
-@@ -1682,11 +2900,25 @@
+@@ -1682,11 +3071,25 @@
              }
              if (bot.nodes[e->to].avoidUntil>bot.now) d+=50.0f;
              else if (nav.nHazards && Bot_EdgeHazard(n->pos,bot.nodes[e->to].pos)) d+=50.0f;
@@ -12364,7 +12766,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              }
              if ((e->drop==BOT_ROUTE_SWIM || e->drop==BOT_ROUTE_WATER_ENTRY) && self->actorParams.health<40) d+=12.0f;
              /* swim_cost: price a swim by the time it takes, not its length.
-@@ -1694,7 +2926,7 @@
+@@ -1694,7 +3097,7 @@
              if (e->drop==BOT_ROUTE_SWIM && BT(SWIM_COST)>1.0f && (n->sector->flags&SITH_SECTOR_UNDERWATER))
                  d+=(BT(SWIM_COST)-1.0f)*Bot_Distance(n->pos,bot.nodes[e->to].pos);
              if (d<distance[e->to]) {
@@ -12373,10 +12775,12 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
                  if (positions[e->to]<0) { positions[e->to]=count; heap[count++]=e->to; }
                  Bot_HeapUp(heap,positions,distance,positions[e->to]);
              }
-@@ -1744,6 +2976,12 @@
+@@ -1744,6 +3147,14 @@
          SithThing *thing=&bot.world->aThings[i];
          if (thing->type!=SITH_THING_ITEM || (thing->itemParams.flags&SITH_ITEM_BACKPACK) ||
              (thing->flags&SITH_TF_DESTROYED)) continue;
++        if (Main_bMotsCompat && (thing->flags&0x10u) &&
++            Bot_NameIs(Bot_ItemName(thing),"mdm02switch0")) continue;
 +        /* Exclude transient Force-pulled (+fp*) loose weapons from static map coverage. */
 +        if (Bot_LooseWeapon(thing)) continue;
 +#ifdef SITH_DEBUG_STRUCT_NAMES
@@ -12386,7 +12790,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          total++;
          BotPickupKind kind=Bot_PickupType(thing);
          if (kind.kind) classified++;
-@@ -1791,23 +3029,149 @@
+@@ -1791,23 +3202,149 @@
      return best;
  }
  
@@ -12538,7 +12942,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              flex_t cost=distance[j]+remaining*2.0f;
              if (Bot_Disarmed(t)) cost*=0.60f; /* resupply: bare hands first */
              if (companion.policy.net && companion.policy.net==jkPlayer_playerInfos[i].playerNetId &&
-@@ -1824,7 +3188,9 @@
+@@ -1824,7 +3361,9 @@
      if (Bot_EnemyBase(self,nav.pursuitSlot) && !Bot_IsPeaceful(self,nav.pursuitSlot)) {
          SithPlayer *player=&jkPlayer_playerInfos[nav.pursuitSlot];
          SithThing *t=player->pLocalPlayer;
@@ -12549,7 +12953,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
              t->signature==nav.pursuitSignature && t->actorParams.health>0 &&
              self->actorParams.health>=40 && companion.policy.mode!=CP_RESOURCE &&
              companion.policy.mode!=CP_RECOVER) return;
-@@ -1857,6 +3223,10 @@
+@@ -1857,6 +3396,10 @@
      bot.nextPlan=bot.now+1.0f;
      if (Bot_Distance(bot.nodes[start].pos,self->position)<0.22f) bot.nodes[start].visited=bot.now;
      Bot_UpdateObjective(self);
@@ -12560,7 +12964,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (nav.ctf && bot.graphDone && self->actorParams.pPlayer &&
          nav.coverageTeam!=(int)self->actorParams.pPlayer->teamNum)
          Bot_NavCoverage(self);
-@@ -1878,13 +3248,23 @@
+@@ -1878,13 +3421,23 @@
          flex_t value=Bot_GoalPickup(self,prior);
          const BotGoalPaths *paths=safe!=&all && Bot_OptionalPatrolNode(self,prior,value) ? safe : &all;
          /* A place kept only for exploring must still be worth exploring. */
@@ -12586,7 +12990,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
      if (goal<0) {
          /* Nearby high-value pickups can still outrank an opponent across
             the map. A pursuit goal gets no bonus for an unreachable shortcut. */
-@@ -1896,6 +3276,7 @@
+@@ -1896,6 +3449,7 @@
          for (int i=0;i<bot.nNodes;i++) {
              BotNode *n=&bot.nodes[i];
              if (distance[i]>=1e19f || n->avoidUntil>bot.now || nav.liftForNode[i] ||
@@ -12594,7 +12998,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
                  (Bot_Distance(self->position,n->pos)<0.20f &&
                   (!Bot_PickupNeedsContact(self,n) || Bot_ItemValue(self,n->item)<=0.05f))) continue;
              flex_t unseen=Bot_Clamp((bot.now-n->visited)/30.0f,0.0f,1.0f);
-@@ -1931,7 +3312,33 @@
+@@ -1931,7 +3485,33 @@
          nav.pursuitGuid=player->pLocalPlayer->guid; nav.pursuitSignature=player->pLocalPlayer->signature;
          bot.nextPlan=bot.now+0.4f; chosen=&all;
      }
@@ -12630,7 +13034,7 @@ diff -ruN a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
          nav.loggedObjective=nav.objective; nav.nextObjectiveLog=bot.now+10;
 diff -ruN a/src/AI/jkBotOrdnance.inc b/src/AI/jkBotOrdnance.inc
 --- a/src/AI/jkBotOrdnance.inc	2026-11-29 23:06:14.813357061 -0500
-+++ b/src/AI/jkBotOrdnance.inc	2026-12-01 23:55:48.731788287 -0500
++++ b/src/AI/jkBotOrdnance.inc	2026-12-02 02:27:51.901048831 -0500
 @@ -27,7 +27,7 @@
     inside a fused grenade's blast it hurts when the fuse runs out. */
  static flex_t Bot_HazardReach(const BotHazard *h)
@@ -13129,7 +13533,7 @@ diff -ruN a/src/AI/jkBotOrdnance.inc b/src/AI/jkBotOrdnance.inc
  }
 diff -ruN a/src/AI/jkBotPersona.c b/src/AI/jkBotPersona.c
 --- a/src/AI/jkBotPersona.c	2026-11-29 23:06:14.847595346 -0500
-+++ b/src/AI/jkBotPersona.c	2026-12-01 23:55:48.730762878 -0500
++++ b/src/AI/jkBotPersona.c	2026-12-02 02:27:51.901141708 -0500
 @@ -1,6 +1,7 @@
  /* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT */
  #include "AI/jkBotPersona.h"
@@ -13149,7 +13553,7 @@ diff -ruN a/src/AI/jkBotPersona.c b/src/AI/jkBotPersona.c
      const char *gate = getenv("JK_BOT_CHAT_LOCK");
 diff -ruN a/src/AI/jkBotRouteHints.inc b/src/AI/jkBotRouteHints.inc
 --- a/src/AI/jkBotRouteHints.inc	1969-12-31 19:00:00.000000000 -0500
-+++ b/src/AI/jkBotRouteHints.inc	2026-12-01 23:55:48.731742148 -0500
++++ b/src/AI/jkBotRouteHints.inc	2026-12-02 02:27:51.901267265 -0500
 @@ -0,0 +1,274 @@
 +/* Original Jedi High School arrival walk + generalized static-fixture recovery
 +   over fall-death sectors. Live collision and standing fixtures qualify every step.
@@ -13427,7 +13831,7 @@ diff -ruN a/src/AI/jkBotRouteHints.inc b/src/AI/jkBotRouteHints.inc
 +}
 diff -ruN a/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
 --- a/src/AI/jkBotRunJump.inc	2026-11-29 23:06:14.813364871 -0500
-+++ b/src/AI/jkBotRunJump.inc	2026-12-01 23:55:48.730315986 -0500
++++ b/src/AI/jkBotRunJump.inc	2026-12-02 02:27:51.901315862 -0500
 @@ -8,6 +8,54 @@
  static flex_t Bot_ForceCost(SithThing *self,int bin);
  static int Bot_NavDirectMove(SithThing *self, rdVector3 target, int swim);
@@ -14708,7 +15112,7 @@ diff -ruN a/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
  }
 diff -ruN a/src/AI/jkBotTactics.inc b/src/AI/jkBotTactics.inc
 --- a/src/AI/jkBotTactics.inc	2026-11-29 23:06:14.813377159 -0500
-+++ b/src/AI/jkBotTactics.inc	2026-12-01 23:55:48.731599147 -0500
++++ b/src/AI/jkBotTactics.inc	2026-12-02 02:27:51.901492648 -0500
 @@ -42,7 +42,7 @@
         bot heads for air regardless of breath. */ \
      X(WATER_ENTRY_COST, "water_entry_cost",  4.0f,  0.0f, 0.0f,  40.0f) \
@@ -14738,13 +15142,13 @@ diff -ruN a/src/AI/jkBotTactics.inc b/src/AI/jkBotTactics.inc
      X(SPEED_UPKEEP,     "speed_upkeep",      1.0f,  0.0f, 0.0f,   1.0f) \
 diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 --- a/src/AI/jkBotTraps.inc	2026-11-29 23:06:14.813385364 -0500
-+++ b/src/AI/jkBotTraps.inc	2026-12-01 23:55:48.729387616 -0500
++++ b/src/AI/jkBotTraps.inc	2026-12-02 02:27:51.901550157 -0500
 @@ -38,44 +38,45 @@
   * Pressing a switch is the stock use key, from where a player stands.
   */
  
 -#define BOT_TRAPS 12
-+#define BOT_TRAPS 16
++#define BOT_TRAPS 28
  #define BOT_TRAP_POINTS 4
  #define BOT_TRAP_REST 25.0f
  /* An ambush gets this long before anyone takes it back down. */
@@ -14771,7 +15175,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
  
  typedef struct BotTrap {
 -    int kind, cog, button, button2, sector[2], points;
-+    int kind, cog, button, button2, thing, sector[2], points;
++    int kind, cog, button, button2, thing, sector[16], points;
      rdVector3 point[BOT_TRAP_POINTS], facing[BOT_TRAP_POINTS];
      SithSector *pointSector[BOT_TRAP_POINTS];
      flex_t reach, cone, offTime;
@@ -14789,17 +15193,19 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
     the plane of the first, whose normal points to its own sector's side. */
  typedef struct BotField {
 -    int surface[2], gates, hugging, through, against; /* graph changes, for the log */
-+    int surface[2], gates, hugging, through, against, breakable, fallback; /* breakable: 0=field, 1=slashgrate, 2=glass */
++    int surface[2], doorThing, gates, hugging, through, against, breakable, fallback; /* breakable: 0=field, 1=slashgrate, 2=glass */
      rdVector3 center, normal;
 -    flex_t failedUntil[2]; /* per side: no switch run from there until then */
 +    flex_t failedUntil[2]; /* per side: no switch/break run from there until then */
      int fails[2];          /* per side: runs failed in a row */
  } BotField;
  /* A gate leg through a field, the side of its start (1 along the normal)
-@@ -85,10 +86,11 @@
+@@ -84,11 +85,12 @@
+ 
  static struct {
      BotTrap list[BOT_TRAPS];
-     uint16_t zone[BOT_NODES];
+-    uint16_t zone[BOT_NODES];
++    uint32_t zone[BOT_NODES];
 +    uint32_t fanEdge[BOT_NODES];
      BotField fields[BOT_FIELDS];
      BotGate gates[BOT_GATES];
@@ -14809,7 +15215,24 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      int nFields, nGates, blockGates; /* 1: closed gates are walls, 2: every gate is */
      int resumeGoal;                  /* where a run to open a field was headed */
      flex_t nextScan, nextConsider, nextEscape, until, pressedAt, routeAt, health, nextGateCheck, resumeSetAt;
-@@ -156,6 +158,16 @@
+@@ -127,9 +129,15 @@
+     return i>=0 && i<bot.world->numSectors ? i : -1;
+ }
+ 
+-/* Open while both faces let a body through. */
++/* Open while both faces let a body through (or switch-door is at frame 1). */
+ static int Bot_FieldOpen(const BotField *f)
+ {
++    if (f->doorThing>=0) {
++        const SithThing *d=Bot_NavThing(f->doorThing);
++        if (!d || (d->flags&(SITH_TF_DISABLED|SITH_TF_DESTROYED)) ||
++            !d->trackParams.aFrames || d->trackParams.loadedFrames<2) return 1;
++        return Bot_Distance(d->position,d->trackParams.aFrames[1].pos)<0.08f;
++    }
+     for (int k=0;k<2;k++) {
+         const SithSurface *s=&bot.world->surfaces[f->surface[k]];
+         if (!s->pAdjoin || !(s->pAdjoin->flags&SITHSURF_ADJOIN_ALLOW_MOVEMENT)) return 0;
+@@ -156,6 +164,16 @@
      return 0;
  }
  
@@ -14826,7 +15249,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
  /* How far a point on a face's plane lies inside all of its edges
     (negative outside). Stock faces are convex. */
  static flex_t Bot_FaceInside(SithSurface *s,rdVector3 p)
-@@ -201,12 +213,27 @@
+@@ -201,12 +219,27 @@
  static int Bot_FieldBlocks(int from,int to)
  {
      for (int i=0;i<traps.nFields;i++) {
@@ -14854,7 +15277,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
  static flex_t Bot_GateCost(int from,int to)
  {
      for (int g=0;g<traps.nGates;g++) {
-@@ -215,6 +242,10 @@
+@@ -215,6 +248,10 @@
          const BotField *f=&traps.fields[gate->field];
          if (traps.blockGates>1) return -1;
          if (Bot_FieldOpen(f)) return 0;
@@ -14865,7 +15288,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          /* On: a walk by this side's switch first, unless a run is already
             under way or the switch could not be worked lately. */
          if (traps.blockGates || traps.use || !BT_ON(FIELD_SWITCH) || gate->detour>=1e19f ||
-@@ -224,6 +255,35 @@
+@@ -224,6 +261,35 @@
      return -1;
  }
  
@@ -14901,7 +15324,14 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
  /* Where a stock +grenade2 thrown from a spot first meets the level: its
     template velocity turned by the spot's orientation, gravity and air drag,
     in 20 ms steps. */
-@@ -255,14 +315,15 @@
+@@ -250,19 +316,21 @@
+    detonator's landing, or an emitter's cone) with a clear line to it. */
+ static int Bot_TrapHolds(SithThing *self,const BotTrap *t,rdVector3 pos,SithSector *sector)
+ {
+-    for (int k=0;k<2;k++) if (sector && t->sector[k]>=0 && sector==&bot.world->aSectors[t->sector[k]]) return 1;
++    for (int k=0;k<16 && t->sector[k]>=0;k++)
++        if (sector && sector==&bot.world->aSectors[t->sector[k]]) return 1;
+     for (int k=0;k<t->points;k++) {
          rdVector3 d=Bot_Sub(pos,t->point[k]);
          flex_t h=Bot_Horizontal(d), len=Bot_Len(d);
          if (len>t->reach) continue;
@@ -14921,7 +15351,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          }
          if (t->pointSector[k] && Bot_Clear(self,t->pointSector[k],t->point[k],pos,0,1)) return 1;
      }
-@@ -280,8 +341,100 @@
+@@ -280,8 +348,100 @@
  /* A spot in front of a wall switch with floor under it, from which the
     stock activation ray (eye along the view, moveSize+0.1 long) meets the
     switch, and the nearest graph node that walks onto it. */
@@ -15022,16 +15452,53 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      SithSurface *s=&bot.world->surfaces[t->button];
      rdVector3 n=s->surfaceInfo.face.normal, c;
      flex_t nh=Bot_Horizontal(n);
-@@ -321,7 +474,7 @@
+@@ -321,7 +481,44 @@
  {
      sithCog *cog=&bot.world->aCogs[index];
      memset(t,0,sizeof(*t));
 -    t->cog=index; t->button=t->button2=-1; t->sector[0]=t->sector[1]=-1; t->standNode=-1; t->cel=-1;
-+    t->cog=index; t->button=t->button2=t->thing=-1; t->sector[0]=t->sector[1]=-1; t->standNode=-1; t->cel=-1;
++    t->cog=index; t->button=t->button2=t->thing=-1; t->standNode=-1; t->cel=-1;
++    for (int sk=0;sk<16;sk++) t->sector[sk]=-1;
++    if (Main_bMotsCompat && Bot_CogSector(cog,"coreSector")>=0 &&
++        (Bot_CogSymbol(cog,"switch0") || Bot_CogSymbol(cog,"switch"))) {
++        t->kind=BOT_TRAP_REACTOR;
++        t->sector[0]=Bot_CogSector(cog,"coreSector");
++        t->button=Bot_CogSurface(cog,"switch0");
++        if (t->button<0) t->button=Bot_CogSurface(cog,"switch");
++        return t->sector[0]>=0 && t->button>=0;
++    }
++    if (Main_bMotsCompat && Bot_CogFlex(cog,"damage",0.0f)>=5.0f &&
++        !Bot_CogSymbol(cog,"switch") && !Bot_CogSymbol(cog,"switch0") && !Bot_CogSymbol(cog,"switch1")) {
++        int dsec=Bot_CogSector(cog,"damageSector");
++        if (dsec<0) dsec=Bot_CogSector(cog,"damagesector");
++        if (dsec<0) dsec=Bot_CogSector(cog,"sector");
++        if (dsec>=0) {
++            for (int ti=0;ti<traps.count;ti++) {
++                BotTrap *ex=&traps.list[ti];
++                if (ex->kind==BOT_TRAP_FAN && ex->button<0) {
++                    for (int sk=0;sk<16;sk++) {
++                        if (ex->sector[sk]==dsec) return 0;
++                        if (ex->sector[sk]<0) {
++                            ex->sector[sk]=dsec;
++                            for (int n=0;n<bot.nNodes;n++) {
++                                if (bot.nodes[n].sector==&bot.world->aSectors[dsec]) {
++                                    traps.zone[n]|=(uint32_t)(1<<ti);
++                                    ex->zoneNodes++;
++                                }
++                            }
++                            return 0;
++                        }
++                    }
++                }
++            }
++            t->kind=BOT_TRAP_FAN; t->sector[0]=dsec; t->button=-1;
++            return 1;
++        }
++    }
      if (Bot_CogSymbol(cog,"fan_sc") && Bot_CogSymbol(cog,"ghost_fan")) {
          t->kind=BOT_TRAP_FAN; t->sector[0]=Bot_CogSector(cog,"fan_sc");
          t->button=Bot_CogSurface(cog,"switch1"); t->button2=Bot_CogSurface(cog,"switch2");
-@@ -377,14 +530,51 @@
+@@ -377,14 +574,51 @@
          }
          return t->sector[0]>=0 && t->button>=0;
      }
@@ -15085,7 +15552,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          (double)t->stand.pos.x,(double)t->stand.pos.y,(double)t->stand.pos.z,t->stand.sector ? (int)t->stand.sector->id : -1,
          t->standNode,beside ? (double)beside->pos.x : 0.0,beside ? (double)beside->pos.y : 0.0,beside ? (double)beside->pos.z : 0.0,
          beside ? (int)beside->sector->id : -1,t->usable,t->zoneNodes,t->points);
-@@ -410,18 +600,39 @@
+@@ -410,18 +644,44 @@
      BotNode *a=&bot.nodes[i], *b=&bot.nodes[j], near[2];
      rdVector3 at; flex_t inside;
      *forward=*backward=0;
@@ -15114,7 +15581,12 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +            if (!Bot_SectorSafe(near[k].sector)) near[k].sector=end->sector;
 +            near[k].item=-1;
 +        } else {
-+            if (!Bot_Floor(p,(k ? b : a)->sector,0.6f,&near[k].pos,&sector)) return 0;
++            int okGateFloor=Bot_Floor(p,(k ? b : a)->sector,0.6f,&near[k].pos,&sector);
++#ifdef JKBOT_MOTS_ACTIVE
++            if (!okGateFloor && Main_bMotsCompat)
++                okGateFloor=Bot_DoorPocketBridge(p,(k ? b : a)->sector,&near[k].pos,&sector);
++#endif
++            if (!okGateFloor) return 0;
 +            near[k].sector=sector; near[k].item=-1;
 +        }
      }
@@ -15131,7 +15603,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      return *forward || *backward;
  }
  
-@@ -445,12 +656,16 @@
+@@ -445,12 +705,16 @@
  
  /* The graph learns the field once. No ordinary leg goes through its face,
     none ends against it (a body there touches the field while it is on),
@@ -15150,7 +15622,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      static flex_t side[BOT_NODES];
      static unsigned char hugs[BOT_NODES];
      static BotGatePair pairs[BOT_GATE_PAIRS];
-@@ -461,63 +676,86 @@
+@@ -461,64 +725,88 @@
          hugs[i]=fabsf(side[i])<clear && Bot_FaceInside(face,onto)>-r;
          f->hugging+=hugs[i];
      }
@@ -15232,8 +15704,8 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 -    sithCog *cog=&bot.world->aCogs[index];
 -    if (!Bot_CogSymbol(cog,"damsurf") || !Bot_CogSymbol(cog,"damsurf2") || !Bot_CogSymbol(cog,"switch") ||
 -        traps.nFields>=BOT_FIELDS) return 0;
-+static int Bot_RegisterFieldPair(SithThing *self,int cogIndex,int s0,int s1,
-+                                 const char *const *switches,int nSwitches)
++static int Bot_RegisterFieldPairEx(SithThing *self,int cogIndex,int s0,int s1,int doorThing,
++                                   const char *const *switches,int nSwitches)
 +{
 +    if (traps.nFields>=BOT_FIELDS || s0<0 || s1<0 || s0==s1) return 0;
 +    SithSurface *s=&bot.world->surfaces[s0];
@@ -15250,7 +15722,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 -    if (!s->pAdjoin || !bot.world->surfaces[f->surface[1]].pAdjoin || !Bot_FaceCenter(s,&f->center)) return 0;
 -    f->normal=s->surfaceInfo.face.normal;
 -    if (fabsf(f->normal.z)>0.5f) return 0; /* a wall of light, not a floor */
-+    f->surface[0]=s0; f->surface[1]=s1;
++    f->surface[0]=s0; f->surface[1]=s1; f->doorThing=doorThing;
 +    f->center=center; f->normal=normal;
      int field=traps.nFields++;
      Bot_BuildGates(self,field);
@@ -15261,11 +15733,14 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          BotTrap *t=&traps.list[traps.count];
          memset(t,0,sizeof(*t));
 -        t->kind=BOT_TRAP_FIELD; t->cog=index; t->field=field; t->button2=-1;
+-        t->sector[0]=t->sector[1]=-1; t->standNode=-1;
 +        t->kind=BOT_TRAP_FIELD; t->cog=cogIndex; t->field=field; t->button2=t->thing=-1;
-         t->sector[0]=t->sector[1]=-1; t->standNode=-1;
++        for (int sk=0;sk<16;sk++) t->sector[sk]=-1;
++        t->standNode=-1;
          if ((t->button=Bot_CogSurface(cog,switches[k]))<0) continue;
          if (Bot_TrapStand(self,t)) t->side=Bot_FieldSide(f,t->stand.pos)>0 ? 1 : -1;
-@@ -526,21 +764,179 @@
+         t->cel=Bot_TrapCel(t); t->celSince=bot.now;
+@@ -526,21 +814,216 @@
          traps.count++;
      }
      fprintf(stderr,"BOT_FIELD name=%s event=bind map=%s field=%d cog=%d faces=%d,%d open=%d center=%.3f,%.3f,%.3f normal=%.2f,%.2f,%.2f legs_through=%d legs_against=%d hugging_nodes=%d gates=%d\n",
@@ -15276,9 +15751,16 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      return 1;
  }
  
++static int Bot_RegisterFieldPair(SithThing *self,int cogIndex,int s0,int s1,
++                                 const char *const *switches,int nSwitches)
++{
++    return Bot_RegisterFieldPairEx(self,cogIndex,s0,s1,-1,switches,nSwitches);
++}
++
 +/* Recognise a force field's COG: stock switchable (m2_ffieldswitch,
-+   c2_simpleforcefield) and timed (c1_ctfcallback, c2_dualforcefield,
-+   c3_forcefield) force fields. */
++   c2_simpleforcefield), timed (c1_ctfcallback, c2_dualforcefield,
++   c3_forcefield, mdm05_coreclientff), and MotS switch-only doors
++   (00_doorswitch, mdm07_doorswitch, mdm04_traprelease). */
 +static int Bot_BindField(SithThing *self,int index)
 +{
 +    sithCog *cog=&bot.world->aCogs[index];
@@ -15300,20 +15782,47 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +        }
 +        return bound;
 +    }
-+    if (Bot_CogSymbol(cog,"forcefield1") && Bot_CogSymbol(cog,"forcefield2")) {
-+        /* Timed fields (time_on present: c2_dualforcefield, c3_forcefield)
-+           activate on switch press and turn off automatically; never bind
++    if ((Bot_CogSymbol(cog,"forcefield1") || Bot_CogSymbol(cog,"forcefield")) &&
++        Bot_CogSymbol(cog,"forcefield2")) {
++        /* Timed fields (time_on present or server-driven forcefield+forcefield2)
++           activate on trap/timer and turn off automatically; never bind
 +           their switch as an opener. Permanent toggle (c2_simpleforcefield)
 +           has no time_on and toggles on/off via surface switch. */
-+        int timed=Bot_CogSymbol(cog,"time_on")!=NULL;
++        int has1=Bot_CogSymbol(cog,"forcefield1")!=NULL;
++        int timed=(!has1) || Bot_CogSymbol(cog,"time_on")!=NULL;
 +        static const char *sw[]={"switch"};
-+        int s0=Bot_CogSurface(cog,"forcefield1"), s1=Bot_CogSurface(cog,"forcefield2");
++        int s0=Bot_CogSurface(cog,has1 ? "forcefield1" : "forcefield");
++        int s1=Bot_CogSurface(cog,"forcefield2");
 +        if (Bot_RegisterFieldPair(self,index,s0,s1,timed ? NULL : sw,timed ? 0 : 1)) bound=1;
 +        if (Bot_CogSymbol(cog,"forcefield3") && Bot_CogSymbol(cog,"forcefield4")) {
 +            int s2=Bot_CogSurface(cog,"forcefield3"), s3=Bot_CogSurface(cog,"forcefield4");
 +            if (Bot_RegisterFieldPair(self,index,s2,s3,NULL,0)) bound=1;
 +        }
 +        return bound;
++    }
++    if (Main_bMotsCompat && !Bot_CogSymbol(cog,"thrustspeed") &&
++        (Bot_CogSymbol(cog,"door0") || Bot_CogSymbol(cog,"smalldoor")) &&
++        (Bot_CogSymbol(cog,"switch0") || Bot_CogSymbol(cog,"switch1"))) {
++        int dIdx=Bot_CogReference(cog,"door0");
++        if (dIdx<0) dIdx=Bot_CogReference(cog,"smalldoor");
++        SithThing *door=Bot_NavThing(dIdx);
++        if (door && door->sector && door->moveType==SITH_MT_PATH &&
++            door->trackParams.loadedFrames>=2 && !Bot_IsLiftThing(door)) {
++            int s0=-1, s1=-1;
++            for (int si=0;si<bot.world->numSurfaces;si++) {
++                SithSurface *s=&bot.world->surfaces[si];
++                if (s->pSector!=door->sector || !s->pAdjoin || !s->pAdjoin->mirror ||
++                    !s->pAdjoin->mirror->surface ||
++                    !(s->pAdjoin->flags&SITHSURF_ADJOIN_ALLOW_MOVEMENT) ||
++                    fabsf(s->surfaceInfo.face.normal.z)>0.5f) continue;
++                s0=si;
++                s1=(int)(s->pAdjoin->mirror->surface-bot.world->surfaces);
++                break;
++            }
++            static const char *dsw[]={"switch0","switch1"};
++            if (s0>=0 && s1>=0 && Bot_RegisterFieldPairEx(self,index,s0,s1,dIdx,dsw,2))
++                return 1;
++        }
 +    }
 +    return 0;
 +}
@@ -15332,6 +15841,9 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +    if (Bot_CogSymbol(cog,"grate") && Bot_CogSymbol(cog,"grateback")) {
 +        kind=1; s0=Bot_CogSurface(cog,"grate"); s1=Bot_CogSurface(cog,"grateback");
 +    } else if (Bot_CogSymbol(cog,"glass") && Bot_CogSymbol(cog,"glass2")) {
++        /* Never break decompression windows into vacuum (e.g. mdm10_window.cog)! */
++        if (Main_bMotsCompat && (Bot_CogSector(cog,"sector0")>=0 || Bot_CogSector(cog,"vacsector")>=0 ||
++            Bot_CogSymbol(cog,"thrustspeed") || Bot_CogSymbol(cog,"suckspeed"))) return 0;
 +        kind=2; s0=Bot_CogSurface(cog,"glass"); s1=Bot_CogSurface(cog,"glass2");
 +    } else return 0;
 +    if (s0<0 || s1<0 || s0==s1) return 0;
@@ -15342,7 +15854,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +    int horiz=fabsf(s->surfaceInfo.face.normal.z)>0.5f;
 +    BotField *f=&traps.fields[traps.nFields];
 +    memset(f,0,sizeof(*f));
-+    f->surface[0]=s0; f->surface[1]=s1; f->breakable=kind;
++    f->surface[0]=s0; f->surface[1]=s1; f->doorThing=-1; f->breakable=kind;
 +    f->center=center; f->normal=s->surfaceInfo.face.normal;
 +    int field=traps.nFields++;
 +    int beforeGates=traps.nGates;
@@ -15447,30 +15959,46 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      traps.blockGates=2;
      for (int i=0;i<traps.count;i++) {
          const BotTrap *t=&traps.list[i];
-@@ -581,8 +977,9 @@
+@@ -581,8 +1064,22 @@
     does (00_elev_switch.cog, 00_elev_switch2.cog and their kin). */
  static void Bot_BindLifts(void)
  {
 -    static const char *buttons[]={"button","call0","call1","call2","call3"};
 -    static const char *thresholds[]={"lower_adjoin0","lower_adjoin1","lower_adjoin2"};
-+    static const char *buttons[]={"button","switch","switch0","switch1","call0","call1","call2","call3"};
++    static const char *buttons[]={
++        "button","switch","switch0","switch1","switch2",
++        "call0","call1","call2","call3",
++        "callbutton","upbutton","dnbutton","callswitch0","callswitch1"
++    };
 +    static const char *thresholds[]={"lower_adjoin0","lower_adjoin1","lower_adjoin2","cross0","cross1","cross2","cross3"};
 +    static const char *plates[]={"plate0","plate1","plate2","plate3"};
++    int cogForLift[64];
++    for (int k=0;k<nav.liftCount;k++) {
++        BotLift *lift=&nav.lifts[k];
++        lift->buttons=lift->thresholds=lift->plates=0;
++        lift->noCall[0]=lift->noCall[1]=0;
++        lift->autoCycle=0;
++        lift->failUntil[0]=lift->failUntil[1]=0;
++        cogForLift[k]=-1;
++    }
      for (int c=0;c<bot.world->numCogs;c++) {
          sithCog *cog=&bot.world->aCogs[c];
          int thing=Bot_CogReference(cog,"elevator");
-@@ -590,14 +987,45 @@
+@@ -590,48 +1087,181 @@
          for (int k=0;k<nav.liftCount;k++) {
              BotLift *lift=&nav.lifts[k];
              if (lift->thing!=thing) continue;
 -            lift->buttons=lift->thresholds=0;
-+            lift->buttons=lift->thresholds=lift->plates=0;
-+            lift->noCall[0]=lift->noCall[1]=0;
-+            lift->failUntil[0]=lift->failUntil[1]=0;
++            cogForLift[k]=c;
++            int beforeBtns=lift->buttons, beforeThr=lift->thresholds, beforePlt=lift->plates;
              for (unsigned b=0;b<sizeof(buttons)/sizeof(buttons[0]);b++) {
                  int s=Bot_CogSurface(cog,buttons[b]);
 -                if (s>=0) lift->button[lift->buttons++]=s;
-+                if (s>=0 && lift->buttons<8) lift->button[lift->buttons++]=s;
++                if (s>=0 && lift->buttons<8) {
++                    int dup=0;
++                    for (int bi=0;bi<lift->buttons && !dup;bi++) dup=(lift->button[bi]==s);
++                    if (!dup) lift->button[lift->buttons++]=s;
++                }
              }
              for (unsigned t=0;t<sizeof(thresholds)/sizeof(thresholds[0]);t++) {
                  int s=Bot_CogSurface(cog,thresholds[t]);
@@ -15481,43 +16009,61 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +                    } else if (lift->buttons<8) {
 +                        /* Solid surface bound to a linkid=1 lower_adjoin* slot
 +                           (e.g. m_boss15 surf 615) is a clickable wall switch. */
-+                        lift->button[lift->buttons++]=s;
++                        int dup=0;
++                        for (int bi=0;bi<lift->buttons && !dup;bi++) dup=(lift->button[bi]==s);
++                        if (!dup) lift->button[lift->buttons++]=s;
 +                    }
 +                }
 +            }
 +            for (unsigned p=0;p<sizeof(plates)/sizeof(plates[0]);p++) {
 +                int s=Bot_CogSurface(cog,plates[p]);
 +                if (s>=0 && lift->plates<4) lift->plate[lift->plates++]=s;
-+            }
-+            /* On a purely button-activated lift (no threshold/plate auto-trigger),
-+               if one stop has no button anywhere near its elevation (e.g. C3
-+               movingplatform thing 244 whose sole switch is at the bottom),
-+               mark departing from that unswitched stop as unavailable. */
-+            if (lift->buttons>0 && !lift->thresholds && !lift->plates) {
-+                for (int f=0;f<2;f++) {
-+                    const rdVector3 sp=bot.nodes[lift->node[f]].pos;
-+                    int hasBtn=0;
-+                    for (int b=0;b<lift->buttons && !hasBtn;b++) {
-+                        rdVector3 c;
-+                        if (Bot_FaceCenter(&bot.world->surfaces[lift->button[b]],&c) &&
-+                            fabsf(c.z-sp.z)<0.38f && Bot_Horizontal(Bot_Sub(c,sp))<1.8f)
-+                            hasBtn=1;
-+                    }
-+                    if (!hasBtn) lift->noCall[f]=1;
-+                }
              }
-             /* lift_hop: the legs off ledges partway up the shaft. */
-             int hops=0;
-@@ -608,30 +1036,117 @@
-                     if ((to==lift->node[0] || to==lift->node[1]) && fabsf(bot.nodes[to].pos.z-bot.nodes[i].pos.z)>0.25f) hops++;
+-            /* lift_hop: the legs off ledges partway up the shaft. */
+-            int hops=0;
+-            for (int i=0;i<bot.nNodes;i++) {
+-                if (nav.liftForNode[i]) continue;
+-                for (int e=0;e<bot.nodes[i].nEdges;e++) {
+-                    int to=bot.nodes[i].edges[e].to;
+-                    if ((to==lift->node[0] || to==lift->node[1]) && fabsf(bot.nodes[to].pos.z-bot.nodes[i].pos.z)>0.25f) hops++;
++            if (lift->buttons==beforeBtns && lift->thresholds==beforeThr && lift->plates==beforePlt &&
++                (Bot_CogSymbol(cog,"waittime") || Bot_CogSymbol(cog,"sleeptime")))
++                lift->autoCycle=1;
++        }
++    }
++    for (int k=0;k<nav.liftCount;k++) {
++        BotLift *lift=&nav.lifts[k];
++        if (cogForLift[k]<0) continue;
++        /* On a purely button-activated lift (no threshold/plate auto-trigger),
++           if one stop has no button anywhere near its elevation (e.g. C3
++           movingplatform thing 244 whose sole switch is at the bottom),
++           mark departing from that unswitched stop as unavailable. */
++        if (lift->buttons>0 && !lift->thresholds && !lift->plates && !lift->autoCycle) {
++            for (int f=0;f<2;f++) {
++                const rdVector3 sp=bot.nodes[lift->node[f]].pos;
++                int hasBtn=0;
++                for (int b=0;b<lift->buttons && !hasBtn;b++) {
++                    rdVector3 c;
++                    if (Bot_FaceCenter(&bot.world->surfaces[lift->button[b]],&c) &&
++                        fabsf(c.z-sp.z)<0.38f && Bot_Horizontal(Bot_Sub(c,sp))<1.8f)
++                        hasBtn=1;
                  }
-             }
--            fprintf(stderr,"BOT_LIFT name=%s event=bind lift=%d thing=%d cog=%d buttons=%d thresholds=%d hop_legs=%d\n",
--                bot.name,k,thing,c,lift->buttons,lift->thresholds,hops);
-+            fprintf(stderr,"BOT_LIFT name=%s event=bind lift=%d thing=%d cog=%d buttons=%d thresholds=%d plates=%d hop_legs=%d\n",
-+                bot.name,k,thing,c,lift->buttons,lift->thresholds,lift->plates,hops);
-         }
-     }
++                if (!hasBtn) lift->noCall[f]=1;
++            }
++        }
++        /* lift_hop: the legs off ledges partway up the shaft. */
++        int hops=0;
++        flex_t minHopDz=Main_bMotsCompat ? 0.15f : 0.25f;
++        for (int i=0;i<bot.nNodes;i++) {
++            if (nav.liftForNode[i]) continue;
++            for (int e=0;e<bot.nodes[i].nEdges;e++) {
++                int to=bot.nodes[i].edges[e].to;
++                if ((to==lift->node[0] || to==lift->node[1]) && fabsf(bot.nodes[to].pos.z-bot.nodes[i].pos.z)>minHopDz) hops++;
++            }
++        }
++        fprintf(stderr,"BOT_LIFT name=%s event=bind lift=%d thing=%d cog=%d buttons=%d thresholds=%d plates=%d hop_legs=%d\n",
++            bot.name,k,lift->thing,cogForLift[k],lift->buttons,lift->thresholds,lift->plates,hops);
++    }
 +    nav.liftsBound=1;
 +}
 +
@@ -15540,10 +16086,14 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +    while ((hit=sithCollision_PopStack())!=NULL) {
 +        if ((hit->type&SITHCOLLISION_ADJOINCROSS) && hit->surface && hit->surface->pAdjoin) {
 +            SithSector *to=hit->surface->pAdjoin->sector;
-+            if (to && ((t->sector[0]>=0 && (int)to->id==t->sector[0]) ||
-+                       (t->sector[1]>=0 && (int)to->id==t->sector[1]))) {
-+                trapped=1; break;
-+            }
++            if (to) {
++                int hitTrapSec=0;
++                for (int sk=0;sk<16 && t->sector[sk]>=0;sk++)
++                    if ((int)to->id==t->sector[sk]) { hitTrapSec=1; break; }
++                if (hitTrapSec) { trapped=1; break; }
+             }
+-            fprintf(stderr,"BOT_LIFT name=%s event=bind lift=%d thing=%d cog=%d buttons=%d thresholds=%d hop_legs=%d\n",
+-                bot.name,k,thing,c,lift->buttons,lift->thresholds,hops);
 +            continue;
 +        }
 +        if (hit->type&SITHCOLLISION_WORLD) {
@@ -15560,8 +16110,8 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 +            SithSector *lsec=Bot_SectorAt(&land,hit->pThingCollided->sector);
 +            if (lsec && Bot_TrapHolds(self,t,land,lsec)) trapped=1;
 +            break;
-+        }
-+    }
+         }
+     }
 +    sithCollision_DecreaseStackLevel();
 +    return trapped;
  }
@@ -15585,7 +16135,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          for (int n=0;n<bot.nNodes;n++)
 -            if (Bot_TrapHolds(self,t,bot.nodes[n].pos,bot.nodes[n].sector)) { traps.zone[n]|=(uint16_t)bit; t->zoneNodes++; }
 +            if (Bot_TrapHolds(self,t,bot.nodes[n].pos,bot.nodes[n].sector)) {
-+                traps.zone[n]|=(uint16_t)bit; t->zoneNodes++;
++                traps.zone[n]|=(uint32_t)bit; t->zoneNodes++;
 +                zsum.x+=bot.nodes[n].pos.x; zsum.y+=bot.nodes[n].pos.y; zsum.z+=bot.nodes[n].pos.z;
 +            }
 +        if (t->zoneNodes>0) {
@@ -15631,7 +16181,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      if (traps.nGates) Bot_GateDetours(self,1);
      fflush(stderr);
  }
-@@ -642,6 +1157,36 @@
+@@ -642,6 +1272,36 @@
      return 0;
  }
  
@@ -15668,7 +16218,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
  /* Read the switches, keep out of live zones. */
  static void Bot_TrapScan(SithThing *self)
  {
-@@ -652,6 +1197,7 @@
+@@ -652,6 +1312,7 @@
      if (bot.now<traps.nextScan) return;
      traps.nextScan=bot.now+0.2f;
      if (traps.nGates && bot.now>=traps.nextDetours && !traps.use) Bot_GateDetours(self,0);
@@ -15676,7 +16226,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      for (int i=0;i<traps.count;i++) {
          BotTrap *t=&traps.list[i];
          int cel=Bot_TrapCel(t);
-@@ -662,8 +1208,10 @@
+@@ -662,8 +1323,10 @@
          }
          /* The fan is safe only while it is seen stopped, with time to spare.
             A field is live (dangerous to touch) while it is on. */
@@ -15688,7 +16238,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          if (!t->live || !BT_ON(TRAP_AVOID)) continue;
          for (int n=0;n<bot.nNodes;n++)
              if ((traps.zone[n]&(1<<i)) && bot.nodes[n].avoidUntil<bot.now+0.5f) Bot_AvoidNode(&bot.nodes[n],0.5f);
-@@ -731,7 +1279,7 @@
+@@ -731,7 +1394,7 @@
     stop the bot choosing where to go next. */
  static int Bot_TrapBusy(SithThing *self)
  {
@@ -15697,7 +16247,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          nav.runPhase || nav.forceJumpPending || nav.jumpUntil>bot.now || nav.waterExitUntil>0 ||
          nav.seekingSurface || nav.combatJumpUntil>bot.now || bot.nextRecovery>0 || bot.armDirect || nav.liftWaitAt;
  }
-@@ -753,7 +1301,11 @@
+@@ -753,7 +1416,11 @@
  static void Bot_TrapConsider(SithThing *self)
  {
      if (!(BT(TRAP_USE)>0) || traps.use || bot.now<traps.nextConsider || !traps.count) return;
@@ -15710,7 +16260,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      if (Bot_TrapBusy(self)) { bot.tele.trapBusy++; return; }
      static flex_t distance[BOT_NODES];
      static int parent[BOT_NODES];
-@@ -771,21 +1323,31 @@
+@@ -771,21 +1438,31 @@
          flex_t reach;
          if (disarm) {
              /* Armed and waiting: an opponent near the ramp keeps it that way.
@@ -15749,7 +16299,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          if (start<0) {
              if ((start=Bot_Nearest(self))<0) return;
              traps.blockGates=1; Bot_PathDistances(self,start,distance,parent); traps.blockGates=0;
-@@ -805,11 +1367,22 @@
+@@ -805,11 +1482,22 @@
      }
      if (chosen<0) return;
      BotTrap *t=&traps.list[chosen];
@@ -15777,7 +16327,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
      }
      if (!Bot_SetRoute(start,t->standNode,parent)) return;
      Bot_TrapBegin(chosen,purpose,best,victims);
-@@ -831,7 +1404,9 @@
+@@ -831,7 +1519,9 @@
          if (from<0 || !traps.gateNode[from]) continue;
          for (int g=0;g<traps.nGates;g++) {
              const BotGate *gate=&traps.gates[g];
@@ -15788,7 +16338,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          }
      }
      return -1;
-@@ -916,7 +1491,27 @@
+@@ -916,7 +1606,27 @@
      if (traps.phase<2 && cel!=traps.startCel) { Bot_TrapEnd("taken",traps.purpose!=BOT_TRAP_OPEN); return 0; }
      if (bot.now>traps.until) { Bot_TrapEnd("timeout",1); return 0; }
      if (traps.phase==2) {
@@ -15817,7 +16367,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
              t->nextTry=bot.now+(traps.purpose==BOT_TRAP_OPEN ? 4.0f : BOT_TRAP_REST);
              if (traps.purpose==BOT_TRAP_DISARM) bot.tele.trapsDisarmed++;
              else if (traps.purpose==BOT_TRAP_OPEN) bot.tele.fieldsOpened++;
-@@ -930,8 +1525,7 @@
+@@ -930,8 +1640,7 @@
              } else { bot.goal=-1; bot.routeCount=bot.routePos=0; bot.nextPlan=0; }
              traps.use=traps.phase=traps.presses=0;
              return 0;
@@ -15827,7 +16377,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
              if (traps.presses>=2) { Bot_TrapEnd("no-response",1); return 0; }
              traps.phase=1;
          }
-@@ -944,12 +1538,52 @@
+@@ -944,12 +1653,52 @@
              !Bot_Clear(self,self->sector,self->position,t->stand.pos,self->collideSize*0.8f,0)) return 1;
          traps.phase=1;
      }
@@ -15884,7 +16434,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          bot.keys[INPUT_FUNC_ACTIVATE]=1; bot.tele.uses++;
          traps.phase=2; traps.pressedAt=bot.now; traps.presses++;
          fprintf(stderr,"BOT_TRAP name=%s event=press trap=%d kind=%s purpose=%s\n",
-@@ -959,34 +1593,90 @@
+@@ -959,34 +1708,90 @@
      return 2;
  }
  
@@ -15987,7 +16537,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
          if (traps.exitNode<0) {
              bot.tele.trapEscapes++;
              fprintf(stderr,"BOT_TRAP name=%s event=escape trap=%d kind=%s cost=%.2f\n",bot.name,
-@@ -997,4 +1687,167 @@
+@@ -997,4 +1802,167 @@
      }
      bot.nextPlan=bot.now+0.5f;
      Bot_Navigate(self);
@@ -16157,7 +16707,7 @@ diff -ruN a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
  }
 diff -ruN a/src/AI/jkBotWaterExit.inc b/src/AI/jkBotWaterExit.inc
 --- a/src/AI/jkBotWaterExit.inc	2026-11-29 23:06:14.805795117 -0500
-+++ b/src/AI/jkBotWaterExit.inc	2026-12-01 23:55:48.730168391 -0500
++++ b/src/AI/jkBotWaterExit.inc	2026-12-02 02:27:51.901667343 -0500
 @@ -1,8 +1,9 @@
  /* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT */
  /* Arc segments are short enough that the ordinary steering probe's endpoint
@@ -16262,7 +16812,7 @@ diff -ruN a/src/AI/jkBotWaterExit.inc b/src/AI/jkBotWaterExit.inc
          flex_t speed=0,along=0;
 diff -ruN a/src/AI/red_tactics_v2.inc b/src/AI/red_tactics_v2.inc
 --- a/src/AI/red_tactics_v2.inc	1969-12-31 19:00:00.000000000 -0500
-+++ b/src/AI/red_tactics_v2.inc	2026-12-01 23:55:48.731112235 -0500
++++ b/src/AI/red_tactics_v2.inc	2026-12-02 02:27:51.901752244 -0500
 @@ -0,0 +1,414 @@
 +/* Per-process multi-head tactical neural policy (RED_TACTICS_V2 / RED_TACTICS_V3).
 + * Deterministic signed 64-bit fixed-point integer MLP matching bots/brain_v2.py
@@ -16680,7 +17230,7 @@ diff -ruN a/src/AI/red_tactics_v2.inc b/src/AI/red_tactics_v2.inc
 +#endif
 diff -ruN a/src/Gui/jkGUIMultiplayer.c b/src/Gui/jkGUIMultiplayer.c
 --- a/src/Gui/jkGUIMultiplayer.c	2026-11-29 23:06:14.862643262 -0500
-+++ b/src/Gui/jkGUIMultiplayer.c	2026-12-01 23:55:48.728879217 -0500
++++ b/src/Gui/jkGUIMultiplayer.c	2026-12-02 02:27:51.901811405 -0500
 @@ -16,6 +16,9 @@
  #include "Gui/jkGUIDialog.h"
  #include "Main/jkStrings.h"
@@ -17111,7 +17661,7 @@ diff -ruN a/src/Gui/jkGUIMultiplayer.c b/src/Gui/jkGUIMultiplayer.c
  
 diff -ruN a/src/Main/Main.c b/src/Main/Main.c
 --- a/src/Main/Main.c	2026-11-29 23:06:14.805918593 -0500
-+++ b/src/Main/Main.c	2026-12-01 23:55:48.729090003 -0500
++++ b/src/Main/Main.c	2026-12-02 02:27:51.901956200 -0500
 @@ -122,8 +122,8 @@
      char* pRemoveExt;
      int bExplicitMap = 1;
