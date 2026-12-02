@@ -6,7 +6,7 @@
   "base_patch_sha256": "6950c859f9e82aca8285daac011e1b72cb2a57644f01d2a465987312100ac52d",
   "archive_sha256": "ca63beaa5c3a283639950be045df0d5ffa5a2fb39cc259db479c3deee4a4a123",
   "base_binary_sha256": "862e566209dae8fab218243a47455b5a5616bf98fb8d1f09fa65969f9c8519aa",
-  "binary_sha256": "59770e529a5ff7622f8fdebf2b44f3296de162d59f459cc54f1c4effaa06e550",
+  "binary_sha256": "3e0e409387d0629b02e1711722469be13bd8d4de00138c034f6aaf56a418388b",
   "gns_sha256": "8246a869b1d72115ecc849309629aa1abbce0bf1a0f23cc70deaded98d82d8e9",
   "policy_patch_sha256": "fc145360f65c45ee2d937db7dcacc11c7daa23f631bb32f2d93a1aebaee9b73a",
   "policy_source_sha256": "b6a4277bed85ac1ad3aeb54b4d1ebdcdfb5013c14f34d7d69d4c6a8da407b098",
@@ -54,8 +54,8 @@
     "AI/jkBot": "62c297b351c882e05717dd8bcce67ed0e53535ef16c04fc2fbef79c1fb40d03c",
     "AI/jkBotPersona": "ce1500cfd532976d6a4761018474dd6d583b3a91089292c3b98e69603dd23a80",
     "Devices/sithControl": "5e66f96e086f38da20b8d608ea87e832dc1404d3bd6dca2fbd2f1cbf7c4774a7",
-    "Gui/jkGUIMultiplayer": "2188963653fba078afede01014fdfc376653621ac78f6ceb537552d0e6656dfc",
-    "Main/Main": "ff9c0cde8939f250609c19b5e9472b2ea2e4dab9ff713d66f89f3c2835fed86a"
+    "Gui/jkGUIMultiplayer": "726f44f082ad24e1ece268cd3a40901da377f0f8b751909daaeb18cf3289ba91",
+    "Main/Main": "131a755f8a345a5cd918b931cd24c3cc29a24dab1e32b2e359d7a976894f89d2"
   },
   "dependencies": {
     "src/AI/jkBot.c": "422cb625054fd87aa5431544d02ce9f8ecc81e431ac8f186854974747c7d4f4a",
@@ -70,7 +70,7 @@
     "src/AI/jkBotForce.inc": "370f81bba65a7d5207e2ab9eee630358dd8e40fa5ba9c51e9aab434a4adf1cef",
     "src/AI/jkBotHearing.inc": "fae44514224c390de3530723d735c8d65221df4352634f4e46237f862028d83e",
     "src/AI/jkBotLoadout.h": "8851fbea5129a9d850b172d50526d04b570cc1cc26a6cd3d293e47110719bf46",
-    "src/AI/jkBotMots.h": "bc4a6b7eb43e5e27c5b525983b1006bf3007a591a04fa4b132bf9fe1acd659b8",
+    "src/AI/jkBotMots.h": "1f0e203e9abbb2416cd10eeabc1df1b35f4e72d5ce3be74ae6a1a779683cbedf",
     "src/AI/jkBotMots.inc": "c0bfbb13e93bae74df2f492fe3ac18848445e47f9a87564c9f07da5b961b7fed",
     "src/AI/jkBotNavigate.inc": "cb0c812eb5c195d321f422734be3c1a0e870307d746a2b385e108a6ca866fe81",
     "src/AI/jkBotNavigation.inc": "c67dbe9166b050acede46d9f362a00e178bcf4d522461c3cc87f2e1b565fbe3a",
@@ -245,14 +245,14 @@
   "transfer_binary_sha256": "d48abd9b8d7e01facacfe8cc47ed27d1a6768b8122a6c9bbcefed17a8dc8196d",
   "custom_patch_sha256": "b2405f6d4887201225d53acc07cd87eaf3fdb4e8aba8d54fc0c2fbfe81100163",
   "custom_source_sha256": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
-  "custom_builder_sha256": "91664c3658ace9df064ee7e32fbe3f780b608fee02fd780a94193a7ed1470f5b",
+  "custom_builder_sha256": "3fae16af6821f43a34a9adc6b27c261946e62f16ddf18d9d3c0fba0bf88cec2a",
   "wading_patch_sha256": "5712e415aa58b162e008e30e5ae30ddca98d345b2dc9eac2a1759f45b9ccec55",
   "c3door_patch_sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d",
-  "candidate_patch_sha256": "0b487ca90231b036912488fe5ff562ddc672e6da98e3802e5a71f3f871a96a41",
+  "candidate_patch_sha256": "3de3be2c6392851f8922a54888d5232302782f68c4604eccc9a6992d20f70489",
   "tactics_v2_source_sha256": "6681691fafad4b22da0675ec151a60fcbe534ffba4ce991f990ea116e7a9f088",
   "candidate_final_shas": {
     "jkBot.c": "422cb625054fd87aa5431544d02ce9f8ecc81e431ac8f186854974747c7d4f4a",
-    "jkBotMots.h": "bc4a6b7eb43e5e27c5b525983b1006bf3007a591a04fa4b132bf9fe1acd659b8",
+    "jkBotMots.h": "1f0e203e9abbb2416cd10eeabc1df1b35f4e72d5ce3be74ae6a1a779683cbedf",
     "jkBotMots.inc": "c0bfbb13e93bae74df2f492fe3ac18848445e47f9a87564c9f07da5b961b7fed",
     "jkBotCombat.inc": "d052a48cf4b9d49f722b98215b3df35b810f67abfb3f9b8ef6aa280e2697f36e",
     "jkBotNavigation.inc": "c67dbe9166b050acede46d9f362a00e178bcf4d522461c3cc87f2e1b565fbe3a",
@@ -262,5 +262,5 @@
     "jkBotRunJump.inc": "5c94489bc4f722261b86c9ac62f348bd8889892db06d211deba39547a686b768",
     "jkBotRouteHints.inc": "4d6cd20aad88fff32eb0df0e5a46f3ae212797d29cf90c3c82d1163342a21399"
   },
-  "candidate_note": "candidate v156: Mysteries of the Sith (MotS) Full Native + WASM Bot Support \u2014 Main_bMotsCompat-gated -botConnect & WebBotStartup entry (/mots/bot-persona.tsv, /mots/bot-behavior.cfg, JKM_MP/JKM_KFY/JKM_SABER admission, 0x1000 Ranked Jedi & 0x2000 Sabers MultiModeFlags, 55-entry models.dat skin/sound validation & substitution); OOB-safe Bot_RequestWeaponSelect across 121..140 with 0.30s dual-slot sibling re-tap, SITHBIN_NUMBINS stock[], and zero-shot 121..140->1..10 Bot_CanonicalWeaponSlot MLP projection; tactical Carbonite (140) freeze spray -> instant mode-1 butt-shatter & ranged weapon shatter, Scope (133, mode-0 only, Scout 200-dmg priority), Concussion (129, <1.15u mode-1 +concblast2 hitscan), BlasTech (132, FIRE2 charge), Crossbow (135, 0.65s FIRE1 charge), Seeker Rail (137, ammo 91), E-Web (130), Flash Bomb (134) + Seeing/look-away defense, and Manual Sequencer (138) remote traps; MotS neutral Force planner (jkBotMots_PlanLoadout), 0.38..0.44s hold-to-target state machine for 38 Push/24 Pull/31 Grip/27 Blind/39 ChainLight, <=1.02u Ysalamiri/Force bubble suppression, neutral Force Surge (64), Saber Throw (37), and 4 Personality class specialists; plus KTFY (ys.3do) 30s lockout, Fool dry/elevated survival circuit, and Friendly/Unfriendly hunter rules with 100% JK1 parity (2026-12-01)"
+  "candidate_note": "candidate v157: Mysteries of the Sith (MotS) Full Native + WASM Bot Support + Companion Mod Skin Preservation \u2014 VFS-verified custom .3do/.snd skin preservation via jkRes_FileOpen/jkRes_FileClose under Main_path / JK_BOT_WEB_MOD=1 (dlil.3do/t800hy4.3do/redmando.3do verbatim without breaking 55-entry models.dat fallback or Team class 0), JK_BOT_WEB_CYCLE_MAPS=1 mid-rotation joiner map safety, WBW .GOO FFA + CTF bindings/doors, competitive MotS metas (0 Scout Seeing), Personalities, and KTFY with 100% JK1 parity (2026-12-02)"
 }
