@@ -392,7 +392,7 @@ def inspect_log(child: Child, *, final=False) -> bool:
         if isinstance(child.memory, LiveNavigationMemory) and line.startswith(b"BOT_BEHAVIOR "):
             behavior = re.fullmatch(rb"BOT_BEHAVIOR name=(\S+) sabers_only=([01]) fists_peace=[01] force_enabled=([01])\r?", line)
             if behavior and behavior[1] == child.label.encode("ascii"):
-                child.memory.rules = navigation_rules(child.memory.rank, behavior[2] == b"1", behavior[3] == b"1")
+                child.memory.rules = child.memory.rules_for(behavior[2] == b"1", behavior[3] == b"1")
                 child.record["navigation_rules"] = child.memory.rules
                 changed = True
         if child.memory and line.startswith(b"BOT_EDGE_ATTEMPT "):
@@ -506,9 +506,15 @@ def launch(config: dict, profiles: list[dict], *, engine: Path, connect: str,
                "teams": config["teams"], "managed": managed,
                "seat_policy": "Static count check only; no live human reservation or cross-run coordination."}
     # Intermediate Force ranks may play, but have no exact persistent rules bank.
-    initial_rules = navigation_rules(config["rank"], config.get("bots_sabers_only", False),
-                                     config.get("bots_force_enabled", True))
-    nav_root = memory_root() if initial_rules or live_rules else None
+    bot_rules = {
+        profile["id"]: navigation_rules(
+            config["rank"], config.get("bots_sabers_only", False), config.get("bots_force_enabled", True),
+            game=session["game"], episode=config["episode"], game_flags=config["game_flags"],
+            personality=personalities[profile["id"]],
+        )
+        for profile in profiles
+    }
+    nav_root = memory_root() if any(bot_rules.values()) or live_rules else None
     if nav_root is not None and mots:
         nav_root = nav_root / "mots"  # MotS geometry never mixes with JK1 banks.
     with engine.open("rb") as stream:
@@ -599,10 +605,15 @@ def launch(config: dict, profiles: list[dict], *, engine: Path, connect: str,
                         del env[key]
                 env.update(admission)
                 memory = None
-                if nav_root:
+                initial_rules = bot_rules[profile["id"]]
+                if nav_root and (initial_rules or live_rules):
                     try:
                         if live_rules:
-                            memory = LiveNavigationMemory(nav_root, profile["id"], nav_build, config["rank"])
+                            memory = LiveNavigationMemory(
+                                nav_root, profile["id"], nav_build, config["rank"],
+                                game=session["game"], episode=config["episode"],
+                                game_flags=config["game_flags"], personality=personality,
+                            )
                             # The native map cache filenames already include the effective
                             # rules and rank. Keep them distinct from the global learned prior.
                             map_cache = nav_root / nav_build / profile["id"]

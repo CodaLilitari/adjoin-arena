@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 
-from bots.navigation_memory import NavigationMemory, memory_root, parse_observation
+from bots.navigation_memory import NavigationMemory, memory_root, parse_observation, web_navigation_rules
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 from bots.run import load_profiles
 from bots.settings import GAMES, assign_personalities, personality_index, resolve_mots_skin
@@ -398,7 +398,7 @@ class Host:
                               "graphics":None, "view":None, "stage":"waiting", "dropped":0, "nav_dropped":0} for ident in seat_ids}
         self.nav_memories = {}
         self.nav_errors = {}
-        self.nav_root = memory_root() if learn_navigation and mode not in MOTS_MODES else None
+        self.nav_root = memory_root() if learn_navigation else None
         if self.nav_root is not None and game == "mots":
             self.nav_root = self.nav_root / "mots"  # MotS geometry never mixes with JK1 banks.
         if practice_rate is not None and self.nav_root is not None:
@@ -419,10 +419,15 @@ class Host:
         self.port = self.relay_port = self.http = None
         self.capture = None
 
+    def navigation_rules(self, ident):
+        return web_navigation_rules(self.mode, game=self.game,
+                                    personality=self.personalities.get(ident, "auto"))
+
     def open_navigation(self, ident):
         if self.nav_build and ident not in self.nav_memories:
             try:
-                self.nav_memories[ident] = NavigationMemory(self.nav_root, ident, self.nav_build, self.mode)
+                self.nav_memories[ident] = NavigationMemory(self.nav_root, ident, self.nav_build,
+                                                            self.navigation_rules(ident))
             except (OSError, ValueError, sqlite3.Error):
                 self.nav_errors[ident] = "Unable to open this seat's navigation database."
             else:
@@ -624,7 +629,8 @@ class Host:
         if (type(first) is not int or not 1 <= first < 2**52 or type(lines) is not list
                 or not 1 <= len(lines) <= 32):
             raise web.HTTPBadRequest()
-        name = seat_character(ident, self.gob_models)[0]
+        name = (seat_mots_character(ident, self.personalities.get(ident, "auto"), self.profiles)[0]
+                if self.game == "mots" else seat_character(ident, self.gob_models)[0])
         observations = [parse_observation(s, name) if isinstance(s, str) and len(s) <= 512 else None
                         for s in lines]
         memory = self.nav_memories.get(ident)

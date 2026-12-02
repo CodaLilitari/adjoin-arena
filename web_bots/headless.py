@@ -376,7 +376,7 @@ class Launcher:
         results = {}
         game = getattr(self.args, "game", None) or "jk1"
         host_mode = self.args.command == "host"
-        rules = (self.args.mode, self.args.mode in ARENA_MODES) if host_mode else None
+        rules = (self.args.mode, self.args.mode in MODES) if host_mode else None
         personalities = self.personalities if host_mode else None
         for ident in seats:
             spec = SimpleNamespace(data=self.args.data, room_id=room_id, seat=ident, relay=self.args.relay,

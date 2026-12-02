@@ -308,12 +308,13 @@ class HostedMots(unittest.IsolatedAsyncioTestCase):
     async def test_personalities_arena_boot(self):
         host = self.host(self.data, self.engine, self.root / "run", "Sith_Room", None, False,
                           "personalities", game="mots")
-        self.assertIsNone(host.nav_root)  # no persistent rules bank for Personalities
+        self.assertEqual(host.nav_root, self.root / "navigation" / "mots")
         client = await self.start(host)
         classes = {}
         for ident in serve.SEATS:
             data = await self.boot(client, host, ident)
             env = data["env"]
+            self.assertTrue(data["navigation"])
             self.assertEqual(data["game"], "mots")
             self.assertEqual(env["JK_BOT_WEB_GAME"], "mots")
             self.assertEqual(env["JK_BOT_WEB_MODE"], "personalities")
@@ -427,15 +428,17 @@ class JoinRoomMots(unittest.IsolatedAsyncioTestCase):
             for flags, rank, mode, learn, pers in ((0x1000, 8, "ff-guns", True, False),
                                                    (0x1080, 8, "ff-guns", True, False),
                                                    (0x1080, 0, "nf-guns", True, False),
-                                                   (0, 7, "personalities", False, True),
+                                                   (0, 7, "personalities", True, True),
                                                    (0x1000, 4, "ff-guns", False, False)):
                 replies.append(entry(flags=flags, rank=rank))
                 detail = await J.mots_join_rules(room, False)
                 self.assertEqual((detail["mode"], detail["learn"], detail["personalities"]), (mode, learn, pers))
                 self.assertEqual(await J.join_rules(room, False), (mode, learn))
             kfy = SelectedRoom(url, 40, "JKM_KFY", "k1.jkl", "mara", None, "mots")
-            replies.append(entry(b"JKM_KFY", b"k1.jkl", 0, 7))
-            self.assertEqual((await J.mots_join_rules(kfy, False))["personalities"], True)
+            for flags, rank, pers in ((0, 7, True), (0x1000, 8, False), (0x1000, 0, False)):
+                replies.append(entry(b"JKM_KFY", b"k1.jkl", flags, rank))
+                detail = await J.mots_join_rules(kfy, False)
+                self.assertEqual((detail["mode"], detail["learn"], detail["personalities"]), ("ktfy", True, pers))
             self.assertEqual(set(queries), {"list mots"})
 
     def test_room_eligibility_by_game(self):
@@ -634,6 +637,220 @@ class NativeLauncherMots(unittest.TestCase):
             session = json.loads((directory / "session.json").read_text())
             self.assertEqual(session["game"], "mots")
             self.assertEqual({b["id"]: b["personality"] for b in session["bots"]}.get("mara"), "jedi")
+
+
+class NavigationMemoryMots(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.nav_dir = self.root / "navigation"
+        env = patch.dict(os.environ, {"ADJOIN_NAV_MEMORY": str(self.nav_dir)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.data = mots_tree(self.root / "MotS")
+        self.engine = self.root / "engine"
+        self.engine.mkdir()
+        (self.engine / "openjkdf2.js").write_text("")
+        (self.engine / "openjkdf2.wasm").write_bytes(b"mots-wasm-v156")
+
+    def host(self, *args, **kwargs):
+        host = serve.Host(*args, **kwargs)
+        self.addCleanup(host.close)
+        return host
+
+    async def start(self, host):
+        server = TestServer(host.app(), host="127.0.0.1")
+        client = TestClient(server)
+        await client.start_server()
+        host.set_port(server.port)
+        self.addAsyncCleanup(client.close)
+        return client
+
+    @staticmethod
+    def edge_line(player_name, event="arrive", edge=1, dist=650, dz=350):
+        return (f"BOT_EDGE_ATTEMPT name={player_name} t=4.250 event={event} from_key=a1 to_key=b2 "
+                f"edge={edge} dist_mm={dist} dz_mm={dz} from_water=0 to_water=0 dest_item=1 "
+                f"base_cost_milli=1400 degree_from=2 degree_to=3")
+
+    async def test_web_save_and_reload_across_ff_guns_personalities_and_ktfy(self):
+        from bots.navigation_memory import NavigationMemory
+
+        build = None
+        scenarios = [
+            ("ff-guns", None, "lily", "Bot_Lilitari", "ff-guns"),
+            ("personalities", {"lily": "jedi"}, "lily", "Bot_Lilitari", "personalities-jedi"),
+            ("personalities", {"lily": "soldier"}, "lily", "Bot_Lilitari", "personalities-soldier"),
+            ("ktfy", None, "lily", "Bot_Lilitari", "ktfy"),
+            ("ktfy", {"lily": "bounty"}, "lily", "Bot_Lilitari", "ktfy-bounty"),
+        ]
+        digests = {}
+        for idx, (mode, pers, seat, player, expected_bank) in enumerate(scenarios):
+            with self.subTest(mode=mode, bank=expected_bank):
+                h1 = self.host(self.data, self.engine, self.root / f"m1-{idx}", "Room_A", None, False,
+                               mode, game="mots", personalities=pers)
+                build = h1.nav_build
+                self.assertEqual(h1.navigation_rules(seat), expected_bank)
+                c1 = await self.start(h1)
+                auth1 = {"Authorization": "Bearer " + h1.tokens[seat]}
+                instance1 = f"{idx:032x}"
+                boot1 = await (await c1.post(f"/engine/{seat}/boot", json={"instance": instance1}, headers=auth1)).json()
+                self.assertTrue(boot1["navigation"])
+                self.assertIsNone(boot1["prior"])
+                lines = [self.edge_line(player, "arrive" if n % 2 == 0 else "stall", edge=1 + idx)
+                         for n in range(idx + 2)]
+                saved = await (await c1.post(f"/engine/{seat}/navigation",
+                                             json={"instance": instance1, "first": 1, "lines": lines},
+                                             headers=auth1)).json()
+                self.assertEqual(saved, {"next": len(lines) + 1, "discarded": 0})
+
+                # Second match reloads the exact learned prior for that mode/class bank.
+                h2 = self.host(self.data, self.engine, self.root / f"m2-{idx}", "Room_B", None, False,
+                               mode, game="mots", personalities=pers)
+                c2 = await self.start(h2)
+                auth2 = {"Authorization": "Bearer " + h2.tokens[seat]}
+                boot2 = await (await c2.post(f"/engine/{seat}/boot", json={"instance": "f" * 32}, headers=auth2)).json()
+                self.assertTrue(boot2["navigation"])
+                self.assertIsNotNone(boot2["prior"])
+                weights_text, digest, steps = boot2["prior"]
+                self.assertTrue(weights_text.startswith("ADJOIN_EDGE_V1"))
+                self.assertEqual(steps, len(lines))
+                digests[expected_bank] = digest
+
+        # All 5 MotS banks remain distinct, and JK1's root has zero pollution.
+        self.assertEqual(len(set(digests.values())), 5)
+        for rules in ("ff-guns", "nf-guns", "ff-sabers", "nf-sabers"):
+            self.assertIsNone(NavigationMemory(self.nav_dir, "lily", build, rules).snapshot())
+
+    def test_native_rules_and_persistent_reload_across_mots_modes(self):
+        from bots.navigation_memory import LiveNavigationMemory, NavigationMemory, navigation_rules
+
+        self.assertEqual(navigation_rules(8, False, True, game="mots", episode="JKM_MP", game_flags=0x1000), "ff-guns")
+        self.assertEqual(navigation_rules(8, False, True, game="mots", episode="JKM_SABER", game_flags=0x3000), "ff-sabers")
+        self.assertEqual(navigation_rules(0, False, True, game="mots", episode="JKM_MP", game_flags=0x1000), "nf-guns")
+        self.assertEqual(navigation_rules(7, False, True, game="mots", episode="JKM_MP", game_flags=0,
+                                          personality="scout"), "personalities-scout")
+        self.assertEqual(navigation_rules(8, False, True, game="mots", episode="JKM_KFY", game_flags=0x1000), "ktfy")
+        self.assertEqual(navigation_rules(0, False, False, game="mots", episode="JKM_KFY", game_flags=0x1000), "ktfy-nf")
+        self.assertEqual(navigation_rules(7, False, True, game="mots", episode="JKM_KFY", game_flags=0,
+                                          personality="bounty"), "ktfy-bounty")
+        self.assertIsNone(navigation_rules(4, False, True, game="mots", episode="JKM_MP", game_flags=0x1000))
+        # JK1 intermediate rank rule stays unchanged.
+        self.assertIsNone(navigation_rules(7, False, True))
+
+        live = LiveNavigationMemory(self.nav_dir / "mots", "mara", "d" * 64, 7,
+                                    game="mots", episode="JKM_MP", game_flags=0, personality="jedi")
+        self.assertEqual(live.rules, "personalities-jedi")
+        self.assertEqual(live.rules_for(True, False), "nf-sabers")
+
+        # Native launcher persists BOT_EDGE_ATTEMPT in match 1 and reloads geometry.weights in match 2.
+        (self.data / "player").mkdir(exist_ok=True)
+        edge_mara = self.edge_line("Bot_MaraJade", "arrive")
+        edge_boba = self.edge_line("Bot_BobaFett", "stall")
+        script = self.root / "fake-bot"
+        script.write_text(
+            "#!" + os.sys.executable + "\n"
+            "import json, os, sys, time\n"
+            "from pathlib import Path\n"
+            "name = sys.argv[sys.argv.index('-botName') + 1]\n"
+            "Path('env.json').write_text(json.dumps({k: v for k, v in os.environ.items() "
+            "if k.startswith(('ADJOIN_', 'JK_BOT_', 'OPENJK'))}))\n"
+            "print('BOT_JOINED slot=1 net=' + str(os.getpid()), flush=True)\n"
+            f"print({edge_mara!r} if name == 'Bot_MaraJade' else {edge_boba!r}, flush=True)\n"
+            "time.sleep(0.35)\n",
+            encoding="utf-8",
+        )
+        script.chmod(0o700)
+        everyone = run.load_profiles(mots=True)
+        profiles = [everyone["mara"], everyone["boba_fett"]]
+        cfg = conf.validate({"game": "mots", "game_data": str(self.data), "episode": "JKM_MP",
+                             "map": "mdm02_freezer.jkl", "max_players": 8})
+        with patch.dict(os.environ, {"DISPLAY": ":99"}), patch("sys.stdout"), patch("sys.stderr"):
+            code1, run1 = run.launch(cfg, profiles, engine=script, connect="127.0.0.1:3500",
+                                     runtime=self.root / "native1", seconds=0.12, taunts=False)
+            code2, run2 = run.launch(cfg, profiles, engine=script, connect="127.0.0.1:3500",
+                                     runtime=self.root / "native2", seconds=0.12, taunts=False)
+        self.assertEqual((code1, code2), (0, 0))
+        s1 = json.loads((run1 / "session.json").read_text())
+        s2 = json.loads((run2 / "session.json").read_text())
+        self.assertEqual({b["id"]: b["navigation_rules"] for b in s1["bots"]},
+                         {"mara": "personalities-jedi", "boba_fett": "personalities-bounty"})
+        for bot in s2["bots"]:
+            self.assertEqual(bot["navigation_prior_steps"], 1)
+            self.assertTrue((run2 / bot["id"] / "geometry.weights").is_file())
+        # JK1 bank for boba_fett remains empty.
+        build = next((self.nav_dir / "mots").iterdir()).name
+        self.assertIsNone(NavigationMemory(self.nav_dir, "boba_fett", build, "ff-guns").snapshot())
+
+
+class MapAuditAndSpawnAtlasMots(unittest.TestCase):
+    MOTS_JKL = (
+        "SECTION: SECTORS\nWorld sectors 3\nend\n"
+        "SECTION: COGS\n0: kfy_main.cog 2 3\nend\n"
+        "SECTION: TEMPLATES\nWorld templates 6\n"
+        "_actor none type=actor\n"
+        "walkplayer _actor type=player\n"
+        "_powerup none type=item\n"
+        "carbgun _powerup model3d=cbnp.3do\n"
+        "ctf_redflag _powerup model3d=ys.3do\n"
+        "ysalamiribranch none model3d=ysbranch.3do\n"
+        "end\n"
+        "SECTION: THINGS\nWorld things 8\n"
+        "0: walkplayer walkplayer 0 0 0.1 0 0 0 0 -1\n"
+        "1: carbgun carbgun 1 0 0.1 0 0 0 1 0 respawnfactor=.9\n"
+        "2: ctf_redflag ysalamiri 2 0 0.1 0 0 0 2 -1\n"
+        "3: ysalamiribranch branch 2 0 0 0 0 0 2 -1\n"
+        "end\n"
+        "SECTION: ARCHLIGHTING\nend\n"
+    ).encode("latin-1")
+
+    def test_goo_archive_audit_and_spawn_atlas(self):
+        from bots import map_audit, spawn_atlas
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            wbw_goo = root / "wbw_jk1mp_mots.goo"
+            payload = bytearray()
+            entries = []
+            for name, body in (("episode.jk", b'"WBW"\nTYPE 2\n'), ("jkl\\m10.jkl", self.MOTS_JKL)):
+                entries.append(struct.pack("<II128s", 12 + len(payload), len(body), name.encode()))
+                payload.extend(body)
+            wbw_goo.write_bytes(b"GOB " + struct.pack("<II", 20, 12 + len(payload)) + payload
+                                + struct.pack("<I", len(entries)) + b"".join(entries))
+
+            atlas = spawn_atlas.build_archive_atlas(wbw_goo)
+            self.assertEqual(atlas["status"], "pass", atlas["errors"])
+            self.assertEqual(atlas["maps"][0]["player_starts"], 1)
+            self.assertEqual(atlas["maps"][0]["starts"][0]["properties"]["archlight"], "-1")
+            out_json = root / "atlas.json"
+            self.assertEqual(spawn_atlas.main(["--archive", str(wbw_goo), "--output", str(out_json)]), 0)
+
+            text, _ = map_audit._default_catalog_source("mots")
+            cat = map_audit.pickup_catalog(text)
+            audited = map_audit.audit_archive(wbw_goo, cat, ktfy=True)
+            self.assertEqual(audited["status"], "pass", audited)
+            self.assertEqual(audited["maps"][0]["item_categories"], {"flag": 1, "weapon": 1})
+            self.assertTrue(audited["maps"][0]["ktfy_bindings"]["validated"])
+
+    @unittest.skipUnless((RETAIL / "episode/JKM_MP.GOO").is_file(), "retail MotS baseline not mounted")
+    def test_retail_mots_spawn_atlas_and_map_audit(self):
+        from bots import map_audit, spawn_atlas
+
+        atlas = spawn_atlas.build_atlas(RETAIL, game="mots")
+        self.assertEqual(atlas["status"], "pass", atlas["errors"])
+        self.assertEqual({e["episode"]: len(e["maps"]) for e in atlas["episodes"]},
+                         {"jkm_mp": 16, "jkm_kfy": 5, "jkm_saber": 4})
+        self.assertTrue(all(m["player_starts"] > 0 for e in atlas["episodes"] for m in e["maps"]))
+
+        report = map_audit.audit(RETAIL, game="mots")
+        self.assertEqual({e["episode"]: len(e["maps"]) for e in report["episodes"]},
+                         {"jkm_mp": 16, "jkm_kfy": 5, "jkm_saber": 4})
+        for ep in report["episodes"]:
+            self.assertEqual(ep["missing_maps"], [])
+            for m in ep["maps"]:
+                self.assertEqual(m["errors"], [], m["map"])
+        kfy = next(e for e in report["episodes"] if e["episode"] == "jkm_kfy")
+        self.assertTrue(all(m["ktfy_bindings"]["validated"] for m in kfy["maps"]))
 
 
 if __name__ == "__main__":

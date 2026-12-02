@@ -185,11 +185,12 @@ async def mots_join_rules(room: SelectedRoom, sabers_only: bool) -> dict:
                         break
     except (OSError, TimeoutError, ClientError):
         pass
+    verified = entry is not None and entry["rank"] is not None
     if entry is None:
         # Unverified entry: the ordinary MotS ranked-Jedi default (full Force).
         entry = {"flags": MOTS_FLAG_RANKED_JEDI, "rank": None}
     mode, personalities = mots_mode(room.episode, entry["flags"], entry["rank"], sabers_only)
-    learn = mode in ("ff-guns", "ff-sabers", "nf-guns", "nf-sabers") and entry["rank"] in (0, 8)
+    learn = verified and entry["rank"] in ((7, 8) if personalities and mode != "ktfy" else (0, 7, 8))
     if not learn:
         print("Navigation learning disabled for this visit: the MotS room's mode or rank has no exact bank.",
               flush=True)
