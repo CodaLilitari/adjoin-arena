@@ -25,7 +25,7 @@ TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
 CANDIDATE=NATIVE/"candidate/candidate-v156.patch"
-CANDIDATE_SHA = "73fc4f03043509e51a752637dc32455258d9e211f0a99639fead2567536e6162"
+CANDIDATE_SHA = "0b487ca90231b036912488fe5ff562ddc672e6da98e3802e5a71f3f871a96a41"
 
 
 def _main_extra_includes(roots):

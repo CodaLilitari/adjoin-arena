@@ -16,7 +16,7 @@ GUI_MP_OBJ = "CMakeFiles/sith_engine.dir/src/Gui/jkGUIMultiplayer.c.o"
 MAIN_OBJ = "CMakeFiles/sith_engine.dir/src/Main/Main.c.o"
 C3_DOOR_PATCH = HERE / "c3-door-access.patch"
 UNIFIED_PATCH = HERE / "unified-v156.patch"
-UNIFIED_PATCH_SHA = "64966a825d3c25b107df5d314d66675240438443ceddbb200695c59e7c55eb9d"
+UNIFIED_PATCH_SHA = "729c3a43072d11e17f2a40b4f546f32a117438db6833187535edb2435130a55f"
 
 
 def digest(path: Path) -> str:

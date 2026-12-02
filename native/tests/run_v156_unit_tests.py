@@ -146,8 +146,8 @@ def check_source_invariants(src_root: Path) -> None:
     assert "Bot_InjectThrustEdges" in nav_txt and '"mdm02switch0"' in nav_txt and "branchRadii" in nav_txt, (
         "jkBotNavigation.inc must inject upward USETHRUST edges, skip mdm02switch0, and anchor elevated KTFY branch"
     )
-    assert '"br_ctf_main.cog"' in nav_txt and '"br_ctf_challenge.jkl"' in nav_txt, (
-        "jkBotNavigation.inc must bind WBW br_ctf_main.cog and br_ctf_challenge.jkl colored key doors"
+    assert '"br_ctf_main.cog"' in nav_txt and '"br_ctf_challenge.jkl"' in nav_txt and "eceaa0605dc86c83ec7b22821da27cab71e4afc76cde56dc2d6869879f55f881" in nav_txt, (
+        "jkBotNavigation.inc must bind WBW br_ctf_main.cog and type=ghost-fixed br_ctf_challenge.jkl colored key doors"
     )
     assert "needGunRoute" in bot_core_txt and "shortDepths" in bot_core_txt, (
         "jkBot.c must keep ff-guns weapon route across vertical gaps and unpinch narrow rib pockets"
@@ -1770,6 +1770,28 @@ static void TestPass4WbwCtfAndFreezerVerticalGap(void)
     bot.now = 42.0f; bot.nextSelect = 0.0f;
     Bot_MotsSelectWeapon(&self, 0.60f);
     assert(bot.keys[INPUT_FUNC_SELECT1] == 1 && mots.wantWeapon == JKBM_SABER);
+
+    /* 9e. Pass-5 > 5.0s flat-ground unarmed breakout (unless target HP < 35 or heavy gun owned) */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Bot_MotsResetState();
+    GiveItem(&self, JKBM_SABER, 1.0f);
+    GiveItem(&self, JKBM_BRYAR, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 50.0f);
+    enemy.actorParams.health = 100.0f;
+    things[2].type = SITH_THING_ITEM;
+    stdString_SafeStrCopy(things[2].aName, "strifle", sizeof(things[2].aName));
+    bot.nNodes = 1; bot.nodes[0].item = 2; bot.nodes[0].avoidUntil = 0.0f;
+    bot.now = 1.0f; Bot_MotsUpdateUnarmedTimer(&self, 0);
+    bot.now = 4.5f; Bot_MotsUpdateUnarmedTimer(&self, 0);
+    assert(Bot_MotsNeedFlatGunBreakout(&self, &enemy) == 0); /* <= 5.0s */
+    bot.now = 6.2f; Bot_MotsUpdateUnarmedTimer(&self, 0);
+    assert(Bot_MotsNeedFlatGunBreakout(&self, &enemy) == 1); /* > 5.0s & weapon node exists! */
+    enemy.actorParams.health = 25.0f;
+    assert(Bot_MotsNeedFlatGunBreakout(&self, &enemy) == 0); /* finish low-HP (< 35) target! */
+    enemy.actorParams.health = 100.0f;
+    GiveItem(&self, JKBM_STRIFLE, 1.0f);
+    Bot_MotsUpdateUnarmedTimer(&self, 0);
+    assert(Bot_MotsNeedFlatGunBreakout(&self, &enemy) == 0); /* armed with ST Rifle -> 0! */
 
     puts("PASS [9/9] Pass-4 WBW MotS CTF flags/keys/doors, bin-81 bubble guard & vertical-gap blaster selection");
 }}
