@@ -205,13 +205,16 @@
         loaded.push([item.path,new Uint8Array(await r.arrayBuffer())]);
       }
       const env = boot.env;
+      // jk1 (default) keeps every path unchanged; mots boots -motsCompat under /mots.
+      const game = boot.game === "mots" ? "mots" : "jk1";
+      const root = "/" + game;
       stage = "startup";
       status.textContent = "Starting JKWeb";
       mod = globalThis.Module = {
         canvas,
-        arguments: boot.mod ? ["-path","jkmods/companion"] : [],
+        arguments: [...(game === "mots" ? ["-motsCompat"] : []), ...(boot.mod ? ["-path","jkmods/companion"] : [])],
         jkBotConfig:{navObserve:!!boot.navigation,
-                     edgeModel:boot.prior ? "/jk1/persist/geometry.weights" : undefined,
+                     edgeModel:boot.prior ? root+"/persist/geometry.weights" : undefined,
                      edgeDigest:boot.prior ? boot.prior[1] : undefined,lily:adaptiveLily,mode:env.JK_BOT_WEB_MODE,role:env.JK_BOT_WEB_ROLE,room:env.JK_BOT_WEB_ROOM,name:env.JK_BOT_WEB_NAME,
                      episode:env.JK_BOT_WEB_EPISODE,map:env.JK_BOT_WEB_MAP,maxPlayers:env.JK_BOT_WEB_MAX_PLAYERS,
                      scoreLimit:env.JK_BOT_WEB_SCORE_LIMIT,cycleMaps:env.JK_BOT_WEB_CYCLE_MAPS,
@@ -219,7 +222,8 @@
                      taunts:env.JK_BOT_TAUNTS,privateDuels:env.JK_BOT_PRIVATE_DUELS,hitRules:env.JK_BOT_WEB_HIT_RULES,
                      noRender:env.JK_BOT_WEB_NO_RENDER==="1" && env.JK_BOT_WEB_ROLE!=="host" ? "1" : undefined,
                      saberColor:env.JK_BOT_WEB_SABER_COLOR,trace:env.JK_BOT_TRACE_FORCE==="1",
-                     style:env.JK_BOT_FORCE_STYLE,thirdPerson:env.JK_BOT_WEB_THIRD_PERSON==="1",elite:true},
+                     style:env.JK_BOT_FORCE_STYLE,thirdPerson:env.JK_BOT_WEB_THIRD_PERSON==="1",elite:true,
+                     ...(game === "mots" ? {game, personality:env.JK_BOT_PERSONALITY || "auto"} : {})},
         jkRelayUrl:boot.relay || "ws://"+location.host+"/relay",
         locateFile:name => "/wasm/"+name,
         onJkBotEvent:outgoing,
@@ -241,13 +245,14 @@
         preRun:[() => {
           const fs = mod.FS;
           for (const path of ["/jk1/player","/jk1/persist","/mots/player","/mots/persist"]) fs.mkdirTree(path);
-          if (boot.prior) fs.writeFile("/jk1/persist/geometry.weights",new TextEncoder().encode(boot.prior[0]));
+          if (boot.prior) fs.writeFile(root+"/persist/geometry.weights",new TextEncoder().encode(boot.prior[0]));
           mod.jkSavesMounted = true;
           for (const [path,data] of loaded) {
             fs.mkdirTree(path.slice(0,path.lastIndexOf("/")));
             fs.writeFile(path,data,{canOwn:true});
           }
-          if (boot.persona) fs.writeFile("/jk1/bot-persona.tsv",boot.persona);
+          if (boot.persona) fs.writeFile(root+"/bot-persona.tsv",boot.persona);
+          if (game === "mots" && boot.behavior) fs.writeFile(root+"/bot-behavior.cfg",boot.behavior);
           loaded.length=0;
           if (mod.ENV || globalThis.ENV) Object.assign(mod.ENV || globalThis.ENV,env);
         }],
@@ -278,10 +283,11 @@
           }
           if (typeof globalThis.adjoinPublishZoneRoster === "function" && mod.jkMaps) {
             const maps = mod.jkMaps, origHost = maps.host, origUnhost = maps.unhost, origFeedUp = maps.feedUp;
-            let hostedMap = env.JK_BOT_WEB_EPISODE ? {name: String(env.JK_BOT_WEB_EPISODE).toLowerCase(), ext: "gob"} : null;
+            const archiveExt = game === "mots" ? "goo" : "gob";
+            let hostedMap = env.JK_BOT_WEB_EPISODE ? {name: String(env.JK_BOT_WEB_EPISODE).toLowerCase(), ext: archiveExt} : null;
             if (typeof origHost === "function") {
               maps.host = (name, ext) => {
-                hostedMap = {name: String(name || "").toLowerCase(), ext: ext || "gob"};
+                hostedMap = {name: String(name || "").toLowerCase(), ext: ext || archiveExt};
                 return origHost(name, ext);
               };
             }

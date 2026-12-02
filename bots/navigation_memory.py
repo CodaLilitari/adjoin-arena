@@ -37,23 +37,73 @@ def memory_root():
     return Path(override).expanduser().resolve() if override else state / "adjoin-arena/navigation"
 
 
-def navigation_rules(rank, sabers_only, force_enabled):
-    """Only ranks 0 and 8, or explicitly disabled Force, have a matching bank."""
-    if force_enabled and rank not in (0, 8):
+JK_NAVIGATION_RULES = ("nf-guns", "nf-sabers", "ff-guns", "ff-sabers")
+MOTS_NAVIGATION_RULES = (
+    "personalities",
+    "personalities-jedi", "personalities-bounty", "personalities-scout", "personalities-soldier",
+    "ktfy", "ktfy-nf",
+    "ktfy-jedi", "ktfy-bounty", "ktfy-scout", "ktfy-soldier",
+)
+NAVIGATION_RULES = JK_NAVIGATION_RULES + MOTS_NAVIGATION_RULES
+_MOTS_CLASSES = ("jedi", "bounty", "scout", "soldier")
+
+
+def web_navigation_rules(mode, *, game="jk1", personality="auto"):
+    """Rules bank directory name for a browser/headless seat."""
+    if game != "mots":
+        if mode not in JK_NAVIGATION_RULES:
+            raise ValueError("Invalid navigation rules")
+        return mode
+    cls = str(personality or "auto").strip().casefold()
+    if mode == "personalities":
+        return f"personalities-{cls}" if cls in _MOTS_CLASSES else "personalities"
+    if mode == "ktfy":
+        return f"ktfy-{cls}" if cls in _MOTS_CLASSES else "ktfy"
+    if mode in JK_NAVIGATION_RULES:
+        return mode
+    raise ValueError("Invalid navigation rules")
+
+
+def navigation_rules(rank, sabers_only, force_enabled, *, game="jk", episode="", game_flags=0, personality="auto"):
+    """Persistent rules bank for a native session (JK ranks 0/8; all MotS MP modes)."""
+    if game != "mots":
+        if force_enabled and rank not in (0, 8):
+            return None
+        return ("ff" if force_enabled and rank else "nf") + ("-sabers" if sabers_only else "-guns")
+    stem = str(episode or "").casefold().removesuffix(".goo").removesuffix(".gob")
+    cls = str(personality or "auto").strip().casefold()
+    sabers = bool(sabers_only or (game_flags & 0x2000) or stem == "jkm_saber")
+    personalities = not bool(game_flags & 0x1000)
+    if stem == "jkm_kfy":
+        if not force_enabled or rank == 0:
+            return "ktfy-nf"
+        if personalities and rank in (7, 8):
+            return f"ktfy-{cls}" if cls in _MOTS_CLASSES else "ktfy"
+        return "ktfy" if rank in (7, 8) else None
+    if not force_enabled or rank == 0:
+        return "nf-sabers" if sabers else "nf-guns"
+    if rank not in (7, 8):
         return None
-    return ("ff" if force_enabled and rank else "nf") + ("-sabers" if sabers_only else "-guns")
+    if personalities:
+        return f"personalities-{cls}" if cls in _MOTS_CLASSES else "personalities"
+    return "ff-sabers" if sabers else "ff-guns"
 
 
 class LiveNavigationMemory:
     """Partition one native log by the behavior the engine actually applied."""
 
-    def __init__(self, root, profile, build, rank):
+    def __init__(self, root, profile, build, rank, *, game="jk", episode="", game_flags=0, personality="auto"):
         self.root, self.profile, self.build, self.rank = root, profile, build, rank
+        self.game, self.episode, self.game_flags, self.personality = game, episode, game_flags, personality
         # Bot_ReloadBehavior emits an event only if it changes these engine defaults.
-        self.rules = navigation_rules(rank, False, True)
+        self.rules = self.rules_for(False, True)
         self.banks = {}
         self.saved = {}
         self.sequence = 0
+
+    def rules_for(self, sabers_only, force_enabled):
+        return navigation_rules(self.rank, sabers_only, force_enabled, game=self.game,
+                                episode=self.episode, game_flags=self.game_flags, personality=self.personality)
 
     def bank(self, rules):
         if rules not in self.banks:
@@ -84,7 +134,7 @@ class NavigationMemory:
             raise ValueError("Invalid navigation memory identity")
         self.directory = Path(root) / build / profile
         if rules is not None:
-            if rules not in ("nf-guns", "nf-sabers", "ff-guns", "ff-sabers"):
+            if rules not in NAVIGATION_RULES:
                 raise ValueError("Invalid navigation rules")
             self.directory /= rules
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)

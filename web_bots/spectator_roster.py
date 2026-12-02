@@ -20,18 +20,20 @@ UPLOAD_COOLDOWN = 60
 ZONE = "https://jediknight.zone"
 
 # Use the pinned engine's own packer and retail-file exclusion rules.
-PREPARE = """async fp => {
+PREPARE = r"""async fp => {
     const {jkMods: mods, jkMaps: maps} = window.Module;
     const current = mods.current();
     if (!current || current.fp !== fp || current.path !== 'jkmods/companion')
         throw new Error('The requested roster is no longer mounted.');
     const root = maps.core.gameRoot();
+    // MotS (-motsCompat) runs from /mots, whose retail archives are .goo.
+    const retail = /\/mots$/i.test(root) ? 'goo' : 'gob';
     const pack = mods.lib.pack(root + '/' + current.path);
     if (pack.entries.length !== 1 || pack.entries[0].name !== 'lilitari.gob' ||
         await maps.lib.sha256(pack.bytes) !== fp)
         throw new Error('The mounted roster differs from the advertised file.');
     const plan = await maps.lib.planShareRanges(pack.bytes, mods.lib.shareRanges(pack),
-                                                maps.core.retailSources(root, 'gob'));
+                                                maps.core.retailSources(root, retail));
     if (!plan.ok) throw new Error('JKWeb refused to share this roster.');
     return {stream: plan.stream, info: {status:'ok', name:current.name, ext:'gob',
         size:pack.bytes.length, sha256:fp, streamSize:plan.stream.length, refsBytes:plan.refsBytes}};

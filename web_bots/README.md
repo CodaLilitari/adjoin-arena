@@ -95,6 +95,50 @@ enemy flag. Both ended without a recorded capture. On the guns run both
 players stayed in the same respective sectors over their final five
 ten-second checks. [Windows C2 and C3 match telemetry](../qa/windows-stock-ctf-c2-c3.json)
 
+## Mysteries of the Sith (MotS) rooms
+
+The same JS/WASM engine runs MotS when `--game mots` is selected (or inferred):
+each seat boots with `-motsCompat`, and the launcher mounts the retail `.GOO`
+files under `/mots` (`resource/Jkmres.goo`, `resource/JKMsndLO.goo` or
+`JKMsnd.goo`, `resource/jk_.cd`, `episode/JKM_MP.goo`, plus `JKM_KFY.goo` and
+`JKM_SABER.goo` when installed). File names are matched case-insensitively, so
+a CD-style `JKMRES.GOO` tree works unchanged. JK1 rooms keep every `/jk1` path.
+
+```bash
+# Personalities: one class specialist per class (Jedi, Bounty Hunter, Scout, Soldier)
+python -m web_bots.headless host --mode personalities --host-seat mara \
+    --seats boba,jan,imp_commando --relay ws://127.0.0.1:8080/relay \
+    --data "/path/to/MotS" --runtime runtime/headless
+# Kill the Fool with the Ysalamiri (JKM_KFY k1.jkl), classes chosen per seat
+python -m web_bots.headless host --mode ktfy --seats red,biddy \
+    --personalities lily=jedi,red=bounty,biddy=scout --relay ... --data ... --runtime ...
+# Join any listed JK or MotS room; MotS modes are decoded from the room entry
+python -m web_bots.join_room join --room-id 42 --game auto --personality soldier \
+    --data "/path/to/MotS" --runtime runtime/join
+```
+
+| Option | Effect |
+|---|---|
+| `--game jk1\|mots` (host) | Defaults to `jk1`; `mots` is inferred for `--mode personalities`/`ktfy` or a `JKM*` episode. |
+| `--game auto\|jk1\|mots` (join) | Default `auto` accepts both games and queries `list mots` for MotS rooms. |
+| `--mode personalities` | MotS class mode (`MultiModeFlags` bit `0x1000` clear, rank 7). Defaults to `JKM_MP` `mdm02_freezer.jkl`. |
+| `--mode ktfy` | Kill the Fool with the Ysalamiri on `JKM_KFY` `k1.jkl`; ranked Jedi unless `--personalities` is given. |
+| `ff-sabers` / `nf-sabers` with `--game mots` | Saber-only `JKM_SABER` `MSB1_Home.jkl` when installed, else `JKM_MP`. |
+| `--personalities seat=class,...` | Per-seat class (`jedi`, `bounty`, `scout`, `soldier`), or a plain class list in seat order (host first). Unlisted seats use their specialist class, then a balanced rotation, so four seats show all four classes. |
+| `--episode-archive FILE` | Local `.gob`/`.goo` episode (`--episode-gob` still works). |
+| `--personality CLASS` (join_room) | Class for the single joining seat in a Personalities room. |
+
+Joiners decode the room's `jkMultiEntry`: `JKM_KFY` → `ktfy`; `0x1000`
+clear → `personalities`; `0x2000` → `ff-sabers`/`nf-sabers`; otherwise
+`ff-guns`/`nf-guns` (`nf` when `maxRank == 0`). Every
+seat wears a retail `models.dat` skin of its class: the MotS specialists
+(`mara`, `dark_mara`, `luke`, `vader`, `bossk`, `ig88`, `greedo`,
+`scout_trooper`, `tie_pilot`, `cyborg_scout`, `imp_commando`, `stormtrooper`,
+`rebel_cmdr`, `imp_admiral`, plus `boba` and `jan`) wear their own, and JK1
+seats map to the closest MotS body (`lily` → Dark Mara, `t800` → Red1Eye,
+`yun` → Yun). Each seat gets `JK_BOT_PERSONALITY` and
+`Module.jkBotConfig.personality`. Ranked rooms always send `auto`.
+
 ## Private four-bot arena
 
 This launcher runs the bot-enabled **current JKWeb browser engine**. Lily's browser hosts the game and the other three browser engines join through a private instance of the upstream relay. The match runs on stock JK1MP Canyon Oasis. The default is full Force with guns (`ff-guns`). The browser clients execute gameplay and ordinary multiplayer traffic. The external companion can observe or issue expiring strategy requests through a separate local API.

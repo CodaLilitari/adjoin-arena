@@ -24,14 +24,21 @@ import sys
 import threading
 import time
 
-from bots.navigation_memory import NavigationMemory, memory_root, parse_observation
+from bots.navigation_memory import NavigationMemory, memory_root, parse_observation, web_navigation_rules
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 from bots.run import load_profiles
+from bots.settings import GAMES, assign_personalities, personality_index, resolve_mots_skin
 from bots.companion import ACK, HEADER, KINDS, LILY_COMMANDS, LILY_EVENTS, UINT_MAX, Hub, create_private_directory
 
 HERE = Path(__file__).resolve().parent
 ASSETS = ("resource/Res1hi.gob", "resource/Res2.gob", "resource/jk_.cd", "episode/JK1MP.gob")
 ARENA_MODES = ("ff-guns", "ff-sabers", "nf-guns", "nf-sabers")
+# Mysteries of the Sith only: Personalities class mode and Kill the Fool with the Ysalamiri.
+MOTS_MODES = ("personalities", "ktfy")
+MODES = ARENA_MODES + MOTS_MODES
+# Canonical MotS VFS names (InstallHelper under -motsCompat) for retail .GOO files.
+MOTS_EPISODES = {"jkm_mp": "JKM_MP.goo", "jkm_kfy": "JKM_KFY.goo", "jkm_saber": "JKM_SABER.goo", "jkm": "JKM.goo"}
+JK_CD_MARKER = struct.pack("<I", 0x3B426929)
 HIT_RULES = ("classic", "hit-what-you-see")
 NF_SABER_ENTRY_HELP = "Try a predictive secondary saber swing against compatible Hit what you see peers in no-Force saber play."
 SEATS = {
@@ -48,7 +55,24 @@ ROOM_PLAYERS = {
     "biddy": ("Bot_BiddyBlas", "ky.3do", "ky.snd", "light"),
     "t800": ("Bot_T800Hybrid", "kyi14.3do", "kybossk.snd", "dark"),
     "crownbraid": ("Bot_CrownBraid", "kya10.3do", "kyfemale.snd", "light"),
+    # MotS class specialists (bots/profiles.json); JK1 rooms keep these stock JK1 bodies,
+    # MotS rooms wear each profile's models.dat skin (see seat_mots_character).
+    "mara": ("Bot_MaraJade", "kya10.3do", "kyfemale.snd", "light"),
+    "dark_mara": ("Bot_DarkMara", "kya9.3do", "kyfemale.snd", "dark"),
+    "luke": ("Bot_Luke", "ky.3do", "ky.snd", "light"),
+    "vader": ("Bot_Vader", "kye6.3do", "ky.snd", "dark"),
+    "bossk": ("Bot_Bossk", "kyi14.3do", "kybossk.snd", "dark"),
+    "ig88": ("Bot_IG88", "kyc5.3do", "ky.snd", "dark"),
+    "greedo": ("Bot_Greedo", "kya17.3do", "kygreedo.snd", "dark"),
+    "scout_trooper": ("Bot_ScoutTrp", "kym13.3do", "kytrooper.snd", "dark"),
+    "tie_pilot": ("Bot_TIEPilot", "kym13.3do", "kytrooper.snd", "dark"),
+    "cyborg_scout": ("Bot_Cyborg", "kyb3.3do", "ky.snd", "dark"),
+    "imp_commando": ("Bot_Commando", "kya11.3do", "kytrooper.snd", "dark"),
+    "stormtrooper": ("Bot_Trooper", "kym13.3do", "kytrooper.snd", "dark"),
+    "rebel_cmdr": ("Bot_RebelCmdr", "kyl8.3do", "ky.snd", "light"),
+    "imp_admiral": ("Bot_Admiral", "kyg7.3do", "ky.snd", "dark"),
 }
+PROFILE_ALIASES = {"boba": "boba_fett", "jan": "jan_ors"}
 # Character models in a roster GOB (a JK -path mod such as RedRosterPhoto, the
 # owner's private files): each seat wears its own body when the GOB carries it,
 # and keeps its stock Kyle variant otherwise.
@@ -75,7 +99,7 @@ def persona_tsv(ident, profiles):
     if ident in VISITOR_LINES:
         rows = zip(("spawn", "kill", "death", "ambient"), VISITOR_LINES[ident])
     else:
-        profile = profiles[{"boba": "boba_fett", "jan": "jan_ors"}.get(ident, ident)]
+        profile = profiles[PROFILE_ALIASES.get(ident, ident)]
         rows = ((event, line) for event, lines in profile["taunts"].items() for line in lines)
     return "".join(f"{event}\t{line}\n" for event, line in rows)
 
@@ -83,6 +107,7 @@ def persona_tsv(ident, profiles):
 SABER_COLORS = ("red", "green", "yellow", "blue", "orange", "purple", "dred")
 CANON_SABERS = {"yun": "yellow"}
 TACTICS_MEMFS_PATH = "/jk1/persist/red_tactics_v3_elite.txt"
+MOTS_TACTICS_MEMFS_PATH = "/mots/persist/red_tactics_v3_elite.txt"
 MAX_TACTICS_MODEL_BYTES = 65536
 MAX_CHUNK, MAX_CAPTURE = 8*1024*1024, 512*1024*1024
 CAPTURE_IDLE_SECONDS = 10.
@@ -125,6 +150,75 @@ def game_file(root, relative):
     if not path.is_file():
         raise ValueError(f"Expected a game file for {relative}.")
     return path
+
+
+def optional_game_file(root, relative):
+    """game_file, or None when the (case-insensitive) file is absent."""
+    try:
+        return game_file(root, relative)
+    except (ValueError, OSError):
+        return None
+
+
+def mots_assets(data):
+    """(VFS path, local file) pairs for a MotS seat, discovered case-insensitively.
+
+    Retail installs ship JKMRES.GOO / JKMSNDLO.GOO / JKM_MP.GOO in upper case;
+    the engine opens its canonical names under /mots. A missing jk_.cd marker
+    maps to None, which the host replaces with the standard 4-byte marker.
+    """
+    assets = [("/mots/resource/Jkmres.goo", game_file(data, "resource/JKMRES.GOO"))]
+    for name in ("JKMsndLO.goo", "JKMsnd.goo"):
+        sound = optional_game_file(data, "resource/" + name)
+        if sound:
+            assets.append(("/mots/resource/" + name, sound))
+            break
+    else:
+        raise ValueError("Expected one installed resource/JKMsndLO.goo or resource/JKMsnd.goo.")
+    assets.append(("/mots/resource/jk_.cd", optional_game_file(data, "resource/jk_.cd")))
+    assets.append(("/mots/episode/JKM_MP.goo", game_file(data, "episode/JKM_MP.goo")))
+    for stem in ("jkm_kfy", "jkm_saber"):
+        found = optional_game_file(data, "episode/" + MOTS_EPISODES[stem])
+        if found:
+            assets.append(("/mots/episode/" + MOTS_EPISODES[stem], found))
+    return assets
+
+
+def mots_episode_name(path):
+    """Canonical /mots/episode basename for a local episode archive."""
+    stem = Path(path).stem
+    return MOTS_EPISODES.get(stem.casefold(), stem + ".goo")
+
+
+def mots_behavior(mode):
+    """/mots/bot-behavior.cfg seed, matching the engine's own WebBotStartup policy."""
+    return (f"version=1\nsabers_only={int(mode in ('ff-sabers', 'nf-sabers'))}\nfists_peace=0\n"
+            f"force_enabled={int(not mode.startswith('nf-'))}\n")
+
+
+def seat_personalities(seats, mode, overrides=None, profiles=None):
+    """seat -> jedi|bounty|scout|soldier in MotS Personalities rooms, else auto.
+
+    Personalities mode (or KTFY with an explicit --personalities map) uses each
+    seat's override, then its specialist profile class, then a balanced rotation.
+    """
+    seats = tuple(seats)
+    if not (mode == "personalities" or (mode == "ktfy" and overrides is not None)):
+        return dict.fromkeys(seats, "auto")
+    profiles = load_profiles(mots=True) if profiles is None else profiles
+    preferred = {ident: profiles.get(PROFILE_ALIASES.get(ident, ident), {}).get("mots_personality", "auto")
+                 for ident in seats}
+    return assign_personalities(seats, overrides=overrides or {}, preferred=preferred)
+
+
+def seat_mots_character(ident, personality="auto", profiles=None, *, teams=False, team=0):
+    """(name, model, sound, side) wearing a retail MotS models.dat skin of the seat's class."""
+    name, model, _, side = ROOM_PLAYERS[ident]
+    profiles = load_profiles(mots=True) if profiles is None else profiles
+    profile = profiles.get(PROFILE_ALIASES.get(ident, ident), {})
+    skin, sound = resolve_mots_skin(ident, model, personality_index(personality) or 1,
+                                    teams=teams, team=team, preferred=profile.get("mots_skin"))
+    return name, skin, sound, side
 
 
 def gob_names(path):
@@ -218,9 +312,16 @@ class Host:
     def __init__(self, data, engine, runtime, room, model, chat, mode="ff-guns", *, adaptive_lily=False, external=None,
                  hosted=None, red_sabers=("lily",), taunts=True, private_duels=False, learn_navigation=True,
                  practice_rate=None, hit_rules=None, nf_saber_entry=False, joiner_no_render=False,
-                 tactics_model=None, score_limit=0, cycle_maps=False):
-        if mode not in ARENA_MODES:
-            raise ValueError("Unknown arena mode. Choose one of " + ", ".join(ARENA_MODES) + ".")
+                 tactics_model=None, score_limit=0, cycle_maps=False, game=None, personalities=None):
+        room_spec = external or hosted
+        game = game or getattr(room_spec, "game", None) or "jk1"
+        if game not in GAMES:
+            raise ValueError("Unknown game. Choose jk1 or mots.")
+        if mode not in MODES:
+            raise ValueError("Unknown arena mode. Choose one of " + ", ".join(MODES) + ".")
+        if mode in MOTS_MODES and game != "mots":
+            raise ValueError("Personalities and KTFY modes need a Mysteries of the Sith (mots) room.")
+        self.game = game
         if external and hosted:
             raise ValueError("A seat either joins a listed room or hosts one.")
         if hit_rules is not None and (external or hit_rules not in HIT_RULES):
@@ -242,7 +343,7 @@ class Host:
         self.external = external
         self.taunts = taunts
         self.private_duels = private_duels
-        self.profiles = load_profiles() if taunts else {}
+        self.profiles = load_profiles(mots=True) if taunts or game == "mots" else {}
         # PR4: one seat that hosts an ordinary WSRelay room on a chosen relay
         # (web_bots.headless host). Other players join it by its lobby ID.
         self.hosted = hosted
@@ -250,10 +351,18 @@ class Host:
         if not isinstance(room,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,31}",room) or room != room.strip():
             raise ValueError("Room must be 1..31 ASCII letters, digits, underscores or hyphens.")
         self.room, self.engine, self.runtime = room, Path(engine), Path(runtime)
-        self.assets = [("/jk1/"+name, game_file(data,name)) for name in ASSETS]
-        room_spec = external or hosted
-        if room_spec and room_spec.episode_file:
-            self.assets.append(("/jk1/episode/"+room_spec.episode_file.name, room_spec.episode_file))
+        if game == "mots":
+            self.assets = mots_assets(data)
+            if room_spec and room_spec.episode_file:
+                path = "/mots/episode/" + mots_episode_name(room_spec.episode_file)
+                if all(path.casefold() != vfs.casefold() for vfs, _ in self.assets):
+                    self.assets.append((path, room_spec.episode_file))
+        else:
+            self.assets = [("/jk1/"+name, game_file(data,name)) for name in ASSETS]
+            if room_spec and room_spec.episode_file:
+                self.assets.append(("/jk1/episode/"+room_spec.episode_file.name, room_spec.episode_file))
+        self.personalities = (seat_personalities(seat_ids, mode, personalities, self.profiles)
+                              if game == "mots" else {})
         self.model = model is not None
         self.gob_models = frozenset()
         self.red_sabers = frozenset(red_sabers)
@@ -262,16 +371,23 @@ class Host:
                 raise ValueError("Supply a regular model GOB.")
             self.gob_models = frozenset(n.split("\\")[-1] for n in gob_names(model)
                                         if n.startswith("3do\\") and n.endswith(".3do") or n.endswith(".snd"))
-            self.assets.append(("/jk1/jkmods/companion/lilitari.gob",Path(model).resolve()))
+            self.assets.append((f"/{game}/jkmods/companion/lilitari.gob",Path(model).resolve()))
         self.tactics_model = None
+        self.tactics_memfs = MOTS_TACTICS_MEMFS_PATH if game == "mots" else TACTICS_MEMFS_PATH
         if tactics_model is not None:
             tactics_path, tactics_sha = validate_tactics_model(tactics_model)
             self.tactics_model = (tactics_path, tactics_sha)
-            self.assets.append((TACTICS_MEMFS_PATH, tactics_path))
+            self.assets.append((self.tactics_memfs, tactics_path))
         for name in ("openjkdf2.js","openjkdf2.wasm"):
             if not (self.engine/name).is_file():
                 raise ValueError("Supply the current bot-enabled JS/WASM engine directory.")
         create_private_directory(self.runtime, parents=True)
+        if any(local is None for _, local in self.assets):
+            # Retail MotS trees sometimes lack the CD marker; serve the standard one.
+            marker = self.runtime/"jk_.cd"
+            with os.fdopen(os.open(marker, os.O_WRONLY|os.O_CREAT|os.O_TRUNC, 0o600), "wb") as f:
+                f.write(JK_CD_MARKER)
+            self.assets = [(vfs, local or marker) for vfs, local in self.assets]
         self.secrets_dir = self.runtime/"engines"
         create_private_directory(self.secrets_dir)
         self.hub = Hub(self.runtime, seat_ids, 0, allow_chat=chat, channel_factory=browser_pair,
@@ -283,6 +399,8 @@ class Host:
         self.nav_memories = {}
         self.nav_errors = {}
         self.nav_root = memory_root() if learn_navigation else None
+        if self.nav_root is not None and game == "mots":
+            self.nav_root = self.nav_root / "mots"  # MotS geometry never mixes with JK1 banks.
         if practice_rate is not None and self.nav_root is not None:
             if practice_rate not in (1, 2, 4):
                 raise ValueError("Practice navigation needs a supported clock rate.")
@@ -301,10 +419,15 @@ class Host:
         self.port = self.relay_port = self.http = None
         self.capture = None
 
+    def navigation_rules(self, ident):
+        return web_navigation_rules(self.mode, game=self.game,
+                                    personality=self.personalities.get(ident, "auto"))
+
     def open_navigation(self, ident):
         if self.nav_build and ident not in self.nav_memories:
             try:
-                self.nav_memories[ident] = NavigationMemory(self.nav_root, ident, self.nav_build, self.mode)
+                self.nav_memories[ident] = NavigationMemory(self.nav_root, ident, self.nav_build,
+                                                            self.navigation_rules(ident))
             except (OSError, ValueError, sqlite3.Error):
                 self.nav_errors[ident] = "Unable to open this seat's navigation database."
             else:
@@ -321,6 +444,7 @@ class Host:
             **({"external":self.external.public()} if self.external else {}),
             **({"hosted":self.hosted.public()} if self.hosted else {}),
             "nf_saber_entry":self.nf_saber_entry,
+            **({"game":"mots","personalities":self.personalities} if self.game == "mots" else {}),
             **({"requested_hit_rules":self.hit_rules} if self.hit_rules else {}),
             "pages":{i:self.url+"/bot/"+i for i in self.seats}, "companion":self.hub.url,
             "engine_credentials":"engines","companion_credentials":"companion"})
@@ -452,7 +576,12 @@ class Host:
             self.channels[ident].outgoing_frames()
             seat.update(instance=body["instance"],cookie=secrets.token_urlsafe(24),stage="boot",graphics=None,view=None,hit_rules=None)
         seat["poll"] = time.monotonic()
-        name,model,sound,side = seat_character(ident, self.gob_models)
+        mots = self.game == "mots"
+        personality = self.personalities.get(ident, "auto") if mots else None
+        if mots:
+            name,model,sound,side = seat_mots_character(ident, personality, self.profiles)
+        else:
+            name,model,sound,side = seat_character(ident, self.gob_models)
         memory = await asyncio.to_thread(self.open_navigation, ident)
         try:
             prior = await asyncio.to_thread(memory.snapshot) if memory else None
@@ -466,6 +595,7 @@ class Host:
             **({"relay":self.outside_relay} if self.outside_relay else {}),
             "assets":[{"path":path,"url":f"/engine/{ident}/assets/{n}"} for n,(path,_) in enumerate(self.assets)],
             "persona": persona_tsv(ident, self.profiles) if self.taunts else "",
+            **({"game":"mots","behavior":mots_behavior(self.mode)} if mots else {}),
             "mod":self.model,"env":{"JK_BOT_WEB_ROLE":"external" if self.external else role,"JK_BOT_WEB_ROOM":self.room,"JK_BOT_WEB_MODE":self.mode,
                 "JK_BOT_TAUNTS":"1" if self.taunts else "0",
                 "JK_BOT_PRIVATE_DUELS":"1" if self.private_duels and not self.external and role=="host" else "0",
@@ -478,10 +608,11 @@ class Host:
                 **({"JK_BOT_WEB_MAX_PLAYERS":str(self.hosted.max_players),"JK_BOT_WEB_EPISODE":self.hosted.episode,
                     "JK_BOT_WEB_MAP":self.hosted.level} if self.hosted else {}),
                 "JK_BOT_WEB_NAME":name,"JK_BOT_WEB_MODEL":model,"JK_BOT_WEB_SOUND":sound,
+                **({"JK_BOT_WEB_GAME":"mots","JK_BOT_PERSONALITY":personality} if mots else {}),
                 "JK_BOT_WEB_SABER_COLOR":seat_saber_color(ident, self.red_sabers),
                 **({"JK_BOT_WEB_NO_RENDER":"1"} if (self.joiner_no_render or os.environ.get("JK_BOT_WEB_NO_RENDER")=="1") and (self.external or role!="host") else {}),
                 **({"JK_BOT_WEB_MOD":"1"} if self.model else {}),
-                **({"ADJOIN_TACTICS_MODEL":TACTICS_MEMFS_PATH,
+                **({"ADJOIN_TACTICS_MODEL":self.tactics_memfs,
                     "ADJOIN_TACTICS_MODEL_SHA256":self.tactics_model[1]} if self.tactics_model else {}),
                 "JK_BOT_TRACE_FORCE":"1" if os.environ.get("JK_BOT_TRACE_FORCE")=="1" else "0",
                 "JK_BOT_FORCE_SIDE":side,"JK_BOT_FORCE_STYLE":"competitive","JK_BOT_WEB_THIRD_PERSON":"1" if ident=="lily" else "0"}})
@@ -498,7 +629,8 @@ class Host:
         if (type(first) is not int or not 1 <= first < 2**52 or type(lines) is not list
                 or not 1 <= len(lines) <= 32):
             raise web.HTTPBadRequest()
-        name = seat_character(ident, self.gob_models)[0]
+        name = (seat_mots_character(ident, self.personalities.get(ident, "auto"), self.profiles)[0]
+                if self.game == "mots" else seat_character(ident, self.gob_models)[0])
         observations = [parse_observation(s, name) if isinstance(s, str) and len(s) <= 512 else None
                         for s in lines]
         memory = self.nav_memories.get(ident)
@@ -611,7 +743,7 @@ class Host:
                     **({"navigation_memory_error": self.nav_errors[ident]} if ident in self.nav_errors else {}),
                     "navigation_discarded":seat["nav_dropped"]}
         capture={k:v for k,v in self.capture.items() if k not in ("file","capture_id","instance")} if self.capture else None
-        return web.json_response({"room":self.room,"mode":self.mode,"joined_count":sum(v["joined"] for v in seats.values()),
+        return web.json_response({"room":self.room,"mode":self.mode,**({"game":"mots"} if self.game=="mots" else {}),"joined_count":sum(v["joined"] for v in seats.values()),
                                   "custom_model":self.model,"seats":seats,"capture":capture})
 
     async def record(self, request):
@@ -709,6 +841,43 @@ class Host:
         return ws
 
 
+def parse_personalities(text):
+    """Parse ``seat=class,...`` or a positional ``jedi,bounty,...`` list (validated later)."""
+    items = [x.strip() for x in str(text).split(",") if x.strip()]
+    if not items:
+        raise argparse.ArgumentTypeError("Give seat=class pairs or a class list.")
+    for item in items:
+        try:
+            personality_index(item.split("=", 1)[-1])
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from None
+    return items
+
+
+def personality_map(items, roster):
+    """seat -> class from parse_personalities() items against an ordered seat roster."""
+    roster = tuple(roster)
+    pairs = all("=" in item for item in items)
+    if not pairs and any("=" in item for item in items):
+        raise ValueError("--personalities: use either seat=class pairs or a plain class list, not both.")
+    if pairs:
+        result = {}
+        for item in items:
+            seat, cls = (x.strip() for x in item.split("=", 1))
+            if seat not in roster:
+                raise ValueError(f"--personalities: {seat} is not one of this run's seats.")
+            if seat in result:
+                raise ValueError(f"--personalities: {seat} appears twice.")
+            result[seat] = cls
+    else:
+        if len(items) > len(roster):
+            raise ValueError("--personalities lists more classes than this run has seats.")
+        result = dict(zip(roster, items))
+    names = {seat: cls.casefold() for seat, cls in result.items()}
+    return {seat: ("auto" if not personality_index(cls) else
+                   ("jedi", "bounty", "scout", "soldier")[personality_index(cls) - 1]) for seat, cls in names.items()}
+
+
 def relay_ready_port(line):
     """Decode the relay's complete ASCII port line on Unix or Windows."""
     if not re.fullmatch(rb"[0-9]{1,5}\r?\n", line):
@@ -724,7 +893,8 @@ async def serve(args):
     host=Host(args.data,args.engine_dir,run,args.room,args.model_gob,args.companion_chat,mode=args.mode,
               adaptive_lily=args.adaptive_lily, taunts=not args.no_taunts, private_duels=args.private_duels,
               hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry,
-              tactics_model=args.tactics_model, score_limit=args.score_limit, cycle_maps=args.cycle_maps)
+              tactics_model=args.tactics_model, score_limit=args.score_limit, cycle_maps=args.cycle_maps,
+              game=args.game, personalities=args.personalities)
     runner=web.AppRunner(host.app(),access_log=None,shutdown_timeout=1.)
     proc=drain=None
     try:
@@ -789,7 +959,12 @@ def main(argv=None):
     p.add_argument("--tactics-model",type=Path,default=None,
                    help="Optional RED_TACTICS_V2/V3 weights file (<= 64 KB) mounted into every seat.")
     p.add_argument("--port",type=int,default=0)
-    p.add_argument("--mode", choices=ARENA_MODES, default="ff-guns", help="Force profile and bot weapon policy on Canyon Oasis.")
+    p.add_argument("--game", choices=GAMES, default=None,
+                   help="jk1 (default) or mots (Mysteries of the Sith .GOO data, -motsCompat engine).")
+    p.add_argument("--mode", choices=MODES, default="ff-guns",
+                   help="Force profile and bot weapon policy; personalities and ktfy are MotS-only.")
+    p.add_argument("--personalities", type=parse_personalities, default=None,
+                   help="MotS seat classes: seat=class,... or a jedi,bounty,scout,soldier list in seat order.")
     p.add_argument("--room",default="Canyon_"+secrets.token_hex(4))
     p.add_argument("--adaptive-lily",action="store_true",help="Enable experimental controls on the Lily seat.")
     p.add_argument("--no-taunts",action="store_true")
@@ -807,6 +982,13 @@ def main(argv=None):
         p.error("Supply --data, --relay-script and a valid port.")
     if not 0<=args.score_limit<=999:
         p.error("--score-limit must be 0..999.")
+    if args.game is None:
+        args.game = "mots" if args.mode in MOTS_MODES or args.personalities is not None else "jk1"
+    if args.personalities is not None:
+        try:
+            args.personalities = personality_map(args.personalities, tuple(SEATS))
+        except ValueError as exc:
+            p.error(str(exc))
     async def run():
         loop=asyncio.get_running_loop()
         task=asyncio.current_task()
