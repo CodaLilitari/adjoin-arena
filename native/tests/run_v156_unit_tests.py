@@ -146,6 +146,12 @@ def check_source_invariants(src_root: Path) -> None:
     assert "Bot_InjectThrustEdges" in nav_txt and '"mdm02switch0"' in nav_txt and "branchRadii" in nav_txt, (
         "jkBotNavigation.inc must inject upward USETHRUST edges, skip mdm02switch0, and anchor elevated KTFY branch"
     )
+    assert '"br_ctf_main.cog"' in nav_txt and '"br_ctf_challenge.jkl"' in nav_txt, (
+        "jkBotNavigation.inc must bind WBW br_ctf_main.cog and br_ctf_challenge.jkl colored key doors"
+    )
+    assert "needGunRoute" in bot_core_txt and "shortDepths" in bot_core_txt, (
+        "jkBot.c must keep ff-guns weapon route across vertical gaps and unpinch narrow rib pockets"
+    )
     assert "Bot_AddNode(p,sector,-1,8.0f)" in nav_txt, (
         "jkBotNavigation.inc v7 fallback must use Bot_AddNode on dry MotS sectors"
     )
@@ -569,6 +575,7 @@ static inline flex_t Bot_Horizontal(rdVector3 v) {{ return sqrtf(v.x*v.x + v.y*v
 static inline flex_t Bot_Distance(rdVector3 a, rdVector3 b) {{ return Bot_Len(Bot_Sub(a, b)); }}
 static int Bot_NameEquals(const char *a, const char *b) {{ return jkBotMots_NameEq(a, b); }}
 static int Bot_NameIs(const char *a, const char *b) {{ return jkBotMots_NameEq(a, b); }}
+#include "jkBotC3Door.h"
 static const char *Bot_ItemName(const SithThing *t) {{ return t ? t->aName : ""; }}
 static int Bot_ThingCount(void) {{ return (bot.world && bot.world->aThings) ? bot.world->numThings : 0; }}
 static SithThing *Bot_NavThing(int idx)
@@ -1688,7 +1695,83 @@ static void TestPass3MetaScoutSeeingAndAntiAbsorb(void)
     bot.now = 30.0f; bot.nextSelect = 0.0f;
     Bot_MotsSelectWeapon(&self, 1.25f);
     assert(mots.wantWeapon == JKBM_BLASTECH);
-    puts("PASS [8/8] Pass-3 Scout Seeing hard ban, competitive meta loadouts, Seeing backoff, Anti-Absorb & BlasTech priority");
+    puts("PASS [8/9] Pass-3 Scout Seeing hard ban, competitive meta loadouts, Seeing backoff, Anti-Absorb & BlasTech priority");
+}}
+
+static void TestPass4WbwCtfAndFreezerVerticalGap(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4];
+    SithThing self, enemy; SithPlayer own, ep;
+
+    /* 9a. WBW MotS CTF flag & key pickup classification */
+    Main_bMotsCompat = 1;
+    jkBotMotsPickup rf = Bot_MotsClassifyPickup("br_ctf_redflag");
+    assert(rf.kind == JKBM_PK_FLAG && rf.bin == 81);
+    assert(Bot_MotsClassifyPickup("br_flgr.3do").bin == 81);
+    jkBotMotsPickup gf = Bot_MotsClassifyPickup("br_ctf_goldflag");
+    assert(gf.kind == JKBM_PK_FLAG && gf.bin == 82);
+    assert(Bot_MotsClassifyPickup("br_flgy.3do").bin == 82);
+    assert(Bot_MotsClassifyPickup("ctf_goldflag").bin == 82);
+    assert(Bot_MotsClassifyPickup("flgy.3do").bin == 82);
+    jkBotMotsPickup rk = Bot_MotsClassifyPickup("br_ctf_redkey");
+    assert(rk.kind == JKBM_PK_KEY && rk.bin == 83);
+    assert(Bot_MotsClassifyPickup("br_r-key.3do").bin == 83);
+    assert(Bot_MotsClassifyPickup("ctf_redkey").bin == 83);
+    assert(Bot_MotsClassifyPickup("r-key.3do").bin == 83);
+    jkBotMotsPickup gk = Bot_MotsClassifyPickup("br_ctf_goldkey");
+    assert(gk.kind == JKBM_PK_KEY && gk.bin == 84);
+    assert(Bot_MotsClassifyPickup("br_y-key.3do").bin == 84);
+    assert(Bot_MotsClassifyPickup("ctf_goldkey").bin == 84);
+    assert(Bot_MotsClassifyPickup("y-key.3do").bin == 84);
+
+    /* 9b. Bot_C3ScriptBin WBW colored doors (Main_bMotsCompat == 1 vs 0) */
+    Main_bMotsCompat = 1;
+    assert(Bot_C3ScriptBin("br_ctf_doorred.cog", 0) == 83);
+    assert(Bot_C3ScriptBin("br_ctf_doorgold.cog", 0) == 84);
+    assert(Bot_C3ScriptBin("br_c3_sascolored.cog", 1) == 83);
+    assert(Bot_C3ScriptBin("br_c3_sascolored.cog", 2) == 84);
+    assert(Bot_C3Denied(83, 1, 0.0f, 0) == 1 && Bot_C3Denied(83, 1, 1.0f, 0) == 0);
+    BotC3Opening op = {{0, 1.0f, -0.5f, 0.5f, 0.0f, 0.5f}};
+    assert(Bot_C3Crosses(&op, (rdVector3){{0.8f, 0.0f, 0.2f}}, (rdVector3){{1.2f, 0.0f, 0.2f}}) == 1);
+    Main_bMotsCompat = 0;
+    assert(Bot_C3ScriptBin("br_ctf_doorred.cog", 0) == 0);
+    assert(Bot_C3ScriptBin("ctf_doorred.cog", 0) == 83);
+
+    /* 9c. Red flag (bin 81) in MotS CTF (nav.ktfy == 0) must NOT trigger Force bubble! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 1;
+    nav.ktfy = 0;
+    GiveItem(&self, SITHBIN_YSALIMARI, 1.0f); /* bin 81 = redflag in bridge-ctf-ui */
+    assert(Bot_MotsInForceBubble(&self) == 0);
+    nav.ktfy = 1;
+    assert(Bot_MotsInForceBubble(&self) == 1);
+    nav.ktfy = 0;
+    GiveItem(&self, SITHBIN_STAT_YSALIMARI, 1.0f); /* bin 68 = real Ysalamiri stat */
+    assert(Bot_MotsInForceBubble(&self) == 1);
+
+    /* 9d. Vertical catwalk gap (|dz| = 0.52 > 0.34 at 3D dist = 0.60):
+           Bryar (122) outscores Saber (131), while flat ground (|dz| = 0.0) keeps Saber! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, JKBM_SABER, 1.0f);
+    GiveItem(&self, JKBM_BRYAR, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 50.0f);
+    self.actorParams.pPlayer->curWeaponID = JKBM_SABER;
+    enemy.position = (rdVector3){{0, 0.30f, 0.52f}};
+    bot.now = 40.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 0.60f);
+    assert(bot.keys[INPUT_FUNC_SELECT2] == 1 && mots.wantWeapon == JKBM_BRYAR);
+
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    GiveItem(&self, JKBM_SABER, 1.0f);
+    GiveItem(&self, JKBM_BRYAR, 1.0f);
+    GiveItem(&self, JKBM_ENERGY, 50.0f);
+    self.actorParams.pPlayer->curWeaponID = JKBM_BRYAR;
+    enemy.position = (rdVector3){{0, 0.60f, 0.0f}};
+    bot.now = 42.0f; bot.nextSelect = 0.0f;
+    Bot_MotsSelectWeapon(&self, 0.60f);
+    assert(bot.keys[INPUT_FUNC_SELECT1] == 1 && mots.wantWeapon == JKBM_SABER);
+
+    puts("PASS [9/9] Pass-4 WBW MotS CTF flags/keys/doors, bin-81 bubble guard & vertical-gap blaster selection");
 }}
 
 int main(void)
@@ -1701,6 +1784,7 @@ int main(void)
     TestJk1Parity();
     TestBugsAtoDAnd20MapFixes();
     TestPass3MetaScoutSeeingAndAntiAbsorb();
+    TestPass4WbwCtfAndFreezerVerticalGap();
     puts("ALL v156 MOTS UNIT TESTS PASSED!");
     return 0;
 }}
