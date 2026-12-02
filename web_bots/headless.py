@@ -50,9 +50,9 @@ from aiohttp import web
 from bots.settings import STOCK_EPISODES
 from web_bots.join_room import (GAME_CHOICES, ZONE_RELAY, episode_file, join_rules, list_games, mots_join_rules,
                                 relay_url, select_room)
-from web_bots.serve import (ARENA_MODES, HERE, HIT_RULES, MODES, MOTS_MODES, NF_SABER_ENTRY_HELP, ROOM_PLAYERS, Host,
-                            optional_game_file, parse_personalities, personality_map, seat_personalities,
-                            validate_tactics_model)
+from web_bots.serve import (ARENA_MODES, HERE, HIT_RULES, MODES, MOTS_MODES, NF_SABER_ENTRY_HELP, ROOM_PLAYERS,
+                            SABER_COLORS, Host, optional_game_file, parse_personalities, parse_saber_colors,
+                            personality_map, seat_personalities, validate_tactics_model)
 
 MAX_BOTS = 11
 SOFTWARE_GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
@@ -397,7 +397,8 @@ class Launcher:
             host = Host(self.args.data, self.args.engine_dir, self.run / ident, str(room_id), self.args.model_gob, self.args.companion_chat,
                         rules[0], nf_saber_entry=self.args.nf_saber_entry, learn_navigation=rules[1], practice_rate=getattr(self.args, "practice_rate", None),
                         adaptive_lily=self.args.adaptive_lily and ident == "lily", external=room,
-                        red_sabers=self.args.red_sabers, taunts=not self.args.no_taunts,
+                        red_sabers=self.args.red_sabers, saber_colors=getattr(self.args, "saber_colors", None),
+                        taunts=not self.args.no_taunts,
                         joiner_no_render=self.args.joiner_no_render,
                         tactics_model=self.args.tactics_model,
                         **({"game": room.game, "personalities": personalities} if room.game == "mots" else {}))
@@ -426,7 +427,8 @@ class Launcher:
                     host = Host(a.data, a.engine_dir, self.run / a.host_seat, a.room_name, a.model_gob, a.companion_chat, a.mode,
                                 practice_rate=a.practice_rate,
                                 adaptive_lily=a.adaptive_lily and a.host_seat == "lily", hosted=hosted,
-                                red_sabers=a.red_sabers, taunts=not a.no_taunts, private_duels=a.private_duels,
+                                red_sabers=a.red_sabers, saber_colors=getattr(a, "saber_colors", None),
+                                taunts=not a.no_taunts, private_duels=a.private_duels,
                                 hit_rules=a.hit_rules, nf_saber_entry=a.nf_saber_entry,
                                 tactics_model=a.tactics_model,
                                 score_limit=a.score_limit, cycle_maps=a.cycle_maps,
@@ -539,13 +541,15 @@ def build_parser():
                        help="Exit non-zero if Chrome disconnects or the host seat crashes/drops.")
         c.add_argument("--companion-chat", action="store_true", help="Allow an attached local coach to reply in public game chat.")
         c.add_argument("--no-taunts", action="store_true", help="Silence automatic character lines.")
-        c.add_argument("--model-gob", type=Path,
-                       help="A -path mod GOB loaded by every seat (jkmods/companion); seats whose roster body it "
+        c.add_argument("--model-gob", "--model-archive", dest="model_gob", type=Path,
+                       help="A -path mod GOB/GOO loaded by every seat (jkmods/companion); seats whose roster body it "
                             "carries wear it. The host's JKWeb shares it with joiners and spectators in-game.")
         c.add_argument("--tactics-model", type=Path, default=None,
                        help="Optional RED_TACTICS_V2/V3 weights file (<= 64 KB) mounted into every seat.")
         c.add_argument("--red-sabers", type=lambda t: tuple(x for x in t.split(",") if x), default=("lily",),
-                       help="Comma-separated seats with a red saber (saberred1/0.mat); the rest are green.")
+                       help="Comma-separated seats with a red saber (saberred1/0.mat); the rest use canon or green.")
+        c.add_argument("--saber-colors", type=parse_saber_colors, default=None,
+                       help="Optional seat=color,... saber overrides (" + ", ".join(SABER_COLORS) + ").")
     join.add_argument("--room-id", type=int, required=True)
     join.add_argument("--game", choices=GAME_CHOICES, default="auto",
                       help="Room game: auto (Jedi Knight or Mysteries of the Sith), jk1 or mots.")
@@ -630,7 +634,12 @@ def validate(args, parser):
                 if args.game == "jk1":
                     raise ValueError("--personalities needs a Mysteries of the Sith room (--game mots or auto).")
                 personality_map(args.personalities, args.seat_list)  # validate seat names early
-        if args.adaptive_lily and "lily" not in args.seat_list + ([args.host_seat] if args.command == "host" else []):
+        active_seats = args.seat_list + ([args.host_seat] if args.command == "host" else [])
+        if getattr(args, "saber_colors", None):
+            unlisted = [s for s in args.saber_colors if s not in active_seats]
+            if unlisted:
+                raise ValueError("--saber-colors seats are not in this run: " + ", ".join(unlisted) + ".")
+        if args.adaptive_lily and "lily" not in active_seats:
             raise ValueError("--adaptive-lily needs the lily seat.")
     except ValueError as error:
         parser.error(str(error))

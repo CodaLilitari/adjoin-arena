@@ -71,6 +71,8 @@ ROOM_PLAYERS = {
     "stormtrooper": ("Bot_Trooper", "kym13.3do", "kytrooper.snd", "dark"),
     "rebel_cmdr": ("Bot_RebelCmdr", "kyl8.3do", "ky.snd", "light"),
     "imp_admiral": ("Bot_Admiral", "kyg7.3do", "ky.snd", "dark"),
+    "emperors_hand": ("Bot_EmperorsHnd", "kya10.3do", "kyfemale.snd", "light"),
+    "lord_vader": ("Bot_LordVader", "kye6.3do", "ky.snd", "dark"),
 }
 PROFILE_ALIASES = {"boba": "boba_fett", "jan": "jan_ors"}
 # Character models in a roster GOB (a JK -path mod such as RedRosterPhoto, the
@@ -90,22 +92,59 @@ VISITOR_LINES = {
     "red": ("Helmet sealed.", "Mark cleared.", "Updating the range card.", "I've got eyes on the approach."),
     "lilivane": ("I'll take the other stair.", "There was your opening.", "I know that step now.", "Listen for the lift."),
     "biddy": ("I call the high ground!", "That's one for Biddy!", "Ow. Round two?", "Who put the lift way over there?"),
-    "t800": ("Visual acquisition online.", "Target assessment complete.", "Reinitializing.", "Scanning approaches."),
+    "t800": {
+        "spawn": (
+            "Visual acquisition online.",
+            "Cyberdyne Systems Model 101. Combat chassis active.",
+            "Threat matrix initialized. Acquiring primary targets.",
+            "Power cells nominal. Resuming tactical sweep.",
+            "HUD overlay calibrated. No friendly signatures registered.",
+        ),
+        "kill": (
+            "Target assessment complete.",
+            "Hostile terminated. Zero probability of recovery.",
+            "Ballistic intercept confirmed. Advancing to next sector.",
+            "Hasta la vista. Threat removed from grid.",
+            "Armor penetration optimal. Logging neutralization.",
+        ),
+        "death": (
+            "Reinitializing.",
+            "Alternate power routing engaged. I will be back.",
+            "Chassis damage critical. Rerouting servo control.",
+            "Intercept vector logged for next engagement cycle.",
+            "Diagnostic complete. Updating evasion parameters.",
+        ),
+        "ambient": (
+            "Scanning approaches.",
+            "Infrared sweep clear. Monitoring lift acoustics.",
+            "Calculating projectile lead across sector junctions.",
+            "Endoskeleton integrity nominal. Munitions indexed.",
+            "Tracking footsteps through bulkhead resonance.",
+        ),
+    },
     "crownbraid": ("My watch begins.", "Clean strike.", "A lesson paid for.", "Hold the crossing."),
 }
 
 
 def persona_tsv(ident, profiles):
-    if ident in VISITOR_LINES:
-        rows = zip(("spawn", "kill", "death", "ambient"), VISITOR_LINES[ident])
+    key = PROFILE_ALIASES.get(ident, ident)
+    if profiles and key in profiles:
+        taunts = profiles[key]["taunts"]
+        rows = ((event, line) for event, lines in taunts.items() for line in lines)
+    elif ident in VISITOR_LINES:
+        entry = VISITOR_LINES[ident]
+        if isinstance(entry, dict):
+            rows = ((event, line) for event, lines in entry.items() for line in lines)
+        else:
+            rows = zip(("spawn", "kill", "death", "ambient"), entry)
     else:
-        profile = profiles[PROFILE_ALIASES.get(ident, ident)]
+        profile = profiles[key]
         rows = ((event, line) for event, lines in profile["taunts"].items() for line in lines)
     return "".join(f"{event}\t{line}\n" for event, line in rows)
 
 
 SABER_COLORS = ("red", "green", "yellow", "blue", "orange", "purple", "dred")
-CANON_SABERS = {"yun": "yellow"}
+CANON_SABERS = {"yun": "yellow", "emperors_hand": "purple", "lord_vader": "dred"}
 TACTICS_MEMFS_PATH = "/jk1/persist/red_tactics_v3_elite.txt"
 MOTS_TACTICS_MEMFS_PATH = "/mots/persist/red_tactics_v3_elite.txt"
 MAX_TACTICS_MODEL_BYTES = 65536
@@ -128,11 +167,39 @@ def validate_tactics_model(path):
     return p.resolve(), hashlib.sha256(raw).hexdigest()
 
 
-def seat_saber_color(ident, red_sabers=("lily",)):
-    """Saber color for a seat: explicit red_sabers override first, then canon (Yun -> yellow), else green."""
+def seat_saber_color(ident, red_sabers=("lily",), saber_colors=None):
+    """Saber color for a seat: explicit saber_colors map first, then red_sabers, then canon, else green."""
+    if saber_colors and ident in saber_colors:
+        color = saber_colors[ident]
+        if color not in SABER_COLORS:
+            raise ValueError(f"Unknown saber color {color!r}; choose from {', '.join(SABER_COLORS)}.")
+        return color
     if ident in red_sabers:
         return "red"
     return CANON_SABERS.get(ident, "green")
+
+
+def parse_saber_colors(text):
+    """Parse ``seat=color,...`` overrides validated against ROOM_PLAYERS and SABER_COLORS."""
+    items = [x.strip() for x in str(text).split(",") if x.strip()]
+    if not items:
+        raise argparse.ArgumentTypeError("Give seat=color pairs, e.g. lily=red,emperors_hand=purple.")
+    result = {}
+    for item in items:
+        if "=" not in item:
+            raise argparse.ArgumentTypeError(f"--saber-colors entry {item!r} must be seat=color.")
+        seat, color = (x.strip() for x in item.split("=", 1))
+        color = color.casefold()
+        if seat not in ROOM_PLAYERS:
+            raise argparse.ArgumentTypeError(f"--saber-colors: unknown seat {seat!r}.")
+        if color not in SABER_COLORS:
+            raise argparse.ArgumentTypeError(
+                f"--saber-colors: unknown color {color!r} (choose from {', '.join(SABER_COLORS)})."
+            )
+        if seat in result:
+            raise argparse.ArgumentTypeError(f"--saber-colors: {seat!r} appears twice.")
+        result[seat] = color
+    return result
 
 
 def private_json(path, data):
@@ -211,9 +278,17 @@ def seat_personalities(seats, mode, overrides=None, profiles=None):
     return assign_personalities(seats, overrides=overrides or {}, preferred=preferred)
 
 
-def seat_mots_character(ident, personality="auto", profiles=None, *, teams=False, team=0):
-    """(name, model, sound, side) wearing a retail MotS models.dat skin of the seat's class."""
+def seat_mots_character(ident, personality="auto", profiles=None, *, teams=False, team=0, gob_files=frozenset()):
+    """(name, model, sound, side) for MotS: custom companion body if mounted, else models.dat."""
     name, model, _, side = ROOM_PLAYERS[ident]
+    body = ROSTER_MODELS.get(ident)
+    if not teams and body and gob_files:
+        mounted = {f.casefold() for f in gob_files}
+        if body[0].casefold() in mounted:
+            custom_model, custom_voice, stock_voice = body
+            mots_stock = "mj.snd" if stock_voice == "kyfemale.snd" else stock_voice
+            sound = custom_voice if custom_voice and custom_voice.casefold() in mounted else mots_stock
+            return name, custom_model, sound, side
     profiles = load_profiles(mots=True) if profiles is None else profiles
     profile = profiles.get(PROFILE_ALIASES.get(ident, ident), {})
     skin, sound = resolve_mots_skin(ident, model, personality_index(personality) or 1,
@@ -310,7 +385,7 @@ def child_relay(path):
 
 class Host:
     def __init__(self, data, engine, runtime, room, model, chat, mode="ff-guns", *, adaptive_lily=False, external=None,
-                 hosted=None, red_sabers=("lily",), taunts=True, private_duels=False, learn_navigation=True,
+                 hosted=None, red_sabers=("lily",), saber_colors=None, taunts=True, private_duels=False, learn_navigation=True,
                  practice_rate=None, hit_rules=None, nf_saber_entry=False, joiner_no_render=False,
                  tactics_model=None, score_limit=0, cycle_maps=False, game=None, personalities=None):
         room_spec = external or hosted
@@ -366,12 +441,21 @@ class Host:
         self.model = model is not None
         self.gob_models = frozenset()
         self.red_sabers = frozenset(red_sabers)
+        self.saber_colors = {}
+        if saber_colors is not None:
+            if not isinstance(saber_colors, dict):
+                raise ValueError("saber_colors must map seat ids to saber colors.")
+            for seat_key, color in saber_colors.items():
+                if seat_key not in ROOM_PLAYERS or color not in SABER_COLORS:
+                    raise ValueError(f"Invalid saber_colors entry {seat_key}={color}.")
+            self.saber_colors = dict(saber_colors)
         if model:
-            if not Path(model).is_file() or Path(model).suffix.lower() != ".gob":
-                raise ValueError("Supply a regular model GOB.")
+            if not Path(model).is_file() or Path(model).suffix.lower() not in (".gob", ".goo"):
+                raise ValueError("Supply a regular model GOB or GOO.")
             self.gob_models = frozenset(n.split("\\")[-1] for n in gob_names(model)
                                         if n.startswith("3do\\") and n.endswith(".3do") or n.endswith(".snd"))
-            self.assets.append((f"/{game}/jkmods/companion/lilitari.gob",Path(model).resolve()))
+            ext = "goo" if game == "mots" else "gob"
+            self.assets.append((f"/{game}/jkmods/companion/lilitari.{ext}", Path(model).resolve()))
         self.tactics_model = None
         self.tactics_memfs = MOTS_TACTICS_MEMFS_PATH if game == "mots" else TACTICS_MEMFS_PATH
         if tactics_model is not None:
@@ -579,7 +663,7 @@ class Host:
         mots = self.game == "mots"
         personality = self.personalities.get(ident, "auto") if mots else None
         if mots:
-            name,model,sound,side = seat_mots_character(ident, personality, self.profiles)
+            name,model,sound,side = seat_mots_character(ident, personality, self.profiles, gob_files=self.gob_models)
         else:
             name,model,sound,side = seat_character(ident, self.gob_models)
         memory = await asyncio.to_thread(self.open_navigation, ident)
@@ -609,7 +693,7 @@ class Host:
                     "JK_BOT_WEB_MAP":self.hosted.level} if self.hosted else {}),
                 "JK_BOT_WEB_NAME":name,"JK_BOT_WEB_MODEL":model,"JK_BOT_WEB_SOUND":sound,
                 **({"JK_BOT_WEB_GAME":"mots","JK_BOT_PERSONALITY":personality} if mots else {}),
-                "JK_BOT_WEB_SABER_COLOR":seat_saber_color(ident, self.red_sabers),
+                "JK_BOT_WEB_SABER_COLOR":seat_saber_color(ident, self.red_sabers, self.saber_colors),
                 **({"JK_BOT_WEB_NO_RENDER":"1"} if (self.joiner_no_render or os.environ.get("JK_BOT_WEB_NO_RENDER")=="1") and (self.external or role!="host") else {}),
                 **({"JK_BOT_WEB_MOD":"1"} if self.model else {}),
                 **({"ADJOIN_TACTICS_MODEL":self.tactics_memfs,
@@ -629,7 +713,8 @@ class Host:
         if (type(first) is not int or not 1 <= first < 2**52 or type(lines) is not list
                 or not 1 <= len(lines) <= 32):
             raise web.HTTPBadRequest()
-        name = (seat_mots_character(ident, self.personalities.get(ident, "auto"), self.profiles)[0]
+        name = (seat_mots_character(ident, self.personalities.get(ident, "auto"), self.profiles,
+                                    gob_files=self.gob_models)[0]
                 if self.game == "mots" else seat_character(ident, self.gob_models)[0])
         observations = [parse_observation(s, name) if isinstance(s, str) and len(s) <= 512 else None
                         for s in lines]
@@ -894,7 +979,7 @@ async def serve(args):
               adaptive_lily=args.adaptive_lily, taunts=not args.no_taunts, private_duels=args.private_duels,
               hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry,
               tactics_model=args.tactics_model, score_limit=args.score_limit, cycle_maps=args.cycle_maps,
-              game=args.game, personalities=args.personalities)
+              game=args.game, personalities=args.personalities, saber_colors=args.saber_colors)
     runner=web.AppRunner(host.app(),access_log=None,shutdown_timeout=1.)
     proc=drain=None
     try:
@@ -965,6 +1050,8 @@ def main(argv=None):
                    help="Force profile and bot weapon policy; personalities and ktfy are MotS-only.")
     p.add_argument("--personalities", type=parse_personalities, default=None,
                    help="MotS seat classes: seat=class,... or a jedi,bounty,scout,soldier list in seat order.")
+    p.add_argument("--saber-colors", type=parse_saber_colors, default=None,
+                   help="Optional seat=color,... overrides (" + ", ".join(SABER_COLORS) + ").")
     p.add_argument("--room",default="Canyon_"+secrets.token_hex(4))
     p.add_argument("--adaptive-lily",action="store_true",help="Enable experimental controls on the Lily seat.")
     p.add_argument("--no-taunts",action="store_true")

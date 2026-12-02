@@ -9,7 +9,8 @@ PROFILE_IDS = ("boba_fett", "jan_ors", "kyle_katarn", "stormtrooper",
                "bossk", "greedo", "sariss", "yun", "lily")
 # Mysteries of the Sith class specialists (profiles.json "mots_profiles", models.dat skins).
 MOTS_PROFILE_IDS = ("mara", "dark_mara", "luke", "vader", "ig88", "scout_trooper",
-                    "tie_pilot", "cyborg_scout", "imp_commando", "rebel_cmdr", "imp_admiral")
+                    "tie_pilot", "cyborg_scout", "imp_commando", "rebel_cmdr", "imp_admiral",
+                    "t800", "emperors_hand", "lord_vader")
 BEHAVIOR_FIELDS = ("bots_sabers_only", "bots_fists_peace", "bots_force_enabled")
 
 GAMES = ("jk1", "mots")
@@ -69,6 +70,7 @@ _MOTS_BY_NAME = {model.casefold(): (model, sound, cls) for model, sound, cls, _ 
 # Existing JK1 seats/profiles whose JK1 body is absent or wrong for MotS.
 MOTS_FALLBACK_SKINS = {
     "lily": "kydm.3do", "crownbraid": "kyMJ.3do", "t800": "kyC5.3do", "yun": "kyA18.3do",
+    "emperors_hand": "kyMJ.3do", "lord_vader": "kydarth.3do",
     "sariss": "kyA9.3do", "lilivane": "kyA9.3do", "jerec": "kyA19.3do", "boba": "kyH4.3do",
     "boba_fett": "kyH4.3do", "red": "kyH4.3do", "jan": "kyA10.3do", "jan_ors": "kyA10.3do",
     "biddy": "ky.3do", "kyle_katarn": "ky.3do", "stormtrooper": "kyM13.3do",
