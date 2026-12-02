@@ -31,7 +31,9 @@ from manager.content import archive_index
 from .match_storage import configured_scratch, match_scratch
 from .navigation_memory import LiveNavigationMemory, NavigationMemory, memory_root, navigation_rules, parse_observation
 from .companion import Hub
-from .settings import behavior_values, check_scope, engine_path, write_behavior
+from .settings import (MOTS_FLAG_RANKED_JEDI, MOTS_FLAG_SABERS, PERSONALITIES, STOCK_MOTS_EPISODES,
+                       assign_personalities, behavior_values, check_scope, engine_path, mots_model,
+                       personality_index, resolve_mots_skin, write_behavior)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_FILE = Path(__file__).with_name("profiles.json")
@@ -41,14 +43,18 @@ EVENTS = ("spawn", "kill", "death", "ambient")
 JOINED = re.compile(rb"^BOT_JOINED slot=(\d+) net=(\d+)(?:\s|$)")
 
 
-def load_profiles(path: Path = PROFILE_FILE) -> dict[str, dict]:
+def load_profiles(path: Path = PROFILE_FILE, *, mots: bool = False) -> dict[str, dict]:
+    """Stock JK profiles; ``mots=True`` adds the MotS class specialists ("mots_profiles")."""
     value = json.loads(path.read_text(encoding="utf-8"))
     if (not isinstance(value, dict) or value.get("version") != 1
             or value.get("game") != "jk" or not isinstance(value.get("profiles"), list)
-            or not value["profiles"]):
+            or not value["profiles"] or not isinstance(value.get("mots_profiles", []), list)):
         raise ValueError("Profiles must contain version 1, game jk, and a nonempty profiles array.")
-    profiles, names = {}, set()
-    for row in value["profiles"]:
+    profiles, names, ids = {}, set(), set()
+    # Every row is validated (ids and names stay unique across both arrays);
+    # MotS specialists are returned only on request, so JK rosters are unchanged.
+    rows = value["profiles"] + value.get("mots_profiles", [])
+    for index, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError("Every profile must be an object.")
         ident, name = row.get("id"), row.get("name")
@@ -56,13 +62,21 @@ def load_profiles(path: Path = PROFILE_FILE) -> dict[str, dict]:
             raise ValueError("Profile id must be 1–32 lowercase ASCII letters, digits, underscores, or hyphens.")
         if not isinstance(name, str) or not re.fullmatch(r"Bot_[A-Za-z0-9_-]{1,11}", name):
             raise ValueError(f"{ident}: name must begin Bot_ and fit 15 ASCII characters without spaces.")
-        if ident in profiles or name.casefold() in names:
+        if ident in ids or name.casefold() in names:
             raise ValueError("Profile ids and case-insensitive player names must be unique.")
         for key, extension in (("model", "3do"), ("sound", "snd")):
             item = row.get(key)
             if (not isinstance(item, str) or len(item) > 31
                     or not re.fullmatch(r"[A-Za-z0-9_-]+\." + extension, item)):
                 raise ValueError(f"{ident}: {key} must be a plain ASCII .{extension} basename, at most 31 characters.")
+        for key, extension in (("mots_skin", "3do"), ("mots_sound", "snd")):
+            if key in row and (not isinstance(row[key], str) or len(row[key]) > 31
+                               or not re.fullmatch(r"[A-Za-z0-9_-]+\." + extension, row[key])):
+                raise ValueError(f"{ident}: {key} must be a plain ASCII .{extension} basename, at most 31 characters.")
+        if "mots_skin" in row and not mots_model(row["mots_skin"]):
+            raise ValueError(f"{ident}: mots_skin must be a retail MotS models.dat skin.")
+        if "mots_personality" in row and row["mots_personality"] not in PERSONALITIES:
+            raise ValueError(f"{ident}: mots_personality must be jedi, bounty, scout or soldier.")
         if row.get("force_side", "light") not in ("light", "dark") or row.get("force_style", "balanced") not in ("balanced", "master", "competitive"):
             raise ValueError(f"{ident}: invalid Force side or style.")
         taunts = row.get("taunts")
@@ -74,8 +88,10 @@ def load_profiles(path: Path = PROFILE_FILE) -> dict[str, dict]:
                     or any(not isinstance(line, str) or not 1 <= len(line) <= 110
                            or any(not 32 <= ord(c) <= 126 for c in line) for line in lines)):
                 raise ValueError(f"{ident}: {event} needs 1–16 printable ASCII lines of 1–110 characters.")
-        profiles[ident] = row
+        ids.add(ident)
         names.add(name.casefold())
+        if mots or index < len(value["profiles"]):
+            profiles[ident] = row
     return profiles
 
 
@@ -148,14 +164,41 @@ def stage_tree(source: Path, destination: Path, ancestors: frozenset[Path] = fro
             raise ValueError(f"Unsupported game input file: {child}")
 
 
+def mots_session(config: dict) -> dict:
+    """MotS session rules from the server config: Personalities vs ranked Jedi, sabers."""
+    flags = config["game_flags"]
+    ranked = bool(flags & MOTS_FLAG_RANKED_JEDI)
+    return {"personalities": not ranked, "sabers_only": bool(flags & MOTS_FLAG_SABERS),
+            "ktfy": config["episode"].casefold() == "jkm_kfy"}
+
+
+def bot_personalities(config: dict, profiles: list[dict]) -> dict[str, str]:
+    """JK_BOT_PERSONALITY per profile: a class in Personalities sessions, auto otherwise."""
+    ids = [profile["id"] for profile in profiles]
+    if config.get("game") != "mots" or not mots_session(config)["personalities"]:
+        return dict.fromkeys(ids, "auto")
+    return assign_personalities(ids, preferred={p["id"]: p.get("mots_personality", "auto") for p in profiles})
+
+
+def bot_character(config: dict, profile: dict, personality: str, team: int = 0) -> tuple[str, str]:
+    """(skin, sound) for the native client: unchanged for JK, a models.dat pair for MotS."""
+    if config.get("game") != "mots":
+        return profile["model"], profile["sound"]
+    teams = bool(config["teams"] and config["game_flags"] & 0x100)
+    return resolve_mots_skin(profile["id"], profile["model"], personality_index(personality) or 1,
+                             teams=teams, team=team, preferred=profile.get("mots_skin"))
+
+
 def custom_episode(config: dict, data: Path, connect: str) -> dict[str, str]:
     episode, level = config["episode"], config["map"]
-    if episode.casefold() in ("jk1mp", "jk1ctf"):
+    mots = config.get("game") == "mots"
+    if episode.casefold() in ("jk1mp", "jk1ctf") or (mots and episode.casefold() in STOCK_MOTS_EPISODES):
         return {}
+    suffix = ".goo" if mots else ".gob"
     folder = child_casefold(data, "episode")
-    matches = [p for p in folder.iterdir() if p.name.casefold() == episode.casefold() + ".gob" and p.is_file()]
+    matches = [p for p in folder.iterdir() if p.name.casefold() == episode.casefold() + suffix and p.is_file()]
     if len(matches) != 1:
-        raise ValueError(f"Install one {episode}.gob in the game's episode directory.")
+        raise ValueError(f"Install one {episode}{suffix} in the game's episode directory.")
     archive = matches[0]
     entries = {row["name"].casefold(): row for row in archive_index(archive)}
     entry = entries.get("jkl/" + level.casefold())
@@ -169,7 +212,8 @@ def custom_episode(config: dict, data: Path, connect: str) -> dict[str, str]:
         descriptor = stream.read(metadata["size"]).decode("latin1")
         kind = re.search(r"(?im)^\s*TYPE\s+(\d+)\b", descriptor)
         flags = int(kind[1]) if kind else 0
-        if not flags & (2|8):
+        # 2 deathmatch, 8 special/CTF, 16 MotS saber-only deathmatch (JKM_EPISODE_SABER).
+        if not flags & (2|8|16):
             raise ValueError(f"{archive.name} does not declare a multiplayer deathmatch or special episode.")
         if flags & 8 and not config["teams"]:
             raise ValueError("Enable Team game for a custom CTF episode.")
@@ -217,10 +261,11 @@ def prepare_bot(data: Path, directory: Path, profile: dict, *, private_source: b
 def bot_environment(engine: Path, directory: Path, run_directory: Path, index: int,
                     display: str, taunts: bool, *, behavior_file: Path | None = None,
                     team: int = 0, force_side: str = "light", force_style: str = "balanced",
-                    tactics_file: Path | None = None) -> dict[str, str]:
+                    tactics_file: Path | None = None, game: str = "jk",
+                    personality: str = "auto") -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("OPENJKDF2_GATEWAY_", "JK_GATEWAY_", "JK_BOT_"))
-           and k != "OPENJKDF2_REQUIRE_DP_POOL"}
+           and k not in ("OPENJKDF2_REQUIRE_DP_POOL", "OPENJKMOTS_ROOT")}
     env.update(OPENJKDF2_ROOT=str(directory), XDG_RUNTIME_DIR=str(directory / "xdg"),
                XDG_CONFIG_HOME=str(directory / "config"), DISPLAY=display,
                ALSOFT_DRIVERS="null", SDL_AUDIODRIVER="dummy", LIBGL_ALWAYS_SOFTWARE="1",
@@ -228,6 +273,9 @@ def bot_environment(engine: Path, directory: Path, run_directory: Path, index: i
                JK_BOT_CHAT_LOCK=str(run_directory / "chat.lock"),
                JK_BOT_CHAT_PHASE=str(15 + 40 * index), JK_BOT_TAUNTS="1" if taunts else "0",
                JK_BOT_TEAM=str(team), JK_BOT_FORCE_SIDE=force_side, JK_BOT_FORCE_STYLE=force_style)
+    if game == "mots":
+        # InstallHelper reads OPENJKMOTS_ROOT (not OPENJKDF2_ROOT) under -motsCompat.
+        env.update(OPENJKMOTS_ROOT=str(directory), JK_BOT_PERSONALITY=personality)
     if behavior_file is not None:
         env["JK_BOT_BEHAVIOR_FILE"] = str(behavior_file)
     if tactics_file is not None:
@@ -405,7 +453,7 @@ def launch(config: dict, profiles: list[dict], *, engine: Path, connect: str,
            companion_port: int | None = None, companion_chat: bool = False,
            adaptive_lily: bool = False, tactics_file: Path | None = None,
            scratch_root: Path | None = None) -> tuple[int, Path]:
-    check_scope(config, len(profiles))
+    check_scope(config, len(profiles), allow_mots=True)
     if tactics_file is not None:
         tactics_file = tactics_file.resolve()
         if not tactics_file.is_file():
@@ -448,8 +496,10 @@ def launch(config: dict, profiles: list[dict], *, engine: Path, connect: str,
             raise ValueError("The supplied live bot behavior file does not exist.")
     if status_file is not None:
         status_file = status_file.resolve()
+    mots = config.get("game") == "mots"
+    personalities = bot_personalities(config, profiles)
     session = {"version": 1, "started_at": utc_now(), "server": connect,
-               "engine": str(engine), "game": "jk", "result": "starting", "bots": [],
+               "engine": str(engine), "game": "mots" if mots else "jk", "result": "starting", "bots": [],
                "behavior_file": str(behavior_file), "behavior_mode": "live" if live_rules else "fixed",
                "initial_behavior": behavior_values(config),
                "episode": config["episode"], "map": config["map"], "rank": config["rank"],
@@ -459,6 +509,8 @@ def launch(config: dict, profiles: list[dict], *, engine: Path, connect: str,
     initial_rules = navigation_rules(config["rank"], config.get("bots_sabers_only", False),
                                      config.get("bots_force_enabled", True))
     nav_root = memory_root() if initial_rules or live_rules else None
+    if nav_root is not None and mots:
+        nav_root = nav_root / "mots"  # MotS geometry never mixes with JK1 banks.
     with engine.open("rb") as stream:
         nav_build = hashlib.file_digest(stream, "sha256").hexdigest()
     if admission:
@@ -522,20 +574,25 @@ def launch(config: dict, profiles: list[dict], *, engine: Path, connect: str,
             team = 1 + index % 2 if config["teams"] else 0
             force_side = profile.get("force_side", "light")
             force_style = profile.get("force_style", "balanced")
-            record = {"id": profile["id"], "name": profile["name"], "model": profile["model"],
-                      "sound": profile["sound"], "directory": str(retained), "joined": False,
+            personality = personalities[profile["id"]]
+            skin, sound = bot_character(config, profile, personality, team)
+            record = {"id": profile["id"], "name": profile["name"], "model": skin,
+                      "sound": sound, "directory": str(retained), "joined": False,
                       "requested_team": team, "force_side": force_side, "force_style": force_style}
+            if mots:
+                record["personality"] = personality
             session["bots"].append(record)
             if detached:
                 record["engine_directory"] = str(directory)
             log = (retained / "client.log").open("wb")
-            command = [str(engine), "-headless", "-botConnect", connect,
-                       "-botName", profile["name"], "-botSkin", profile["model"], "-botSound", profile["sound"]]
+            command = [str(engine), *(["-motsCompat"] if mots else []), "-headless", "-botConnect", connect,
+                       "-botName", profile["name"], "-botSkin", skin, "-botSound", sound]
             channel = None
             try:
                 env = bot_environment(engine, directory, run_directory, index, display, taunts,
                                       behavior_file=engine_behavior, team=team, force_side=force_side,
-                                      force_style=force_style, tactics_file=tactics_file)
+                                      force_style=force_style, tactics_file=tactics_file,
+                                      game="mots" if mots else "jk", personality=personality)
                 env["JK_BOT_PERSONA_FILE"] = str(retained / "persona.tsv")
                 for key in tuple(env):
                     if key.startswith("ADJOIN_CUSTOM_"):
@@ -705,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--managed", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
-        profiles = load_profiles()
+        profiles = load_profiles(mots=True)
         if args.list_profiles:
             for ident, row in profiles.items():
                 print(f"{ident:15} {row['name']:15} {row['model']:12} {row['sound']}")

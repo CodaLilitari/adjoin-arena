@@ -294,6 +294,21 @@ python3 -m bots.run --server-config /absolute/path/server.json \
   --profiles boba_fett,jan_ors --seconds 300
 ```
 
+For a Mysteries of the Sith server (`"game": "mots"`, `game_data` pointing
+to the MotS install), each client starts with `-motsCompat` and gets
+`OPENJKMOTS_ROOT` (the engine ignores `OPENJKDF2_ROOT` in MotS mode). It also
+gets `JK_BOT_PERSONALITY`. In a Personalities session (`game_flags` without
+`4096`), bots take their specialist class or a balanced rotation, and wear a
+matching retail `models.dat` skin. Ranked-Jedi sessions (`4096`, plus `8192`
+for saber-only `JKM_SABER`) send `auto`. `--profiles` also accepts the MotS
+specialists from `mots_profiles`:
+
+```bash
+python3 -m bots.run --server-config mots.json --profiles mara,boba_fett,jan_ors,imp_commando
+```
+
+The manager panel's roster and `bots_enabled` switch remain JK-only for now.
+
 | Option | Effect |
 |---|---|
 | `--profiles ID,ID` | Select 1–4 different members of the roster. |
