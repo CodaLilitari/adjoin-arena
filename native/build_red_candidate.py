@@ -1,13 +1,11 @@
-"""Rebuild the opt-in candidate v140 client on the measured transfer client.
+"""Rebuild the opt-in candidate v156 client on the measured transfer client.
 
 Same pinned chain as native/build_red_custom.py, plus the shallow-wading
-and C3 door-access overlays and the consolidated candidate patch at
-native/candidate/candidate-v140.patch (the v125 patch plus the runjump
-edge-cost change, the JK_BOT_DIAG diagnostic gate, the lift
-cross-threshold binding, and the lone-carrier standoff hunt). The frozen
-receipt is native/red-candidate-build.json; this builder verifies against
-it when present and never overwrites checkout pins. See
-docs/CANDIDATE_V140.md.
+and C3 door-access overlays, the 5 pinned Red transfer/tactics headers copied
+into src/src/AI/, and the consolidated candidate patch at
+native/candidate/candidate-v156.patch (Mysteries of the Sith bot support).
+The frozen receipt is native/red-candidate-build.json; this builder verifies
+against it when present and never overwrites checkout pins.
 """
 import argparse
 import json
@@ -26,13 +24,40 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v155.patch"
-CANDIDATE_SHA = "b7974565ef4c594d503ec3c46e33b22803637909fdc4a1ecd090f8f92762dc19"
+CANDIDATE=NATIVE/"candidate/candidate-v156.patch"
+CANDIDATE_SHA = "efb2d47f8b71c675fe2606e62d1dced24fc2ff5765431694ada670dfa200fea2"
+
+
+def _main_extra_includes(roots):
+    extra = []
+    seen = set()
+    rel_dirs = (
+        "src/external/libsmacker",
+        "src/external/libsmusher/src",
+        "src/external/nativefiledialog-extended",
+        "src/external/fcaseopen",
+        "3rdparty/json/include",
+        "lib/SDL/include",
+        "lib/SDL/include/SDL3",
+        "lib/glew/include",
+        "lib/openal/include/AL",
+    )
+    for root in roots:
+        for rel in rel_dirs:
+            cand = root / rel
+            if cand.is_dir() and rel not in seen:
+                seen.add(rel)
+                extra.append("-I" + str(cand))
+    for sys_inc in ("/usr/include/SDL3", "/usr/include/AL"):
+        if Path(sys_inc).is_dir():
+            extra.append("-I" + sys_inc)
+    return extra
 
 
 def build(args):
     out=args.output.resolve()
     release=args.red_export.resolve()
+    roots=[p.resolve() for p in args.source]
     check(not out.exists() and all(not (p/".git").exists() for p in (out,*out.parents)), "Use fresh external output")
     original=NATIVE/"red-transfer-build.json"
     check(sha(original)==TRANSFER_SHA,"Wrong transfer parent")
@@ -50,23 +75,29 @@ def build(args):
     check(sha(release/"bin/bots-linux-x86_64/jk-bot-client")==parent["base_binary_sha256"],"Wrong upstream client")
     with tempfile.TemporaryDirectory(prefix="adjoin-candidate-") as tmp:
         work=Path(tmp); src=work/"src"; objdir=work/"objects"; inc=work/"generated"; inc.mkdir()
-        read_pinned_sources(release,[p.resolve() for p in args.source],src,manifest)
+        read_pinned_sources(release,roots,src,manifest)
         for patch in (overlay,NATIVE/"red-policy.patch",NATIVE/"red-transfer.patch",NATIVE/"red-custom.patch",
-                      WADING,C3DOOR,CANDIDATE):
+                      WADING,C3DOOR):
             run(["patch","--quiet","--batch","--fuzz=0","-p1","-i",patch],cwd=src)
-        final_shas={name:sha(src/"src/AI"/name) for name in ("jkBot.c","jkBotCombat.inc","jkBotNavigation.inc","jkBotNavigate.inc","jkBotTactics.inc","jkBotTraps.inc","jkBotRunJump.inc","jkBotRouteHints.inc")}
         for name in ("red_policy.inc","red_tactics_v2.inc","red_transfer.inc","red_nav_recall.h","red_custom.h"):
             shutil.copyfile(NATIVE/name,src/"src/AI"/name)
+        run(["patch","--quiet","--batch","--fuzz=0","-p1","-i",CANDIDATE],cwd=src)
+        final_shas={name:sha(src/"src/AI"/name) for name in (
+            "jkBot.c","jkBotMots.h","jkBotMots.inc","jkBotCombat.inc","jkBotNavigation.inc",
+            "jkBotNavigate.inc","jkBotTactics.inc","jkBotTraps.inc","jkBotRunJump.inc","jkBotRouteHints.inc")}
         shutil.copyfile(args.globals_header,inc/"globals.h")
         with tarfile.open(archive) as tar: tar.extractall(objdir,filter="data")
         for name,expected in manifest["relink_inputs"].items():
             check(sha(objdir/name)==expected,"Invalid link input "+name)
         engine=objdir/"CMakeFiles/sith_engine.dir/src"; rebuilt={};deps={}
-        for unit in ("AI/jkBot","Devices/sithControl","Gui/jkGUIMultiplayer"):
+        main_inc=_main_extra_includes(roots)
+        for unit in ("AI/jkBot","AI/jkBotPersona","Devices/sithControl","Gui/jkGUIMultiplayer","Main/Main"):
             source=src/"src"/(unit+".c"); obj=engine/(unit+".c.o"); dep=work/"deps.d"
             mapped="/tmp/adjoin-red-fj8jyjnc/source/src/Devices/sithControl.c" if unit=="Devices/sithControl" else "/src/"+unit+".c"
-            run(["cc",*parent["flags"],f"-fmacro-prefix-map={source}={mapped}","-I"+str(src/"src"),"-I"+str(inc),
-                 "-MMD","-MF",dep,"-c",source,"-o",obj])
+            unit_flags=manifest["incremental_rebuild"]["compile_flags"] if unit=="Main/Main" else parent["flags"]
+            extra_inc=main_inc if unit=="Main/Main" else []
+            run(["cc",*unit_flags,f"-fmacro-prefix-map={source}={mapped}","-I"+str(src/"src"),"-I"+str(inc),
+                 *extra_inc,"-MMD","-MF",dep,"-c",source,"-o",obj])
             rebuilt[unit]=sha(obj)
             for name in shlex.split(dep.read_text().replace("\\\n"," ").split(":",1)[1]):
                 path=Path(name)
@@ -90,7 +121,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v155: Momentum Force-Speed + Regular Jump Priority, Alcove Wall-Arrest & Uphill Ramp Vaults, High-Ground & Power-Alcove Control, and Dead-Host Phantom-Room Guard — eliminates Bot_RunJumpBuildStep raw-node-order starvation by ranking the top 24 dry candidates in O(1) with high-value respawn (+4.5 saving, 1.65*h+1.4 minDetour) and high-ground (+1.5 saving) priority before <=24 midpoint gap checks; widens RunJump_Runway to 0.62 grade and adds conservative uphill ramp launch velocity (+0.82*v*upSlope) for plain jumps; prioritizes instant Force-Speed + Regular Jump (force=0, straight sprint before diagonal) over charged Force Jump (force=1), stores dual-state sped=0/sped=1 plans with Bot_RunJumpPlan preferring instant force=0 when Speed is ready, and lowers instant RunJump edge cost to +0.35; adds alcove back-wall arrest and coast-guarded broad-ledge overshoot (overTol=1.15 sped, along<=length+1.15, walkable RunJump_LandedOk<=1.45); adds rolling Phase-0 entry for instant RunJumps, pre-runway Force-Speed upkeep & gun-mode Jump-only Speed mana reserve, elevated power-alcove & Concussion ammo Bot_ItemValue boosts, and upgraded Bot_HighGroundAnchorActive (45/75 HP, Stormtrooper Rifle at dz>=0.45, hDist>=1.05 at dz>=0.65); and adds client.js disconnectDeadNet + headless.py always-on host watch guard so WASM traps never leave phantom rooms (2026-12-01)",
+                    candidate_note="candidate v156: Mysteries of the Sith (MotS) Full Native + WASM Bot Support — Main_bMotsCompat-gated -botConnect & WebBotStartup entry (/mots/bot-persona.tsv, /mots/bot-behavior.cfg, JKM_MP/JKM_KFY/JKM_SABER admission, 0x1000 Ranked Jedi & 0x2000 Sabers MultiModeFlags, 55-entry models.dat skin/sound validation & substitution); OOB-safe Bot_RequestWeaponSelect across 121..140 with 0.30s dual-slot sibling re-tap, SITHBIN_NUMBINS stock[], and zero-shot 121..140->1..10 Bot_CanonicalWeaponSlot MLP projection; tactical Carbonite (140) freeze spray -> instant mode-1 butt-shatter & ranged weapon shatter, Scope (133, mode-0 only, Scout 200-dmg priority), Concussion (129, <1.15u mode-1 +concblast2 hitscan), BlasTech (132, FIRE2 charge), Crossbow (135, 0.65s FIRE1 charge), Seeker Rail (137, ammo 91), E-Web (130), Flash Bomb (134) + Seeing/look-away defense, and Manual Sequencer (138) remote traps; MotS neutral Force planner (jkBotMots_PlanLoadout), 0.38..0.44s hold-to-target state machine for 38 Push/24 Pull/31 Grip/27 Blind/39 ChainLight, <=1.02u Ysalamiri/Force bubble suppression, neutral Force Surge (64), Saber Throw (37), and 4 Personality class specialists; plus KTFY (ys.3do) 30s lockout, Fool dry/elevated survival circuit, and Friendly/Unfriendly hunter rules with 100% JK1 parity (2026-12-01)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()
