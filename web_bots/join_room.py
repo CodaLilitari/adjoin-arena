@@ -106,6 +106,7 @@ def mots_mode(episode: str, flags: int, max_rank: int | None, sabers_only: bool 
     """(launcher mode, Personalities on) for an advertised MotS room.
 
     0x1000 set = ranked Jedi only, clear = Personalities; 0x2000 = saber-only;
+    0x80 is MULTIMODEFLAG_SINGLE_LEVEL (not No-Force), so No-Force is max_rank == 0;
     JKM_KFY is Kill the Fool with the Ysalamiri (Personalities KTFY when 0x1000 is clear).
     """
     personalities = not flags & MOTS_FLAG_RANKED_JEDI
@@ -113,7 +114,7 @@ def mots_mode(episode: str, flags: int, max_rank: int | None, sabers_only: bool 
         return "ktfy", personalities
     if personalities:
         return "personalities", True
-    nf = bool(flags & 0x80) or max_rank == 0
+    nf = max_rank == 0
     sabers = bool(flags & MOTS_FLAG_SABERS) or sabers_only
     return ("nf" if nf else "ff") + ("-sabers" if sabers else "-guns"), False
 

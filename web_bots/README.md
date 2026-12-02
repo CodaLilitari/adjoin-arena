@@ -130,7 +130,7 @@ python -m web_bots.join_room join --room-id 42 --game auto --personality soldier
 
 Joiners decode the room's `jkMultiEntry`: `JKM_KFY` → `ktfy`; `0x1000`
 clear → `personalities`; `0x2000` → `ff-sabers`/`nf-sabers`; otherwise
-`ff-guns`/`nf-guns` (`nf` when flag `0x80` is set or the rank is 0). Every
+`ff-guns`/`nf-guns` (`nf` when `maxRank == 0`). Every
 seat wears a retail `models.dat` skin of its class: the MotS specialists
 (`mara`, `dark_mara`, `luke`, `vader`, `bossk`, `ig88`, `greedo`,
 `scout_trooper`, `tie_pilot`, `cyborg_scout`, `imp_commando`, `stormtrooper`,

@@ -385,9 +385,12 @@ class JoinRoomMots(unittest.IsolatedAsyncioTestCase):
         cases = [
             ("JKM_MP", 0x1000, 8, ("ff-guns", False)),        # Ranked Jedi, full Force
             ("JKM_MP", 0x1000, 0, ("nf-guns", False)),        # Ranked Jedi, rank 0
-            ("JKM_MP", 0x1080, 8, ("nf-guns", False)),        # no-Force flag
+            ("JKM_MP", 0x1080, 8, ("ff-guns", False)),        # 0x80 = MULTIMODEFLAG_SINGLE_LEVEL (non-cycling), rank 8
+            ("JKM_MP", 0x1080, 0, ("nf-guns", False)),        # single-level, rank 0 (No-Force)
+            ("JKM_MP", 0x0080, 7, ("personalities", True)),   # single-level Personalities
             ("JKM_MP", 0x0000, 7, ("personalities", True)),   # Personalities
             ("JKM_SABER", 0x3000, 8, ("ff-sabers", False)),   # Saber-only
+            ("JKM_SABER", 0x3080, 8, ("ff-sabers", False)),   # single-level Saber-only, rank 8
             ("JKM_SABER.goo", 0x3000, 0, ("nf-sabers", False)),
             ("JKM_KFY", 0x1000, 8, ("ktfy", False)),          # Ranked KTFY
             ("jkm_kfy", 0x0000, 7, ("ktfy", True)),           # Personalities KTFY
@@ -421,7 +424,10 @@ class JoinRoomMots(unittest.IsolatedAsyncioTestCase):
         async with TestServer(app, host="127.0.0.1") as server:
             url = f"ws://127.0.0.1:{server.port}/relay"
             room = SelectedRoom(url, 40, "JKM_MP", "mdm02_freezer.jkl", "mara", None, "mots")
-            for flags, rank, mode, learn, pers in ((0x1000, 8, "ff-guns", True, False), (0, 7, "personalities", False, True),
+            for flags, rank, mode, learn, pers in ((0x1000, 8, "ff-guns", True, False),
+                                                   (0x1080, 8, "ff-guns", True, False),
+                                                   (0x1080, 0, "nf-guns", True, False),
+                                                   (0, 7, "personalities", False, True),
                                                    (0x1000, 4, "ff-guns", False, False)):
                 replies.append(entry(flags=flags, rank=rank))
                 detail = await J.mots_join_rules(room, False)
