@@ -35,9 +35,12 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    p = argparse.ArgumentParser(description="Standalone C unit tests for Candidate v156 MotS support")
-    p.add_argument("--source", type=Path, default=Path("/root/adjoin-mega-runs/v156-src"),
-                   help="Path to OpenJKDF2 source tree (native v156-src or WASM jkweb-v156-src)")
+    default_src = Path("/root/adjoin-mega-runs/v157-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v156-src")
+    p = argparse.ArgumentParser(description="Standalone C unit tests for Candidate v156/v157 MotS support")
+    p.add_argument("--source", type=Path, default=default_src,
+                   help="Path to OpenJKDF2 source tree (native v157-src or WASM jkweb-v157-src)")
     return p.parse_args().source.resolve()
 
 
@@ -110,10 +113,17 @@ def check_source_invariants(src_root: Path) -> None:
     assert "jkBotMots_ApplySkin" in gui_txt and "jkBotMots_PlanLoadout" in gui_txt, (
         "Gui/jkGUIMultiplayer.c must validate skins and plan loadouts via jkBotMots_*"
     )
+    mots_h_txt = (ai_dir / "jkBotMots.h").read_text()
+    assert "jkBotMots_CustomModSkinExists" in mots_h_txt and "jkRes_FileOpen" in mots_h_txt, (
+        "jkBotMots.h must check custom mod .3do/.snd via jkRes_FileOpen -> jkRes_FileClose"
+    )
     if "jkGuiMultiplayer_WebBotStartup" in gui_txt:
         assert '"/mots/bot-behavior.cfg"' in gui_txt, "WebBotStartup must use /mots/bot-behavior.cfg in MotS"
         assert "Main_bMotsCompat || stdComm_WSRelay_bViewer" not in gui_txt, (
             "WebBotStartup still rejects Main_bMotsCompat"
+        )
+        assert "cycleJoin" in gui_txt and '"JK_BOT_WEB_MOD"' in gui_txt, (
+            "WebBotStartup must support JK_BOT_WEB_MOD and JK_BOT_WEB_CYCLE_MAPS joiner map-cycle safety"
         )
 
     main_path = src_root / "src/Main/Main.c"
@@ -182,6 +192,13 @@ def build_and_run(src_root: Path) -> None:
     cbt_txt = (ai_dir / "jkBotCombat.inc").read_text()
     force_txt = (ai_dir / "jkBotForce.inc").read_text()
     nav_txt = (ai_dir / "jkBotNavigation.inc").read_text()
+    mots_h_txt = (ai_dir / "jkBotMots.h").read_text()
+
+    mots_skin_fns = "\n\n".join([
+        extract_fn(mots_h_txt, "static inline int jkBotMots_ResFileExists("),
+        extract_fn(mots_h_txt, "static inline int jkBotMots_CustomModSkinExists("),
+        extract_fn(mots_h_txt, "static inline void jkBotMots_ApplySkin("),
+    ])
 
     force_ctrl_fns = []
     if "static void Bot_ForceControl(" in force_txt:
@@ -409,14 +426,30 @@ static int jkPlayer_SyncForcePowers(int rank, int isMulti)
 #undef JKBOTMOTS_PURE
 
 static inline int Bot_IsMots(void) {{ return Main_bMotsCompat != 0; }}
-static inline void jkBotMots_ApplySkin(char *model, size_t modelSize, char *sound, size_t soundSize,
-                                       int personality, int teams, int team)
+typedef intptr_t stdFile_t;
+static char Main_path[128] = "";
+static const char *stubVfsFiles[16];
+static int stubNumVfsFiles = 0, stubResOpens = 0, stubResCloses = 0;
+static stdFile_t jkRes_FileOpen(const char *fpath, const char *mode)
 {{
-    const char *m=NULL, *s=NULL;
-    jkBotMots_ResolveSkin(model,sound,personality,teams,team,&m,&s);
-    if (model && m) stdString_SafeStrCopy(model,m,modelSize);
-    if (sound && s && s!=sound) stdString_SafeStrCopy(sound,s,soundSize);
+    (void)mode;
+    if (!fpath) return 0;
+    for (int i = 0; i < stubNumVfsFiles; i++) {{
+        if (stubVfsFiles[i] && jkBotMots_NameEq(fpath, stubVfsFiles[i])) {{
+            stubResOpens++;
+            return (stdFile_t)(i + 1);
+        }}
+    }}
+    return 0;
 }}
+static int jkRes_FileClose(stdFile_t fd)
+{{
+    assert(fd > 0);
+    stubResCloses++;
+    return 0;
+}}
+
+{mots_skin_fns}
 static inline int jkBotMots_PlanLoadout(int rank, int multiModeFlags, int requestedPersonality,
                                         int sabersOnly, uint32_t seed, jkBotMotsLoadout *out)
 {{
@@ -1793,7 +1826,86 @@ static void TestPass4WbwCtfAndFreezerVerticalGap(void)
     Bot_MotsUpdateUnarmedTimer(&self, 0);
     assert(Bot_MotsNeedFlatGunBreakout(&self, &enemy) == 0); /* armed with ST Rifle -> 0! */
 
-    puts("PASS [9/9] Pass-4 WBW MotS CTF flags/keys/doors, bin-81 bubble guard & vertical-gap blaster selection");
+    puts("PASS [9/10] Pass-4/5 WBW MotS CTF flags/keys/doors, bin-81 bubble guard & freezer breakout");
+}}
+
+static void TestV157CustomModSkinPreservation(void)
+{{
+    char model[32], sound[32];
+    stubVfsFiles[0] = "3do\\\\dlil.3do";
+    stubVfsFiles[1] = "misc\\\\snd\\\\dlil.snd";
+    stubVfsFiles[2] = "3do\\\\t800hy4.3do";
+    stubVfsFiles[3] = "misc\\\\snd\\\\t8voice.snd";
+    stubVfsFiles[4] = "3do\\\\redmando.3do";
+    stubVfsFiles[5] = "misc\\\\snd\\\\mj.snd";
+    stubNumVfsFiles = 6;
+    stubResOpens = stubResCloses = 0;
+    unsetenv("JK_BOT_WEB_MOD");
+
+    /* 10a. With Main_path set (-path jkmods/companion), custom .3do+.snd in VFS stay verbatim! */
+    stdString_SafeStrCopy(Main_path, "jkmods/companion", sizeof(Main_path));
+    stdString_SafeStrCopy(model, "dlil.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "dlil.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(strcmp(model, "dlil.3do") == 0 && strcmp(sound, "dlil.snd") == 0);
+    assert(stubResOpens == 2 && stubResCloses == 2);
+
+    stdString_SafeStrCopy(model, "t800hy4.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "t8voice.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_BOUNTY, 0, 0);
+    assert(strcmp(model, "t800hy4.3do") == 0 && strcmp(sound, "t8voice.snd") == 0);
+    assert(stubResOpens == 4 && stubResCloses == 4);
+
+    stdString_SafeStrCopy(model, "redmando.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "mj.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(strcmp(model, "redmando.3do") == 0 && strcmp(sound, "mj.snd") == 0);
+    assert(stubResOpens == 6 && stubResCloses == 6);
+
+    /* 10b. Without Main_path or JK_BOT_WEB_MOD=1, non-stock skin substitutes to stock models.dat! */
+    Main_path[0] = 0;
+    stdString_SafeStrCopy(model, "dlil.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "dlil.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(jkBotMots_ModelIndex(model) >= 0 && strcmp(model, "dlil.3do") != 0);
+
+    /* 10c. JK_BOT_WEB_MOD=1 also enables VFS custom skin preservation when present */
+    setenv("JK_BOT_WEB_MOD", "1", 1);
+    stdString_SafeStrCopy(model, "dlil.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "dlil.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(strcmp(model, "dlil.3do") == 0 && strcmp(sound, "dlil.snd") == 0);
+    assert(stubResOpens == stubResCloses);
+    unsetenv("JK_BOT_WEB_MOD");
+
+    /* 10d. Missing .snd in VFS falls back safely to stock models.dat skin+sound (zero broken voice) */
+    stdString_SafeStrCopy(Main_path, "jkmods/companion", sizeof(Main_path));
+    stdString_SafeStrCopy(model, "dlil.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "missing.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(jkBotMots_ModelIndex(model) >= 0 && strcmp(sound, "missing.snd") != 0);
+    assert(stubResOpens == stubResCloses);
+
+    /* 10e. Team skins (teams == 1) always enforce stock Team class 0 (36..54) */
+    stdString_SafeStrCopy(model, "dlil.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "dlil.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 1, 1);
+    assert(jkBotMots_ModelIndex(model) >= 36);
+
+    /* 10f. Stock MotS Mara Jade (kyMJ.3do) & Darth Vader (kydarth.3do) stay verbatim */
+    Main_path[0] = 0;
+    stdString_SafeStrCopy(model, "kyMJ.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "mj.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(strcmp(model, "kyMJ.3do") == 0 && strcmp(sound, "mj.snd") == 0);
+
+    stdString_SafeStrCopy(model, "kydarth.3do", sizeof(model));
+    stdString_SafeStrCopy(sound, "kydarth.snd", sizeof(sound));
+    jkBotMots_ApplySkin(model, sizeof(model), sound, sizeof(sound), JKBM_PERS_JEDI, 0, 0);
+    assert(strcmp(model, "kydarth.3do") == 0 && strcmp(sound, "kydarth.snd") == 0);
+    stubNumVfsFiles = 0;
+
+    puts("PASS [10/10] Candidate v157 custom mod skin preservation (dlil/t800hy4/redmando + kyMJ/kydarth)");
 }}
 
 int main(void)
@@ -1807,7 +1919,8 @@ int main(void)
     TestBugsAtoDAnd20MapFixes();
     TestPass3MetaScoutSeeingAndAntiAbsorb();
     TestPass4WbwCtfAndFreezerVerticalGap();
-    puts("ALL v156 MOTS UNIT TESTS PASSED!");
+    TestV157CustomModSkinPreservation();
+    puts("ALL v156/v157 MOTS UNIT TESTS PASSED!");
     return 0;
 }}
 """

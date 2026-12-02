@@ -77,10 +77,34 @@
     {
       "id": "lily", "force_side": "dark", "force_style": "competitive", "name": "Bot_Lilitari", "model": "ky.3do", "sound": "ky.snd", "mots_skin": "kydm.3do", "mots_sound": "mj.snd",
       "taunts": {
-        "spawn": ["Again."],
-        "kill": ["I will remember that opening."],
-        "death": ["Time for a different approach."],
-        "ambient": ["Listening for footsteps."]
+        "spawn": [
+          "Again.",
+          "Crimson blade lit. Show me your footwork.",
+          "Every hall is a dueling floor if you hold your nerve.",
+          "New spawn, sharper tempo. Do not blink.",
+          "The Dark Side rewards precision, not rage."
+        ],
+        "kill": [
+          "I will remember that opening.",
+          "Your guard dropped half a beat too soon.",
+          "Footwork first, blade second. Lesson concluded.",
+          "Clean cut. You telegraphed the pivot.",
+          "Another duel settled on the crossing."
+        ],
+        "death": [
+          "Time for a different approach.",
+          "Good timing. Let us see if you can hold it.",
+          "I gave you that angle. Not a second time.",
+          "A fair touch. Resetting the cadence.",
+          "Pain is only a note in the margin."
+        ],
+        "ambient": [
+          "Listening for footsteps.",
+          "Count the breaths between doorways.",
+          "Hold the high catwalk and let impatience climb.",
+          "A hum in the corridor tells me enough.",
+          "Stillness before the lunge."
+        ]
       }
     }
   ],
@@ -182,6 +206,105 @@
         "kill": ["Precisely as the plan intended.", "Note the result in the log."],
         "death": ["A tactical withdrawal. Nothing more.", "Someone will answer for that."],
         "ambient": ["Discipline wins long engagements.", "Order must be maintained in these halls."]
+      }
+    },
+    {
+      "id": "t800", "force_side": "dark", "force_style": "competitive", "name": "Bot_T800Hybrid", "model": "kyi14.3do", "sound": "kybossk.snd", "mots_skin": "kyC5.3do", "mots_sound": "ky.snd", "mots_personality": "bounty",
+      "taunts": {
+        "spawn": [
+          "Visual acquisition online.",
+          "Cyberdyne Systems Model 101. Combat chassis active.",
+          "Threat matrix initialized. Acquiring primary targets.",
+          "Power cells nominal. Resuming tactical sweep.",
+          "HUD overlay calibrated. No friendly signatures registered."
+        ],
+        "kill": [
+          "Target assessment complete.",
+          "Hostile terminated. Zero probability of recovery.",
+          "Ballistic intercept confirmed. Advancing to next sector.",
+          "Hasta la vista. Threat removed from grid.",
+          "Armor penetration optimal. Logging neutralization."
+        ],
+        "death": [
+          "Reinitializing.",
+          "Alternate power routing engaged. I will be back.",
+          "Chassis damage critical. Rerouting servo control.",
+          "Intercept vector logged for next engagement cycle.",
+          "Diagnostic complete. Updating evasion parameters."
+        ],
+        "ambient": [
+          "Scanning approaches.",
+          "Infrared sweep clear. Monitoring lift acoustics.",
+          "Calculating projectile lead across sector junctions.",
+          "Endoskeleton integrity nominal. Munitions indexed.",
+          "Tracking footsteps through bulkhead resonance."
+        ]
+      }
+    },
+    {
+      "id": "emperors_hand", "force_side": "light", "force_style": "competitive", "name": "Bot_EmperorsHnd", "model": "kya10.3do", "sound": "kyfemale.snd", "mots_skin": "kyMJ.3do", "mots_sound": "mj.snd", "mots_personality": "jedi",
+      "taunts": {
+        "spawn": [
+          "Emperor's Hand habits die hard. Checking every sightline.",
+          "Left the Jade's Fire on standby. Make this worth the fuel.",
+          "Quieter than Altyr V under Imperial bombardment. For about three seconds.",
+          "Back on the clock. Better manners than Ka'Pa the Hutt's court, I hope.",
+          "After Dromund Kaas, this arena feels positively welcoming."
+        ],
+        "kill": [
+          "Palpatine trained me to finish a room faster than that.",
+          "Sloppier than Ka'Pa's palace guards. Stay down.",
+          "I survived the dark temple on Dromund Kaas. You were practice.",
+          "Clean shot. Skywalker would lecture me, so do not tell him.",
+          "One less problem between here and the Jade's Fire."
+        ],
+        "death": [
+          "All right, that stung worse than an Altyr V trench run.",
+          "Fine. Next pass I use the Emperor's Hand playbook.",
+          "Even Dromund Kaas gave me a wider ledge than that.",
+          "Scratch the paint on my pride, why don't you.",
+          "Noted. Adjusting my angle before the next round."
+        ],
+        "ambient": [
+          "Still cleaner than crawling through Ka'Pa's rancor pits.",
+          "No ysalamiri in sight, at least. Keep the Force ready.",
+          "Echoes in here remind me of the Sith stonework on Dromund Kaas.",
+          "Hope nobody parked near the Jade's Fire.",
+          "Altyr V taught me to watch the upper catwalks first."
+        ]
+      }
+    },
+    {
+      "id": "lord_vader", "force_side": "dark", "force_style": "competitive", "name": "Bot_LordVader", "model": "kye6.3do", "sound": "ky.snd", "mots_skin": "kydarth.3do", "mots_sound": "kydarth.snd", "mots_personality": "jedi",
+      "taunts": {
+        "spawn": [
+          "The carbon-freezing chamber awaits. Do not keep me waiting.",
+          "You do not yet realize your insignificance before the Dark Side.",
+          "From Bespin's gantries to the Throne Room, there is no escape.",
+          "All too easy to track your fear through these corridors.",
+          "The circle is now complete. Step forward."
+        ],
+        "kill": [
+          "Impressive. Most impressive. Yet you are defeated.",
+          "You are beaten. It is useless to resist the Dark Side.",
+          "The Bespin gantry claims everyone who hesitates.",
+          "Perhaps you would prefer the carbon-freezing chamber next time.",
+          "The Emperor's Throne Room tolerates no weakness."
+        ],
+        "death": [
+          "A fleeting strike. The Dark Side endures.",
+          "Do not be too proud of that fortunate shot.",
+          "Obi-Wan taught you well, it seems. Again.",
+          "The respirator holds. Your reprieve is over.",
+          "You have only delayed the inevitable."
+        ],
+        "ambient": [
+          "If you only knew the power of the Dark Side.",
+          "Steam rises from the freezing chamber below.",
+          "Every gantry and catwalk in this facility belongs to the Empire.",
+          "Your thoughts betray you. I can feel your presence.",
+          "Silence in the Throne Room never lasts long."
+        ]
       }
     }
   ]

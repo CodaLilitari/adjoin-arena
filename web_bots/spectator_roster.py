@@ -29,13 +29,13 @@ PREPARE = r"""async fp => {
     // MotS (-motsCompat) runs from /mots, whose retail archives are .goo.
     const retail = /\/mots$/i.test(root) ? 'goo' : 'gob';
     const pack = mods.lib.pack(root + '/' + current.path);
-    if (pack.entries.length !== 1 || pack.entries[0].name !== 'lilitari.gob' ||
+    if (pack.entries.length !== 1 || pack.entries[0].name !== 'lilitari.' + retail ||
         await maps.lib.sha256(pack.bytes) !== fp)
         throw new Error('The mounted roster differs from the advertised file.');
     const plan = await maps.lib.planShareRanges(pack.bytes, mods.lib.shareRanges(pack),
                                                 maps.core.retailSources(root, retail));
     if (!plan.ok) throw new Error('JKWeb refused to share this roster.');
-    return {stream: plan.stream, info: {status:'ok', name:current.name, ext:'gob',
+    return {stream: plan.stream, info: {status:'ok', name:current.name, ext:retail,
         size:pack.bytes.length, sha256:fp, streamSize:plan.stream.length, refsBytes:plan.refsBytes}};
 }"""
 PREPARE_MAP = """async ([fp, name, ext]) => {

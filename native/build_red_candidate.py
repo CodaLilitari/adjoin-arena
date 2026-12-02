@@ -1,9 +1,10 @@
-"""Rebuild the opt-in candidate v156 client on the measured transfer client.
+"""Rebuild the opt-in candidate v157 client on the measured transfer client.
 
 Same pinned chain as native/build_red_custom.py, plus the shallow-wading
 and C3 door-access overlays, the 5 pinned Red transfer/tactics headers copied
 into src/src/AI/, and the consolidated candidate patch at
-native/candidate/candidate-v156.patch (Mysteries of the Sith bot support).
+native/candidate/candidate-v157.patch (Mysteries of the Sith bot support +
+custom mod skin preservation).
 The frozen receipt is native/red-candidate-build.json; this builder verifies
 against it when present and never overwrites checkout pins.
 """
@@ -24,8 +25,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v156.patch"
-CANDIDATE_SHA = "0b487ca90231b036912488fe5ff562ddc672e6da98e3802e5a71f3f871a96a41"
+CANDIDATE=NATIVE/"candidate/candidate-v157.patch"
+CANDIDATE_SHA = "3de3be2c6392851f8922a54888d5232302782f68c4604eccc9a6992d20f70489"
 
 
 def _main_extra_includes(roots):
@@ -121,7 +122,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v156: Mysteries of the Sith (MotS) Full Native + WASM Bot Support — Main_bMotsCompat-gated -botConnect & WebBotStartup entry (/mots/bot-persona.tsv, /mots/bot-behavior.cfg, JKM_MP/JKM_KFY/JKM_SABER admission, 0x1000 Ranked Jedi & 0x2000 Sabers MultiModeFlags, 55-entry models.dat skin/sound validation & substitution); OOB-safe Bot_RequestWeaponSelect across 121..140 with 0.30s dual-slot sibling re-tap, SITHBIN_NUMBINS stock[], and zero-shot 121..140->1..10 Bot_CanonicalWeaponSlot MLP projection; tactical Carbonite (140) freeze spray -> instant mode-1 butt-shatter & ranged weapon shatter, Scope (133, mode-0 only, Scout 200-dmg priority), Concussion (129, <1.15u mode-1 +concblast2 hitscan), BlasTech (132, FIRE2 charge), Crossbow (135, 0.65s FIRE1 charge), Seeker Rail (137, ammo 91), E-Web (130), Flash Bomb (134) + Seeing/look-away defense, and Manual Sequencer (138) remote traps; MotS neutral Force planner (jkBotMots_PlanLoadout), 0.38..0.44s hold-to-target state machine for 38 Push/24 Pull/31 Grip/27 Blind/39 ChainLight, <=1.02u Ysalamiri/Force bubble suppression, neutral Force Surge (64), Saber Throw (37), and 4 Personality class specialists; plus KTFY (ys.3do) 30s lockout, Fool dry/elevated survival circuit, and Friendly/Unfriendly hunter rules with 100% JK1 parity (2026-12-01)",
+                    candidate_note="candidate v157: Mysteries of the Sith (MotS) Full Native + WASM Bot Support + Companion Mod Skin Preservation — VFS-verified custom .3do/.snd skin preservation via jkRes_FileOpen/jkRes_FileClose under Main_path / JK_BOT_WEB_MOD=1 (dlil.3do/t800hy4.3do/redmando.3do verbatim without breaking 55-entry models.dat fallback or Team class 0), JK_BOT_WEB_CYCLE_MAPS=1 mid-rotation joiner map safety, WBW .GOO FFA + CTF bindings/doors, competitive MotS metas (0 Scout Seeing), Personalities, and KTFY with 100% JK1 parity (2026-12-02)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

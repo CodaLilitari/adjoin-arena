@@ -853,5 +853,192 @@ class MapAuditAndSpawnAtlasMots(unittest.TestCase):
         self.assertTrue(all(m["ktfy_bindings"]["validated"] for m in kfy["maps"]))
 
 
+class CompanionSkinPackAndPersonasMots(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def companion_archive(path: Path, names: tuple[str, ...]) -> Path:
+        body = b"".join(b"x" for _ in names)
+        index_at = 12 + len(body)
+        index = struct.pack("<I", len(names)) + b"".join(
+            struct.pack("<II", 12 + i, 1) + n.encode("ascii").ljust(128, b"\0")
+            for i, n in enumerate(names)
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(struct.pack("<4sII", b"GOB ", 0x14, index_at) + body + index)
+        return path
+
+    async def asyncSetUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        env = patch.dict(os.environ, {"ADJOIN_NAV_MEMORY": "off"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.data = mots_tree(self.root / "MotS")
+        self.engine = self.root / "engine"
+        self.engine.mkdir()
+        (self.engine / "openjkdf2.js").write_text("")
+        (self.engine / "openjkdf2.wasm").write_bytes(b"v157")
+
+    def test_custom_companion_skins_and_mots_voice_fallbacks(self):
+        profiles = run.load_profiles(mots=True)
+        pack_files = frozenset({"dlil.3do", "dlil.snd", "t800hy4.3do", "t8voice.snd",
+                                "redmando.3do", "redmandoh.3do"})
+        self.assertEqual(serve.seat_mots_character("lily", "auto", profiles, gob_files=pack_files),
+                         ("Bot_Lilitari", "dlil.3do", "dlil.snd", "dark"))
+        self.assertEqual(serve.seat_mots_character("t800", "auto", profiles, gob_files=pack_files),
+                         ("Bot_T800Hybrid", "t800hy4.3do", "t8voice.snd", "dark"))
+        # Missing custom voice falls back to MotS ky.snd; female stock fallback maps to mj.snd.
+        self.assertEqual(serve.seat_mots_character("lily", "auto", profiles, gob_files=frozenset({"dlil.3do"}))[1:3],
+                         ("dlil.3do", "ky.snd"))
+        self.assertEqual(serve.seat_mots_character("t800", "auto", profiles, gob_files=frozenset({"t800hy4.3do"}))[1:3],
+                         ("t800hy4.3do", "ky.snd"))
+        self.assertEqual(serve.seat_mots_character("red", "auto", profiles, gob_files=pack_files)[1:3],
+                         ("redmando.3do", "mj.snd"))
+        self.assertEqual(serve.seat_mots_character("crownbraid", "auto", profiles, gob_files=pack_files)[1:3],
+                         ("redmandoh.3do", "mj.snd"))
+        # Stock MotS seats keep their stock models.dat bodies even when a companion GOO is mounted.
+        self.assertEqual(serve.seat_mots_character("emperors_hand", "auto", profiles, gob_files=pack_files),
+                         ("Bot_EmperorsHnd", "kyMJ.3do", "mj.snd", "light"))
+        self.assertEqual(serve.seat_mots_character("lord_vader", "auto", profiles, gob_files=pack_files),
+                         ("Bot_LordVader", "kydarth.3do", "kydarth.snd", "dark"))
+        # Team games still enforce class-0 team skins.
+        _, team_skin, _, _ = serve.seat_mots_character("lily", "auto", profiles, teams=True, team=1,
+                                                       gob_files=pack_files)
+        self.assertEqual(settings.mots_model(team_skin)[2], 0)
+
+    def test_bespoke_personas_taunts_and_saber_colors(self):
+        profiles = run.load_profiles(mots=True)
+        jk_profiles = run.load_profiles()
+        for ident in ("lily", "t800", "emperors_hand", "lord_vader"):
+            tsv = serve.persona_tsv(ident, profiles)
+            by_event = {}
+            for row in tsv.splitlines():
+                ev, text = row.split("\t", 1)
+                by_event.setdefault(ev, []).append(text)
+            self.assertEqual(set(by_event), {"spawn", "kill", "death", "ambient"})
+            for ev, lines in by_event.items():
+                self.assertGreaterEqual(len(lines), 4, (ident, ev))
+        # Visitor fallback (without mots_profiles) also emits multi-line T-800 taunts.
+        self.assertGreaterEqual(len(serve.persona_tsv("t800", jk_profiles).splitlines()), 16)
+        hand_tsv = serve.persona_tsv("emperors_hand", profiles)
+        for keyword in ("Emperor's Hand", "Altyr V", "Ka'Pa", "Jade's Fire", "Dromund Kaas"):
+            self.assertIn(keyword, hand_tsv)
+        vader_tsv = serve.persona_tsv("lord_vader", profiles)
+        for keyword in ("carbon-freezing", "Bespin", "Throne Room", "Dark Side"):
+            self.assertIn(keyword, vader_tsv)
+
+        # Canon sabers + red_sabers + explicit saber_colors overrides.
+        red = ("lily", "t800")
+        self.assertEqual(serve.seat_saber_color("lily", red), "red")
+        self.assertEqual(serve.seat_saber_color("t800", red), "red")
+        self.assertEqual(serve.seat_saber_color("emperors_hand", red), "purple")
+        self.assertEqual(serve.seat_saber_color("lord_vader", red), "dred")
+        self.assertEqual(serve.seat_saber_color("yun", red), "yellow")
+        overrides = serve.parse_saber_colors("lily=orange,lord_vader=purple")
+        self.assertEqual(serve.seat_saber_color("lily", red, overrides), "orange")
+        self.assertEqual(serve.seat_saber_color("lord_vader", red, overrides), "purple")
+        for bad in ("", "lily", "nobody=red", "lily=white", "lily=red,lily=blue"):
+            with self.subTest(bad=bad), self.assertRaises(Exception):
+                serve.parse_saber_colors(bad)
+
+        parser = H.build_parser()
+        args = parser.parse_args([
+            "host", "--relay", LOCAL, "--game", "mots", "--host-seat", "lily",
+            "--seats", "t800,emperors_hand,lord_vader", "--red-sabers", "lily,t800",
+            "--saber-colors", "emperors_hand=purple,lord_vader=dred",
+            "--data", str(self.data), "--runtime", str(self.root / "r"),
+        ])
+        H.validate(args, parser)
+        self.assertEqual(args.saber_colors, {"emperors_hand": "purple", "lord_vader": "dred"})
+        bad_args = parser.parse_args([
+            "host", "--relay", LOCAL, "--game", "mots", "--host-seat", "lily",
+            "--seats", "t800", "--saber-colors", "lord_vader=dred",
+            "--data", str(self.data), "--runtime", str(self.root / "r"),
+        ])
+        with self.assertRaises(SystemExit), patch("sys.stderr"):
+            H.validate(bad_args, parser)
+
+    async def test_goo_skin_pack_mounts_as_lilitari_goo_and_boots_four_seat_roster(self):
+        skin_goo = self.companion_archive(
+            self.root / "BGJ-MotS-R5-16-opt.goo",
+            ("3do\\dlil.3do", "misc\\snd\\dlil.snd", "3do\\t800hy4.3do", "misc\\snd\\t8voice.snd"),
+        )
+        expected = {
+            "lily": ("Bot_Lilitari", "dlil.3do", "dlil.snd", "red"),
+            "t800": ("Bot_T800Hybrid", "t800hy4.3do", "t8voice.snd", "red"),
+            "emperors_hand": ("Bot_EmperorsHnd", "kyMJ.3do", "mj.snd", "purple"),
+            "lord_vader": ("Bot_LordVader", "kydarth.3do", "kydarth.snd", "dred"),
+        }
+        for seat, (player_name, skin, snd, color) in expected.items():
+            hosted = H.HostedRoom(LOCAL, seat, 10, "mdm02_freezer.jkl", "MotS_FFA22", "JKM_MP", None,
+                                  score_limit=100, cycle_maps=True, game="mots")
+            host = serve.Host(self.data, self.engine, self.root / f"seat-{seat}", "MotS_FFA22", skin_goo, False,
+                              "ff-guns", hosted=hosted, red_sabers=("lily", "t800"), game="mots")
+            self.addCleanup(host.close)
+            self.assertIn("/mots/jkmods/companion/lilitari.goo", dict(host.assets))
+            self.assertNotIn("/mots/jkmods/companion/lilitari.gob", dict(host.assets))
+            server = TestServer(host.app(), host="127.0.0.1")
+            client = TestClient(server)
+            await client.start_server()
+            host.set_port(server.port)
+            self.addAsyncCleanup(client.close)
+            res = await client.post(f"/engine/{seat}/boot", json={"instance": "a" * 32},
+                                    headers={"Authorization": "Bearer " + host.tokens[seat]})
+            self.assertEqual(res.status, 200)
+            boot = await res.json()
+            self.assertTrue(boot["mod"])
+            env = boot["env"]
+            self.assertEqual((env["JK_BOT_WEB_NAME"], env["JK_BOT_WEB_MODEL"], env["JK_BOT_WEB_SOUND"],
+                              env["JK_BOT_WEB_SABER_COLOR"], env["JK_BOT_WEB_MOD"]),
+                             (player_name, skin, snd, color, "1"))
+
+    def test_spectator_roster_prepare_packs_mots_lilitari_goo(self):
+        import shutil
+        import subprocess
+        from web_bots import spectator_roster as roster
+
+        if not shutil.which("node"):
+            self.skipTest("Node is required for the bundled JKWeb modules")
+        repo_root = Path(__file__).resolve().parents[1]
+        script = r"""
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto').webcrypto;
+const fs = require('node:fs');
+const vm = require('node:vm');
+async function main() {
+  const engine = fs.readFileSync(process.argv[1], 'utf8');
+  const Module = {};
+  const loaded = Symbol();
+  let mods;
+  Object.defineProperty(Module, 'jkMods', { get: () => mods, set(v) { mods = v; throw loaded; } });
+  try { vm.runInNewContext(engine, {Module, crypto, console, TextEncoder, TextDecoder}); }
+  catch (e) { if (e !== loaded) throw e; }
+  const maps = Module.jkMaps;
+  const pack = (files) => mods.lib.packFiles(files.map(([rel, bytes]) => ({rel, bytes, size: bytes.length})), f => f.bytes);
+  const retailBytes = Buffer.from('stock jkmres models.dat bytes from retail goo');
+  const customSkin = Buffer.from('dlil.3do and t800hy4.3do custom companion bytes');
+  const goo = pack([['misc/models.dat', retailBytes], ['3do/dlil.3do', customSkin]]);
+  const outer = pack([['lilitari.goo', goo.bytes]]);
+  const fp = await maps.lib.sha256(outer.bytes);
+  const retail = [{entries: [{offset: 0, size: retailBytes.length, name: 'misc/models.dat'}],
+    read: (offset, count) => retailBytes.subarray(offset, offset + count)}];
+  mods.current = () => ({name: 'BGJ-MotS-R5-16-opt', fp, path: 'jkmods/companion'});
+  mods.lib.pack = dir => { assert.equal(dir, '/mots/jkmods/companion'); return outer; };
+  maps.core.gameRoot = () => '/mots';
+  maps.core.retailSources = (root, ext) => { assert.equal(root, '/mots'); assert.equal(ext, 'goo'); return retail; };
+  const prepare = vm.runInNewContext('(' + fs.readFileSync(0, 'utf8') + ')', {window: {Module}});
+  const {stream, info} = await prepare(fp);
+  const payload = Buffer.from(stream.bytes());
+  assert.equal(info.ext, 'goo');
+  assert.equal(payload.includes(retailBytes), false);
+  assert.equal(payload.includes(customSkin), true);
+  assert.deepEqual(Buffer.from((await maps.lib.rebuild(info, payload, retail, false)).bytes), Buffer.from(outer.bytes));
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });
+"""
+        subprocess.run(["node", "-e", script, str(repo_root / "bin/bots-jkweb/openjkdf2.js")],
+                       input=roster.PREPARE, text=True, check=True, timeout=20)
+
+
 if __name__ == "__main__":
     unittest.main()

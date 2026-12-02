@@ -269,13 +269,15 @@ async function checkDeadNetGuard(triggerKind) {
   assert.equal(wsClosed, 1);
 }
 
-async function checkMots(mode, personality, prior) {
+async function checkMots(mode, personality, prior, withMod=false, saberColor="purple") {
   const nodes = new Map();
   const el = id => { if (!nodes.has(id)) nodes.set(id,{}); return nodes.get(id); };
   const dirs = [], files = new Map(), requests = [];
-  const mapHash = "e".repeat(64), ticket = "f".repeat(32);
+  const mapHash = "e".repeat(64), rosterHash = "c".repeat(64), ticket = "f".repeat(32);
+  const assets = [{path:"/mots/resource/Jkmres.goo"},{path:"/mots/episode/JKM_KFY.goo"},
+                  ...(withMod ? [{path:"/mots/jkmods/companion/lilitari.goo"}] : [])];
   const ctx = { crypto:crypto.webcrypto, Uint8Array, DataView, TextDecoder, TextEncoder, Blob, console, btoa, atob,
-    location:{pathname:"/bot/mara",host:"127.0.0.1:3912",origin:"http://127.0.0.1:3912"},
+    location:{pathname:"/bot/emperors_hand",host:"127.0.0.1:3912",origin:"http://127.0.0.1:3912"},
     document:{querySelector:el,createElement:()=>({}),head:{append(script) {
       const m=ctx.Module;
       m.FS={mkdirTree:x=>dirs.push(x),writeFile:(p,b)=>files.set(p,typeof b==="string"?b:Buffer.from(b).toString())};
@@ -283,6 +285,7 @@ async function checkMots(mode, personality, prior) {
       m._jkBotWebNow=()=>10; m._jkBotWebInbox=()=>64; m._jkBotWebReceive=()=>{};
       m._jkBotWebViewFlags=()=>0; m._jkBotWebRenderedModel=()=>0;
       ctx.adjoinPublishZoneRoster = async (...args) => { requests.push(args); };
+      if (withMod) m.jkMods = {current:()=>({fp:rosterHash}), feedUp:()=>"engine roster"};
       m.jkMaps = {host:(name,ext)=>`hosted:${name}.${ext}`, unhost:()=>"unhosted",
                   hostedSha:(name,ext)=>(name==="jkm_kfy" && ext==="goo") ? mapHash : "", feedUp:()=>"engine"};
       m.preRun[0](); m.onRuntimeInitialized(); script.onload();
@@ -290,12 +293,15 @@ async function checkMots(mode, personality, prior) {
     setTimeout:(fn,ms)=>setTimeout(fn,Math.min(3,ms)).unref(), AbortSignal, setInterval:()=>{},
     __JK_BOT_TOKEN:"synthetic-key",
     fetch:async url=>{
-      if (url.endsWith("/boot")) return {ok:true,json:async()=>({mod:false,navigation:!!prior,
+      if (url.endsWith("/boot")) return {ok:true,json:async()=>({mod:withMod,navigation:!!prior,
         prior:prior ? ["weights-text","a".repeat(64)] : null, game:"mots", persona:"spawn\tReady.\n",
         behavior:"version=1\nsabers_only=0\nfists_peace=0\nforce_enabled=1\n",
-        assets:[{path:"/mots/resource/Jkmres.goo"},{path:"/mots/episode/JKM_KFY.goo"}],
-        env:{JK_BOT_WEB_NAME:"Bot_MaraJade",JK_BOT_WEB_MODE:mode,JK_BOT_WEB_ROLE:"host",JK_BOT_WEB_GAME:"mots",
-             JK_BOT_PERSONALITY:personality,JK_BOT_WEB_MODEL:"kyMJ.3do",JK_BOT_WEB_SOUND:"mj.snd",
+        assets,
+        env:{JK_BOT_WEB_NAME:"Bot_EmperorsHnd",JK_BOT_WEB_MODE:mode,JK_BOT_WEB_ROLE:"host",JK_BOT_WEB_GAME:"mots",
+             JK_BOT_PERSONALITY:personality,JK_BOT_WEB_MODEL:withMod ? "dlil.3do" : "kyMJ.3do",
+             JK_BOT_WEB_SOUND:withMod ? "dlil.snd" : "mj.snd",
+             JK_BOT_WEB_SABER_COLOR:saberColor,
+             ...(withMod ? {JK_BOT_WEB_MOD:"1"} : {}),
              JK_BOT_WEB_EPISODE:"JKM_KFY",JK_BOT_WEB_MAP:"k1.jkl"}})};
       if (url.includes("/assets/")) return {ok:true,arrayBuffer:async()=>new ArrayBuffer(5)};
       return {ok:true,json:async()=>({frames:[],server_mono:100})};
@@ -303,32 +309,43 @@ async function checkMots(mode, personality, prior) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../web_bots/client.js"),"utf8"),ctx);
   for (let i=0; ctx.jkBot.info().stage!=="running" && i<50; i++) await delay(5);
   assert.equal(ctx.jkBot.info().stage,"running");
-  assert.deepEqual(Array.from(ctx.Module.arguments), ["-motsCompat"]);
+  assert.deepEqual(Array.from(ctx.Module.arguments),
+                   withMod ? ["-motsCompat","-path","jkmods/companion"] : ["-motsCompat"]);
   const cfg = ctx.Module.jkBotConfig;
   assert.equal(cfg.game, "mots");
   assert.equal(cfg.personality, personality || "auto");
   assert.equal(cfg.mode, mode);
-  assert.equal(cfg.model, "kyMJ.3do");
+  assert.equal(cfg.model, withMod ? "dlil.3do" : "kyMJ.3do");
+  assert.equal(cfg.saberColor, saberColor);
   assert.equal(cfg.edgeModel, prior ? "/mots/persist/geometry.weights" : undefined);
   assert.ok(dirs.includes("/mots/persist") && dirs.includes("/mots/resource") && dirs.includes("/mots/episode"));
   assert.ok(files.has("/mots/resource/Jkmres.goo") && files.has("/mots/episode/JKM_KFY.goo"));
+  assert.equal(files.has("/mots/jkmods/companion/lilitari.goo"), withMod);
   assert.equal(files.get("/mots/bot-persona.tsv"), "spawn\tReady.\n");
   assert.match(files.get("/mots/bot-behavior.cfg"), /force_enabled=1/);
   assert.equal(files.has("/mots/persist/geometry.weights"), !!prior);
   assert.ok(![...files.keys()].some(p => p.startsWith("/jk1/")));
   assert.equal(ctx.Module.ENV.JK_BOT_PERSONALITY, personality);
-  // The hosted MotS episode is shared as a .goo, never as a .gob.
+  // The hosted MotS episode (and companion .goo mod when mounted) share cleanly on JKZone.
   const feed = "https://jediknight.zone/feed/9?up=" + ticket;
+  if (withMod) {
+    assert.equal(ctx.Module.jkMaps.feedUp(feed, rosterHash, ()=>true), false);
+    assert.equal(ctx.Module.jkMods.feedUp(feed, rosterHash, ()=>true), true);
+  }
   assert.equal(ctx.Module.jkMaps.feedUp(feed, mapHash, ()=>true), true);
   // A host() call without an extension is recorded as .goo under MotS.
   ctx.Module.jkMaps.host("JKM_KFY");
   assert.equal(ctx.Module.jkMaps.feedUp(feed, mapHash, ()=>true), true);
-  assert.deepEqual(requests.map(r => Array.from(r)), [[9, ticket, mapHash, "map", "jkm_kfy", "goo"],
-                                                      [9, ticket, mapHash, "map", "jkm_kfy", "goo"]]);
+  assert.deepEqual(requests.map(r => Array.from(r)), [
+    ...(withMod ? [[9, ticket, rosterHash]] : []),
+    [9, ticket, mapHash, "map", "jkm_kfy", "goo"],
+    [9, ticket, mapHash, "map", "jkm_kfy", "goo"],
+  ]);
 }
 
 Promise.all([...["ff-guns","ff-sabers","nf-guns","nf-sabers"].map((mode,i)=>check(mode,i%2===1)),
-             checkMots("personalities","bounty",true), checkMots("ktfy","auto",false), checkMots("ff-sabers",undefined,false),
+             checkMots("personalities","bounty",true), checkMots("ktfy","auto",false),
+             checkMots("ff-sabers",undefined,false), checkMots("ff-guns","auto",true,true,"dred"),
              check("ff-sabers",false,true),check("nf-sabers",false,false,true),check("nf-sabers",false,true,true),
              checkDeadNetGuard("onAbort"),checkDeadNetGuard("wasm-error"),checkDeadNetGuard("unhandledrejection")])
   .then(() => console.log("Dead-host WASM trap disconnectDeadNet guard passed (onAbort, RuntimeError, unhandledrejection).\n" +
