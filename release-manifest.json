@@ -3710,7 +3710,7 @@
     },
     "tests/test_web_bot_ctf.py": {
       "mode": 420,
-      "sha256": "a20d31613ce4ea60819daf13a838187dff7cfcc5e0878989d82c00251c155400"
+      "sha256": "e1fb7445463135f2041f34bcca9d7b5c98b8e460f71a2db23efe447aa22c2c0d"
     },
     "tests/test_web_bot_headless.py": {
       "mode": 420,

@@ -25,7 +25,20 @@ from web_bots import spectator_roster as roster
 from web_bots.join_room import SelectedRoom
 
 LOCAL = "ws://127.0.0.1:18080/relay"
-DRALCTF_GOB = Path(os.environ.get("ADJOIN_DRALCTF_GOB") or "/root/adjoin-mega-runs/dralloc-ctf/extracted/DralCTF.gob")
+
+
+def _optional_dralctf_gob() -> Path | None:
+    raw = os.environ.get("ADJOIN_DRALCTF_GOB")
+    if not raw:
+        return None
+    try:
+        path = Path(raw)
+        return path if path.is_file() else None
+    except OSError:
+        return None
+
+
+DRALCTF_GOB = _optional_dralctf_gob()
 
 
 def build_gob(path: Path, *, episode_type: int = 8, episode_map: str = "DralCTF.jkl",
@@ -257,8 +270,9 @@ class HostAndMixedCaseArchiveTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(bad_argv=bad_argv), self.assertRaises(SystemExit):
                 H.validate(parser.parse_args(bad_argv), parser)
 
-    @unittest.skipUnless(DRALCTF_GOB.is_file(), "Dralloc CTF archive not present on disk")
+    @unittest.skipUnless(DRALCTF_GOB is not None, "ADJOIN_DRALCTF_GOB not configured")
     def test_real_dralloc_ctf_archive_discovery_and_type8_detection(self):
+        assert DRALCTF_GOB is not None
         data = jk1_tree(self.root / "jk-real")
         self.assertTrue(J.is_ctf_episode("DralCTF", DRALCTF_GOB))
         self.assertEqual(J.archive_default_map(DRALCTF_GOB), "DralCTF.jkl")
