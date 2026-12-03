@@ -1,10 +1,11 @@
-"""Rebuild the opt-in candidate v158 client on the measured transfer client.
+"""Rebuild the opt-in candidate v159 client on the measured transfer client.
 
 Same pinned chain as native/build_red_custom.py, plus the shallow-wading
 and C3 door-access overlays, the 5 pinned Red transfer/tactics headers copied
 into src/src/AI/, and the consolidated candidate patch at
-native/candidate/candidate-v158.patch (Mysteries of the Sith bot support +
-Freezer/Bespin thrust-cap & rib-pocket escape, Destruction ray safety & kill-pace).
+native/candidate/candidate-v159.patch (Mysteries of the Sith bot support +
+custom CTF vertical floor-chute team entry, keyed CTF door routing, dry shaft
+drop safety, camera/switch trap exclusion & MotS multiplayer tally advance).
 The frozen receipt is native/red-candidate-build.json; this builder verifies
 against it when present and never overwrites checkout pins.
 """
@@ -25,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v158.patch"
-CANDIDATE_SHA = "38de1181dde31376a04dd3007ea5c23dceb7fcbfa04e28e3101ec42678429b38"
+CANDIDATE=NATIVE/"candidate/candidate-v159.patch"
+CANDIDATE_SHA = "689d1d8ee4ebc8907714a0fd3d043b2528bf69880e7981cf5e57484c1ffac602"
 
 
 def _main_extra_includes(roots):
@@ -92,11 +93,11 @@ def build(args):
             check(sha(objdir/name)==expected,"Invalid link input "+name)
         engine=objdir/"CMakeFiles/sith_engine.dir/src"; rebuilt={};deps={}
         main_inc=_main_extra_includes(roots)
-        for unit in ("AI/jkBot","AI/jkBotPersona","Devices/sithControl","Gui/jkGUIMultiplayer","Main/Main"):
+        for unit in ("AI/jkBot","AI/jkBotPersona","Devices/sithControl","Gui/jkGUIMultiplayer","Main/Main","Main/jkMain"):
             source=src/"src"/(unit+".c"); obj=engine/(unit+".c.o"); dep=work/"deps.d"
             mapped="/tmp/adjoin-red-fj8jyjnc/source/src/Devices/sithControl.c" if unit=="Devices/sithControl" else "/src/"+unit+".c"
-            unit_flags=manifest["incremental_rebuild"]["compile_flags"] if unit=="Main/Main" else parent["flags"]
-            extra_inc=main_inc if unit=="Main/Main" else []
+            unit_flags=manifest["incremental_rebuild"]["compile_flags"] if unit in ("Main/Main","Main/jkMain") else parent["flags"]
+            extra_inc=main_inc if unit in ("Main/Main","Main/jkMain") else []
             run(["cc",*unit_flags,f"-fmacro-prefix-map={source}={mapped}","-I"+str(src/"src"),"-I"+str(inc),
                  *extra_inc,"-MMD","-MF",dep,"-c",source,"-o",obj])
             rebuilt[unit]=sha(obj)
@@ -122,7 +123,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v158: Mysteries of the Sith (MotS) Endurance & Kill-Pace — radial portal exit + duck out of upward 00_sectorthrust columns with sealed sky-cap exclusion (mdm02_freezer 124/173, mdm17_bespin 169/199), <=0.45u recessed rib-staircase side-pocket exclusion & crouch escape, MotS INPUT_FUNC_SLIDE sign fix, strict Force Destruction >=3.2u ray + +-10 deg cone safety, 8-dir 0.85u abyss runjump/Speed guard, and combat Force/Saber-Guard pace fixes with 100% JK1 parity (2026-12-02)",
+                    candidate_note="candidate v159: Custom & Stock CTF vertical floor-chute mark_red/mark_gold team entry, custom ctf_doorred/ctf_doorgold routing & lock awareness, dry shaft drop height guard, ctf_main switch & 00_camera console exclusion, universal Concussion/Rail lift/door muzzle safety, JKWeb CTF mode contract, and MotS multiplayer tally auto-advance (2026-12-03)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

@@ -33,9 +33,10 @@ from bots.companion import ACK, HEADER, KINDS, LILY_COMMANDS, LILY_EVENTS, UINT_
 HERE = Path(__file__).resolve().parent
 ASSETS = ("resource/Res1hi.gob", "resource/Res2.gob", "resource/jk_.cd", "episode/JK1MP.gob")
 ARENA_MODES = ("ff-guns", "ff-sabers", "nf-guns", "nf-sabers")
+CTF_MODES = ("ctf", "nf-ctf")
 # Mysteries of the Sith only: Personalities class mode and Kill the Fool with the Ysalamiri.
 MOTS_MODES = ("personalities", "ktfy")
-MODES = ARENA_MODES + MOTS_MODES
+MODES = ARENA_MODES + CTF_MODES + MOTS_MODES
 # Canonical MotS VFS names (InstallHelper under -motsCompat) for retail .GOO files.
 MOTS_EPISODES = {"jkm_mp": "JKM_MP.goo", "jkm_kfy": "JKM_KFY.goo", "jkm_saber": "JKM_SABER.goo", "jkm": "JKM.goo"}
 JK_CD_MARKER = struct.pack("<I", 0x3B426929)
@@ -199,6 +200,78 @@ def parse_saber_colors(text):
         if seat in result:
             raise argparse.ArgumentTypeError(f"--saber-colors: {seat!r} appears twice.")
         result[seat] = color
+    return result
+
+
+TEAM_ALIASES = {"1": "1", "red": "1", "2": "2", "gold": "2"}
+
+
+def normalize_team(value) -> str:
+    """'1' (Red) or '2' (Gold) from a team number or colour name."""
+    key = str(value if value is not None else "").strip().casefold()
+    if key not in TEAM_ALIASES:
+        raise ValueError("Team must be 1 (red) or 2 (gold).")
+    return TEAM_ALIASES[key]
+
+
+def parse_seat_teams(text):
+    """Parse ``seat=team,...`` or a positional ``1,2,1,2`` / ``red,gold,...`` list."""
+    items = [x.strip() for x in str(text).split(",") if x.strip()]
+    if not items:
+        raise argparse.ArgumentTypeError("Give seat=team pairs (e.g. lily=1,t800=2) or a team list.")
+    for item in items:
+        try:
+            normalize_team(item.split("=", 1)[-1])
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from None
+    return items
+
+
+def seat_team_map(items, roster) -> dict[str, str]:
+    """seat -> '1'|'2' from parse_seat_teams() items against an ordered seat roster."""
+    roster = tuple(roster)
+    pairs = all("=" in item for item in items)
+    if not pairs and any("=" in item for item in items):
+        raise ValueError("--seat-teams: use either seat=team pairs or a plain team list, not both.")
+    if pairs:
+        result = {}
+        for item in items:
+            seat, team = (x.strip() for x in item.split("=", 1))
+            if seat not in roster:
+                raise ValueError(f"--seat-teams: {seat} is not one of this run's seats.")
+            if seat in result:
+                raise ValueError(f"--seat-teams: {seat} appears twice.")
+            result[seat] = normalize_team(team)
+        return result
+    if len(items) > len(roster):
+        raise ValueError("--seat-teams lists more teams than this run has seats.")
+    return {seat: normalize_team(team) for seat, team in zip(roster, items)}
+
+
+def assign_seat_teams(roster, overrides=None) -> dict[str, str]:
+    """Balanced Red ('1') / Gold ('2') assignment across an ordered seat roster.
+
+    With no overrides, alternates '1', '2', '1', '2' (index % 2 == 0 -> '1',
+    index % 2 == 1 -> '2') so four seats form a balanced 2v2 match. Explicit
+    seat overrides win first; any remaining seats fill the smaller team.
+    """
+    roster = tuple(roster)
+    overrides = overrides or {}
+    if not isinstance(overrides, dict):
+        raise ValueError("seat_teams must map seat ids to teams.")
+    result, counts = {}, {"1": 0, "2": 0}
+    for seat, raw in overrides.items():
+        if seat not in ROOM_PLAYERS:
+            raise ValueError(f"Unknown seat {seat!r} in seat_teams.")
+        team = normalize_team(raw)
+        if seat in roster:
+            result[seat] = team
+            counts[team] += 1
+    for seat in roster:
+        if seat not in result:
+            choice = "1" if counts["1"] <= counts["2"] else "2"
+            result[seat] = choice
+            counts[choice] += 1
     return result
 
 
@@ -387,7 +460,7 @@ class Host:
     def __init__(self, data, engine, runtime, room, model, chat, mode="ff-guns", *, adaptive_lily=False, external=None,
                  hosted=None, red_sabers=("lily",), saber_colors=None, taunts=True, private_duels=False, learn_navigation=True,
                  practice_rate=None, hit_rules=None, nf_saber_entry=False, joiner_no_render=False,
-                 tactics_model=None, score_limit=0, cycle_maps=False, game=None, personalities=None):
+                 tactics_model=None, score_limit=0, cycle_maps=False, game=None, personalities=None, seat_teams=None):
         room_spec = external or hosted
         game = game or getattr(room_spec, "game", None) or "jk1"
         if game not in GAMES:
@@ -396,6 +469,10 @@ class Host:
             raise ValueError("Unknown arena mode. Choose one of " + ", ".join(MODES) + ".")
         if mode in MOTS_MODES and game != "mots":
             raise ValueError("Personalities and KTFY modes need a Mysteries of the Sith (mots) room.")
+        if mode in CTF_MODES and game != "jk1":
+            raise ValueError("CTF modes (ctf, nf-ctf) need a Jedi Knight (jk1) room.")
+        if seat_teams is not None and mode not in CTF_MODES:
+            raise ValueError("seat_teams requires ctf or nf-ctf mode.")
         self.game = game
         if external and hosted:
             raise ValueError("A seat either joins a listed room or hosts one.")
@@ -434,10 +511,19 @@ class Host:
                     self.assets.append((path, room_spec.episode_file))
         else:
             self.assets = [("/jk1/"+name, game_file(data,name)) for name in ASSETS]
+            ctf = optional_game_file(data, "episode/JK1CTF.gob")
+            if ctf is not None:
+                self.assets.append(("/jk1/episode/JK1CTF.gob", ctf))
             if room_spec and room_spec.episode_file:
-                self.assets.append(("/jk1/episode/"+room_spec.episode_file.name, room_spec.episode_file))
+                episode_stem = (getattr(room_spec, "episode", "") or room_spec.episode_file.stem)
+                if episode_stem.lower().endswith((".gob", ".goo")):
+                    episode_stem = episode_stem[:-4]
+                path = f"/jk1/episode/{episode_stem}.gob"
+                if all(path.casefold() != vfs.casefold() for vfs, _ in self.assets):
+                    self.assets.append((path, room_spec.episode_file))
         self.personalities = (seat_personalities(seat_ids, mode, personalities, self.profiles)
                               if game == "mots" else {})
+        self.seat_teams = assign_seat_teams(seat_ids, seat_teams) if mode in CTF_MODES else {}
         self.model = model is not None
         self.gob_models = frozenset()
         self.red_sabers = frozenset(red_sabers)
@@ -529,6 +615,7 @@ class Host:
             **({"hosted":self.hosted.public()} if self.hosted else {}),
             "nf_saber_entry":self.nf_saber_entry,
             **({"game":"mots","personalities":self.personalities} if self.game == "mots" else {}),
+            **({"seat_teams":self.seat_teams} if self.seat_teams else {}),
             **({"requested_hit_rules":self.hit_rules} if self.hit_rules else {}),
             "pages":{i:self.url+"/bot/"+i for i in self.seats}, "companion":self.hub.url,
             "engine_credentials":"engines","companion_credentials":"companion"})
@@ -675,6 +762,7 @@ class Host:
             self.nav_errors[ident] = "Unable to read this seat's navigation database."
             prior = None
         role = "host" if ident=="lily" or self.hosted else "join"
+        team = self.seat_teams.get(ident)
         response = web.json_response({"id":ident,"navigation":bool(memory),"prior":prior,
             **({"relay":self.outside_relay} if self.outside_relay else {}),
             "assets":[{"path":path,"url":f"/engine/{ident}/assets/{n}"} for n,(path,_) in enumerate(self.assets)],
@@ -691,6 +779,7 @@ class Host:
                 **({"JK_BOT_WEB_EPISODE":self.external.episode,"JK_BOT_WEB_MAP":self.external.level} if self.external else {}),
                 **({"JK_BOT_WEB_MAX_PLAYERS":str(self.hosted.max_players),"JK_BOT_WEB_EPISODE":self.hosted.episode,
                     "JK_BOT_WEB_MAP":self.hosted.level} if self.hosted else {}),
+                **({"JK_BOT_TEAM":team} if team else {}),
                 "JK_BOT_WEB_NAME":name,"JK_BOT_WEB_MODEL":model,"JK_BOT_WEB_SOUND":sound,
                 **({"JK_BOT_WEB_GAME":"mots","JK_BOT_PERSONALITY":personality} if mots else {}),
                 "JK_BOT_WEB_SABER_COLOR":seat_saber_color(ident, self.red_sabers, self.saber_colors),
@@ -979,7 +1068,8 @@ async def serve(args):
               adaptive_lily=args.adaptive_lily, taunts=not args.no_taunts, private_duels=args.private_duels,
               hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry,
               tactics_model=args.tactics_model, score_limit=args.score_limit, cycle_maps=args.cycle_maps,
-              game=args.game, personalities=args.personalities, saber_colors=args.saber_colors)
+              game=args.game, personalities=args.personalities, saber_colors=args.saber_colors,
+              seat_teams=args.seat_teams)
     runner=web.AppRunner(host.app(),access_log=None,shutdown_timeout=1.)
     proc=drain=None
     try:
@@ -1047,9 +1137,11 @@ def main(argv=None):
     p.add_argument("--game", choices=GAMES, default=None,
                    help="jk1 (default) or mots (Mysteries of the Sith .GOO data, -motsCompat engine).")
     p.add_argument("--mode", choices=MODES, default="ff-guns",
-                   help="Force profile and bot weapon policy; personalities and ktfy are MotS-only.")
+                   help="Force profile and bot weapon policy; ctf/nf-ctf are JK1 CTF, personalities/ktfy are MotS-only.")
     p.add_argument("--personalities", type=parse_personalities, default=None,
                    help="MotS seat classes: seat=class,... or a jedi,bounty,scout,soldier list in seat order.")
+    p.add_argument("--seat-teams", type=parse_seat_teams, default=None,
+                   help="JK1 CTF team assignments (1/red or 2/gold): seat=team,... or a positional list.")
     p.add_argument("--saber-colors", type=parse_saber_colors, default=None,
                    help="Optional seat=color,... overrides (" + ", ".join(SABER_COLORS) + ").")
     p.add_argument("--room",default="Canyon_"+secrets.token_hex(4))
@@ -1071,9 +1163,18 @@ def main(argv=None):
         p.error("--score-limit must be 0..999.")
     if args.game is None:
         args.game = "mots" if args.mode in MOTS_MODES or args.personalities is not None else "jk1"
+    if args.mode in CTF_MODES and args.game != "jk1":
+        p.error("--mode ctf and nf-ctf need --game jk1.")
     if args.personalities is not None:
         try:
             args.personalities = personality_map(args.personalities, tuple(SEATS))
+        except ValueError as exc:
+            p.error(str(exc))
+    if args.seat_teams is not None:
+        if args.mode not in CTF_MODES:
+            p.error("--seat-teams needs --mode ctf or nf-ctf.")
+        try:
+            args.seat_teams = seat_team_map(args.seat_teams, tuple(SEATS))
         except ValueError as exc:
             p.error(str(exc))
     async def run():

@@ -79,6 +79,7 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
              JK_BOT_WEB_HIT_RULES:mode === "ff-sabers" ? "hit-what-you-see" : undefined,
              JK_BOT_WEB_SCORE_LIMIT:mode === "ff-guns" ? "100" : undefined,
              JK_BOT_WEB_CYCLE_MAPS:mode === "ff-guns" ? "1" : undefined,
+             ...(mode === "ctf" ? {JK_BOT_TEAM:"2"} : {}),
              JK_BOT_WEB_MODE:mode,JK_BOT_WEB_ROOM:"Canyon",JK_BOT_WEB_ROLE:"host",JK_BOT_FORCE_SIDE:"dark",JK_BOT_FORCE_STYLE:"competitive",JK_BOT_WEB_THIRD_PERSON:"1"}})};
       if(url.endsWith("/assets/0"))return {ok:true,arrayBuffer:async()=>new ArrayBuffer(17)};
       assert.ok(url.endsWith("/frames"));
@@ -112,6 +113,7 @@ async function check(mode, adaptive, olderEngine=false, entry=false) {
   assert.deepEqual(Array.from(ctx.Module.arguments), ["-path","jkmods/companion"]);
   assert.equal(ctx.Module.jkBotConfig.personality, undefined);
   assert.equal(ctx.Module.jkBotConfig.game, undefined);
+  assert.equal(ctx.Module.jkBotConfig.team, mode === "ctf" ? "2" : undefined);
   assert.equal(ctx.Module.jkBotConfig.mode,mode);
   assert.deepEqual(configuredEntry, entry ? [1] : []);
   assert.equal(reportedRules, mode === "ff-sabers" ? "hit-what-you-see" : undefined);
@@ -343,7 +345,7 @@ async function checkMots(mode, personality, prior, withMod=false, saberColor="pu
   ]);
 }
 
-Promise.all([...["ff-guns","ff-sabers","nf-guns","nf-sabers"].map((mode,i)=>check(mode,i%2===1)),
+Promise.all([...["ff-guns","ff-sabers","nf-guns","nf-sabers","ctf","nf-ctf"].map((mode,i)=>check(mode,i%2===1)),
              checkMots("personalities","bounty",true), checkMots("ktfy","auto",false),
              checkMots("ff-sabers",undefined,false), checkMots("ff-guns","auto",true,true,"dred"),
              check("ff-sabers",false,true),check("nf-sabers",false,false,true),check("nf-sabers",false,true,true),

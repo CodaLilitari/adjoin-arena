@@ -223,6 +223,7 @@
                      noRender:env.JK_BOT_WEB_NO_RENDER==="1" && env.JK_BOT_WEB_ROLE!=="host" ? "1" : undefined,
                      saberColor:env.JK_BOT_WEB_SABER_COLOR,trace:env.JK_BOT_TRACE_FORCE==="1",
                      style:env.JK_BOT_FORCE_STYLE,thirdPerson:env.JK_BOT_WEB_THIRD_PERSON==="1",elite:true,
+                     ...(env.JK_BOT_TEAM ? {team:env.JK_BOT_TEAM} : {}),
                      ...(game === "mots" ? {game, personality:env.JK_BOT_PERSONALITY || "auto"} : {})},
         jkRelayUrl:boot.relay || "ws://"+location.host+"/relay",
         locateFile:name => "/wasm/"+name,

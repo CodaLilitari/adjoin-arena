@@ -212,6 +212,30 @@ def check_source_invariants(src_root: Path) -> None:
     rj_txt = (ai_dir / "jkBotRunJump.inc").read_text()
     assert "JKBM_ABYSS_RUNJUMP_MARGIN" in rj_txt, "jkBotRunJump.inc must enforce JKBM_ABYSS_RUNJUMP_MARGIN"
 
+    # v159 custom/stock CTF, tower slide-chute, lift-anchor, and JKWeb CTF invariants
+    for sym in ("JKBM_MODE_CTF", "JKBM_MODE_NF_CTF", "jkBotMots_IsFloorChuteCeiling", "jkBotMots_ChuteDropPoint"):
+        assert sym in mots_h_txt, f"jkBotMots.h missing v159 symbol {sym}"
+    for sym in ("Bot_InjectSlideChuteEdges", "Bot_ReadCustomCtfDoors", "Bot_CustomCtfDoorEdgeDenied", "Bot_CustomCtfDoorLockedThing"):
+        assert sym in nav_txt, f"jkBotNavigation.inc missing v159 symbol {sym}"
+    for sym in ("Bot_CtfSwitchSurface", "Bot_CameraConsoleThing"):
+        assert sym in traps_txt, f"jkBotTraps.inc missing v159 symbol {sym}"
+    assert "inSlideChute" in move_txt and "nextIsDrop" in move_txt, (
+        "jkBotNavigate.inc must handle switchback slide-chute drops and narrow-rim safe drop lookahead"
+    )
+    assert "Bot_IsLiftThing(self->attachedThing)" in bot_c_txt and "1.95f" in bot_c_txt, (
+        "jkBot.c must guard Bot_DeadEnd while attached to a lift and treat >1.95u dry void drops as lethal"
+    )
+    if "jkGuiMultiplayer_WebBotStartup" in gui_txt:
+        assert '"JK_BOT_TEAM"' in gui_txt and "JKBM_MODE_CTF" in gui_txt and "JKBM_MODE_NF_CTF" in gui_txt, (
+            "WASM jkGUIMultiplayer.c must honor JK_BOT_TEAM and JKBM_MODE_CTF / JKBM_MODE_NF_CTF"
+        )
+    jkmain_path = src_root / "src/Main/jkMain.c"
+    if jkmain_path.is_file():
+        jkmain_txt = jkmain_path.read_text()
+        assert "JK_EPISODE_SINGLEPLAYER" in jkmain_txt and "jkSmack_gameMode == 2" in jkmain_txt, (
+            "Main/jkMain.c must skip singleplayer tally screen in MotS multiplayer"
+        )
+
 
 def build_and_run(src_root: Path) -> None:
     check_source_invariants(src_root)
@@ -2189,7 +2213,35 @@ static void TestV158FreezerEnduranceAndKillPace(void)
     assert(Bot_MotsForceCombat(&self, &enemy, 2.0f) == 1);
     assert(bot.forceBin == JKBM_F_CHAINLIGHT);
 
-    puts("PASS [11/11] Candidate v158 Freezer/Bespin thrust-cap & rib-pocket escape, Destruction ray safety & kill-pace");
+    puts("PASS [11/12] Candidate v158 Freezer/Bespin thrust-cap & rib-pocket escape, Destruction ray safety & kill-pace");
+}}
+
+/* ------------------------------------------------------------------------- */
+/* Suite 12: Candidate v159 Custom CTF Floor-Chutes & JKWeb CTF Modes        */
+/* ------------------------------------------------------------------------- */
+static void TestV159CustomCtfChutesAndModes(void)
+{{
+    int rk = -1, sb = -1;
+    assert(jkBotMots_ParseMode("ctf", 0, &rk, &sb) == JKBM_MODE_CTF && rk == 8 && sb == 0);
+    assert(jkBotMots_ParseMode("nf-ctf", 0, &rk, &sb) == JKBM_MODE_NF_CTF && rk == 0 && sb == 0);
+    assert(jkBotMots_ParseMode("ctf", 1, &rk, &sb) == -1);
+    assert(jkBotMots_ParseMode("nf-ctf", 1, &rk, &sb) == -1);
+
+    /* Exact DralCTF.jkl mark_red (Surf 4128) & mark_gold (Surf 4140) top ceiling normals
+       accepted, while shaft bottoms (Surf 4129/4141) and horizontal walls are rejected. */
+    assert(jkBotMots_IsFloorChuteCeiling(0.0f, -0.000538f, -1.0f) == 1);
+    assert(jkBotMots_IsFloorChuteCeiling(0.0f, -0.000539f, -1.0f) == 1);
+    assert(jkBotMots_IsFloorChuteCeiling(0.0f, 0.000539f, 1.0f) == 0);
+    assert(jkBotMots_IsFloorChuteCeiling(1.0f, 0.0f, 0.0f) == 0);
+    assert(jkBotMots_IsFloorChuteCeiling(0.5f, 0.0f, -0.866f) == 0);
+
+    float ix = 0.0f, iy = 0.0f, iz = 0.0f;
+    assert(jkBotMots_ChuteDropPoint(-10.587f, -5.129f, -10.587f, -4.629f, 2.938f, 0.28f, &ix, &iy, &iz) == 1);
+    assert(fabsf(ix - (-10.587f)) < 1e-4f);
+    assert(iy > -5.129f && iy < -4.128f && fabsf(iy - (-4.849f)) < 1e-4f);
+    assert(fabsf(iz - 2.938f) < 1e-4f);
+
+    puts("PASS [12/12] Candidate v159 custom CTF vertical floor-chute entry & JKWeb CTF/NF-CTF modes");
 }}
 
 int main(void)
@@ -2205,7 +2257,8 @@ int main(void)
     TestPass4WbwCtfAndFreezerVerticalGap();
     TestV157CustomModSkinPreservation();
     TestV158FreezerEnduranceAndKillPace();
-    puts("ALL v156..v158 MOTS UNIT TESTS PASSED!");
+    TestV159CustomCtfChutesAndModes();
+    puts("ALL v156..v159 MOTS & CTF UNIT TESTS PASSED!");
     return 0;
 }}
 """
