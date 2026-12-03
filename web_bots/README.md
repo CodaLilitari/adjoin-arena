@@ -32,7 +32,7 @@ scripts assign teams and handle flags and scoring.
 
 ```sh
 python -m web_bots.headless host --relay ws://127.0.0.1:8080/relay \
-  --episode JK1CTF --map c1.jkl --mode nf-guns --host-seat lily --seats red \
+  --episode JK1CTF --map c1.jkl --mode nf-ctf --host-seat lily --seats t800,red,yun \
   --room-name CtfPractice --data "/path/to/installed/JK" --runtime "/path/to/private/runs" \
   --chrome "/path/to/chrome"
 ```
@@ -51,8 +51,11 @@ the persistent NF and FF banks untouched.
 Each seat reports its navigation memory as `enabled`, `disabled`, or `degraded`
 in `/status`. A damaged database affects its own seat only. After repairing
 that seat's database, opening its browser again retries the connection.
-The browser host automatically enables teams for the stock `JK1CTF` episode.
-Custom CTF hosting under another GOB name needs support for its team flag.
+The browser host enables teams for `--mode ctf` (full Force, rank 8) and
+`--mode nf-ctf` (no Force, rank 0) on both stock `JK1CTF` and custom `TYPE 8`
+CTF episodes (`--episode-gob "/path/to/DralCTF.gob"`). Four seats default to
+alternating Red (`1`) and Gold (`2`) across `[host_seat, *seats]` (`2v2`);
+override per seat with `--seat-teams lily=1,red=1,t800=2,yun=2`.
 `--mode ff-sabers` or `--mode nf-sabers` sets the bots' weapon rules.
 The separate `--model-gob` option supplies roster artwork.
 
@@ -163,6 +166,8 @@ Choose a match format with `--mode`. Each of the four browsers receives the same
 | `ff-sabers` | 8 | Full Force and saber-only weapon attacks |
 | `nf-guns` | 0 | No Force and normal stock weapon decisions |
 | `nf-sabers` | 0 | No Force and saber-only weapon attacks |
+| `ctf` | 8 | Full Force, guns, and Red/Gold CTF teams (`JK1CTF` default) |
+| `nf-ctf` | 0 | No Force, guns, and Red/Gold CTF teams (`JK1CTF` default) |
 
 In full-Force sabers, the bot can still use stock offensive Force powers. The saber restriction governs weapon attacks. Stock game rules still determine what a player can pick up, damage, and how fast a player moves. All four formats disable the bot's fists-as-peace convention for this competitive arena. The launcher records the selected mode in `run.json` and reports it at `/status`.
 

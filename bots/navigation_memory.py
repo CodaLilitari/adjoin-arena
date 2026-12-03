@@ -51,6 +51,10 @@ _MOTS_CLASSES = ("jedi", "bounty", "scout", "soldier")
 def web_navigation_rules(mode, *, game="jk1", personality="auto"):
     """Rules bank directory name for a browser/headless seat."""
     if game != "mots":
+        if mode == "ctf":
+            return "ff-guns"
+        if mode == "nf-ctf":
+            return "nf-guns"
         if mode not in JK_NAVIGATION_RULES:
             raise ValueError("Invalid navigation rules")
         return mode

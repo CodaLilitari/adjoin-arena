@@ -17,9 +17,10 @@ from urllib.parse import urlsplit
 from aiohttp import ClientError, ClientSession, WSMsgType, web
 from manager.content import archive_index
 from bots.settings import MOTS_FLAG_RANKED_JEDI, MOTS_FLAG_SABERS, PERSONALITIES
-from web_bots.serve import HERE, NF_SABER_ENTRY_HELP, ROOM_PLAYERS, Host, game_file
+from web_bots.serve import CTF_MODES, HERE, NF_SABER_ENTRY_HELP, ROOM_PLAYERS, TEAM_ALIASES, Host, game_file, normalize_team
 
 ZONE_RELAY = "wss://jediknight.zone/relay"
+MULTIMODEFLAG_TEAMS = 0x1
 
 
 def relay_url(value):
@@ -120,26 +121,56 @@ def mots_mode(episode: str, flags: int, max_rank: int | None, sabers_only: bool 
 
 
 def listed_rank(message: str, room: SelectedRoom) -> int | None:
-    # The status JSON omits the rank. The game's own v2 lobby enumeration
-    # carries jkMultiEntry (240 bytes), followed by optional mod metadata.
-    words = message.split()
-    if not words or words[0] != "list" or (len(words)-1) % 3:
+    entry = listed_entry(message, room)
+    return entry["rank"] if entry is not None else None
+
+
+def is_ctf_episode(episode: str, episode_path: Path | None = None) -> bool:
+    """True when the episode is stock JK1CTF or its archive declares TYPE 8 (CTF)."""
+    stem = episode.casefold().removesuffix(".goo").removesuffix(".gob")
+    if stem == "jk1ctf":
+        return True
+    if episode_path is None or not episode_path.is_file():
+        return False
+    try:
+        entries = archive_index(episode_path)
+        ep = next((x for x in entries if x["name"].casefold() == "episode.jk"), None)
+        if not ep or ep["size"] > 1024 * 1024:
+            return False
+        with episode_path.open("rb") as f:
+            f.seek(ep["offset"])
+            text = f.read(ep["size"]).decode("latin-1")
+    except (OSError, ValueError):
+        return False
+    kind = re.search(r"(?im)^\s*TYPE\s+(\d+)\b", text)
+    return bool(kind and (int(kind[1]) & 8))
+
+
+def archive_default_map(path: Path) -> str | None:
+    """First authored multiplayer JKL in a GOB/GOO (episode.jk LEVEL row, else index)."""
+    try:
+        entries = archive_index(path)
+    except (OSError, ValueError):
         return None
-    for ident, _, entry in zip(words[1::3], words[2::3], words[3::3]):
-        if ident != str(room.room_id):
-            continue
+    jkls = {Path(x["name"]).name.casefold(): Path(x["name"]).name
+            for x in entries if x["name"].lower().endswith(".jkl") and x["size"] > 0}
+    if not jkls:
+        return None
+    ep = next((x for x in entries if x["name"].casefold() == "episode.jk"), None)
+    if ep and ep["size"] <= 1024 * 1024:
         try:
-            raw = bytes.fromhex(entry[:480])
-            if len(raw) != 240:
-                return None
-            episode = raw[88:120].split(b"\0",1)[0].decode("ascii")
-            level = raw[120:152].split(b"\0",1)[0].decode("ascii")
-        except (ValueError, UnicodeError):
-            return None
-        if episode.casefold() != room.episode.casefold() or level.casefold() != room.level.casefold():
-            return None
-        rank = int.from_bytes(raw[236:240], "little", signed=True)
-        return rank if 0 <= rank <= 8 else None
+            with path.open("rb") as f:
+                f.seek(ep["offset"])
+                text = f.read(ep["size"]).decode("latin-1")
+            for match in re.finditer(r"(?im)^\s*\d+:\s+\S+\s+\S+\s+LEVEL\s+([^\s#]+)", text):
+                candidate = match[1]
+                if candidate.casefold() in jkls and re.fullmatch(r"[A-Za-z0-9_-]{1,26}\.jkl", candidate, re.I):
+                    return candidate[:-4] + ".jkl"
+        except OSError:
+            pass
+    for name in sorted(jkls.values(), key=str.casefold):
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,26}\.jkl", name, re.I):
+            return name[:-4] + ".jkl"
     return None
 
 
@@ -147,7 +178,7 @@ async def join_rules(room: SelectedRoom, sabers_only: bool) -> tuple[str, bool]:
     if room.game == "mots":
         detail = await mots_join_rules(room, sabers_only)
         return detail["mode"], detail["learn"]
-    rank = None
+    entry = None
     try:
         async with asyncio.timeout(4), ClientSession() as client:
             async with client.ws_connect(relay_url(room.relay)+"?net=2&pw=1",
@@ -155,17 +186,21 @@ async def join_rules(room: SelectedRoom, sabers_only: bool) -> tuple[str, bool]:
                 await ws.send_str("list jk1")
                 async for reply in ws:
                     if reply.type == WSMsgType.TEXT and reply.data.split(" ",1)[0] == "list":
-                        rank = listed_rank(reply.data, room)
+                        entry = listed_entry(reply.data, room)
                         break
                     if reply.type != WSMsgType.TEXT or reply.data.startswith("error "):
                         break
     except (OSError, TimeoutError, ClientError):
         pass
+    rank = entry["rank"] if entry is not None else None
     # JKWeb itself negotiates the actual force rank. Restrict persistent
     # geometry to the two exact banks the launcher supports.
     if rank not in (0, 8):
         print("Navigation learning disabled for this visit: the advertised rank is unverified or intermediate.",
               flush=True)
+    teams = bool(entry and (entry["flags"] & MULTIMODEFLAG_TEAMS)) or is_ctf_episode(room.episode, room.episode_file)
+    if teams and not sabers_only:
+        return ("nf-ctf" if rank == 0 else "ctf"), rank in (0, 8)
     return ("nf" if rank == 0 else "ff") + ("-sabers" if sabers_only else "-guns"), rank in (0,8)
 
 
@@ -233,9 +268,9 @@ def episode_file(data, episode, level, supplied=None, game="jk1"):
     required = ("jkl/" + level).casefold()
     if not any(row["name"].casefold() == required and row["size"] > 0 for row in archive_index(archive)):
         raise ValueError("The local episode does not contain the advertised JKL.")
-    if game != "mots" and stem.casefold() == "jk1mp":
-        if not archive.samefile(game_file(data, "episode/JK1MP.gob")):
-            raise ValueError("Use the installed JK1MP for this stock episode.")
+    if game != "mots" and stem.casefold() in ("jk1mp", "jk1ctf"):
+        if not archive.samefile(game_file(data, "episode/" + stem + ".gob")):
+            raise ValueError("Use the installed " + stem.upper() + " for this stock episode.")
         return None
     if game == "mots" and stem.casefold() in ("jkm_mp", "jkm_kfy", "jkm_saber"):
         # The host already mounts the installed stock MotS multiplayer archives.
@@ -258,8 +293,13 @@ def select_room(games, args):
         raise ValueError("Selected room is unavailable: "+reason)
     kind = game["game"]
     episode = game["episode"]
-    archive = episode_file(args.data, episode, game["map"], args.episode_gob, kind)
-    return SelectedRoom(args.relay, args.room_id, episode, game["map"], args.seat, archive, kind)
+    if episode.lower().endswith((".gob", ".goo")):
+        episode = episode[:-4]
+    level = game["map"]
+    if level.lower().endswith(".jkl"):
+        level = level[:-4] + ".jkl"
+    archive = episode_file(args.data, episode, level, args.episode_gob, kind)
+    return SelectedRoom(args.relay, args.room_id, episode, level, args.seat, archive, kind)
 
 
 async def run(args):
@@ -275,6 +315,7 @@ async def run(args):
     room = select_room(games, args)
     runtime = args.runtime / ("selected-room-"+time.strftime("%Y%m%d-%H%M%S")+"-"+secrets.token_hex(4))
     personalities = None
+    seat_teams = None
     if room.game == "mots":
         detail = await mots_join_rules(room, args.sabers_only)
         mode, learn = detail["mode"], detail["learn"]
@@ -282,9 +323,13 @@ async def run(args):
             personalities = {} if args.personality == "auto" else {room.seat: args.personality}
     else:
         mode, learn = await join_rules(room, args.sabers_only)
+    if getattr(args, "team", "auto") != "auto":
+        if mode not in CTF_MODES:
+            raise ValueError("--team requires a Jedi Knight CTF room.")
+        seat_teams = {room.seat: normalize_team(args.team)}
     host = Host(args.data, args.engine_dir, runtime, str(room.room_id), None, args.companion_chat, mode,
                 adaptive_lily=args.adaptive_lily, nf_saber_entry=args.nf_saber_entry, external=room, taunts=not args.no_taunts, learn_navigation=learn,
-                game=room.game, personalities=personalities)
+                game=room.game, personalities=personalities, seat_teams=seat_teams)
     runner = web.AppRunner(host.app(), access_log=None, shutdown_timeout=1.)
     try:
         await runner.setup()
@@ -319,6 +364,8 @@ def main(argv=None):
                       help="Locally owned episode .gob (JK) or .goo (MotS) containing the advertised map.")
     join.add_argument("--personality", choices=("auto",) + PERSONALITIES, default="auto",
                       help="MotS Personalities class for this seat (auto: specialist profile or jedi).")
+    join.add_argument("--team", choices=("auto",) + tuple(TEAM_ALIASES), default="auto",
+                      help="JK1 CTF team for this seat (auto, 1/red or 2/gold).")
     join.add_argument("--seat", choices=tuple(ROOM_PLAYERS), default="lily")
     join.add_argument("--sabers-only", action="store_true", help="Restrict this bot's weapon choices.")
     join.add_argument("--companion-chat", action="store_true", help="Allow an attached local coach to reply in public game chat.")

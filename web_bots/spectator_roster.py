@@ -93,9 +93,10 @@ class ZoneRosterPublisher:
             return False
         if kind == "map":
             if (not isinstance(map_name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,63}", map_name) or
-                    map_ext not in ("gob", "goo")):
+                    not isinstance(map_ext, str) or map_ext.lower() not in ("gob", "goo")):
                 return False
             map_name = map_name.lower()
+            map_ext = map_ext.lower()
         key = (room, ticket, fingerprint, kind)
         if self.active == key:
             return True

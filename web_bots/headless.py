@@ -48,11 +48,12 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 from bots.settings import STOCK_EPISODES
-from web_bots.join_room import (GAME_CHOICES, ZONE_RELAY, episode_file, join_rules, list_games, mots_join_rules,
-                                relay_url, select_room)
-from web_bots.serve import (ARENA_MODES, HERE, HIT_RULES, MODES, MOTS_MODES, NF_SABER_ENTRY_HELP, ROOM_PLAYERS,
-                            SABER_COLORS, Host, optional_game_file, parse_personalities, parse_saber_colors,
-                            personality_map, seat_personalities, validate_tactics_model)
+from web_bots.join_room import (GAME_CHOICES, ZONE_RELAY, archive_default_map, episode_file, join_rules, list_games,
+                                mots_join_rules, relay_url, select_room)
+from web_bots.serve import (ARENA_MODES, CTF_MODES, HERE, HIT_RULES, MODES, MOTS_MODES, NF_SABER_ENTRY_HELP,
+                            ROOM_PLAYERS, SABER_COLORS, Host, assign_seat_teams, optional_game_file,
+                            parse_personalities, parse_saber_colors, parse_seat_teams, personality_map,
+                            seat_personalities, seat_team_map, validate_tactics_model)
 
 MAX_BOTS = 11
 SOFTWARE_GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
@@ -145,6 +146,20 @@ def run_personalities(items, roster, mode, active=False):
     return seat_personalities(roster, mode, overrides)
 
 
+def run_seat_teams(items, roster, mode):
+    """Whole-roster seat -> '1'|'2' map for JK1 CTF modes, else None.
+
+    Computed once across [host_seat, *join_seats] (or joining seats) so the
+    default alternating 2v2 Red/Gold split spans the room rather than one seat.
+    """
+    overrides = seat_team_map(items, roster) if items else None
+    if mode not in CTF_MODES:
+        if overrides is not None:
+            raise ValueError("--seat-teams requires a CTF room (--mode ctf or nf-ctf).")
+        return None
+    return assign_seat_teams(roster, overrides)
+
+
 def find_hosted(games, room_name, max_players):
     hits = [g for g in games if isinstance(g, dict) and g.get("name") == room_name
             and g.get("max") == max_players and type(g.get("id")) is int]
@@ -177,10 +192,13 @@ class Launcher:
         self.started = time.monotonic()
         self.manifest = {"relay": args.relay, "display": args.display, "seats": {}, "started": time.time()}
         self.personalities = getattr(args, "personality_overrides", None)
+        self.seat_teams = getattr(args, "seat_team_overrides", None)
         if getattr(args, "game", None) == "mots":
             self.manifest["game"] = "mots"
             if self.personalities is not None:
                 self.manifest["personalities"] = self.personalities
+        if self.seat_teams is not None:
+            self.manifest["seat_teams"] = self.seat_teams
         if getattr(args, "practice_rate", None):
             self.manifest["practice_rate"] = args.practice_rate
 
@@ -378,6 +396,7 @@ class Launcher:
         host_mode = self.args.command == "host"
         rules = (self.args.mode, self.args.mode in MODES) if host_mode else None
         personalities = self.personalities if host_mode else None
+        seat_teams = self.seat_teams if host_mode else None
         for ident in seats:
             spec = SimpleNamespace(data=self.args.data, room_id=room_id, seat=ident, relay=self.args.relay,
                                    episode_gob=self.args.episode_gob, allow_mod=self.args.model_gob is not None,
@@ -391,9 +410,12 @@ class Launcher:
                                                       detail["mode"], active=detail["personalities"])
                 else:
                     rules = await join_rules(room, self.args.sabers_only)
+                    seat_teams = run_seat_teams(getattr(self.args, "seat_teams", None), list(seats), rules[0])
                 self.manifest["mode"] = rules[0]
                 if personalities is not None:
                     self.manifest["personalities"] = personalities
+                if seat_teams is not None:
+                    self.manifest["seat_teams"] = seat_teams
             host = Host(self.args.data, self.args.engine_dir, self.run / ident, str(room_id), self.args.model_gob, self.args.companion_chat,
                         rules[0], nf_saber_entry=self.args.nf_saber_entry, learn_navigation=rules[1], practice_rate=getattr(self.args, "practice_rate", None),
                         adaptive_lily=self.args.adaptive_lily and ident == "lily", external=room,
@@ -401,6 +423,7 @@ class Launcher:
                         taunts=not self.args.no_taunts,
                         joiner_no_render=self.args.joiner_no_render,
                         tactics_model=self.args.tactics_model,
+                        **({"seat_teams": seat_teams} if seat_teams is not None else {}),
                         **({"game": room.game, "personalities": personalities} if room.game == "mots" else {}))
             await self.add_host(ident, host, "join")
             await self.open_seat(browser, ident)
@@ -432,6 +455,7 @@ class Launcher:
                                 hit_rules=a.hit_rules, nf_saber_entry=a.nf_saber_entry,
                                 tactics_model=a.tactics_model,
                                 score_limit=a.score_limit, cycle_maps=a.cycle_maps,
+                                **({"seat_teams": self.seat_teams} if self.seat_teams is not None else {}),
                                 **({"game": "mots", "personalities": self.personalities} if a.game == "mots" else {}))
                     self.manifest["hosted"] = hosted.public()
                     self.manifest["hosted"]["requested_hit_rules"] = a.hit_rules
@@ -516,6 +540,9 @@ def build_parser():
         c.add_argument("--personalities", type=parse_personalities, default=None,
                        help="MotS Personalities classes: seat=class,... or jedi,bounty,scout,soldier in seat order "
                             "(host seat first). Unlisted seats use their specialist class or a balanced rotation.")
+        c.add_argument("--seat-teams", type=parse_seat_teams, default=None,
+                       help="JK1 CTF team assignments (1/red or 2/gold): seat=team,... or a positional list "
+                            "(host seat first). Defaults to alternating 1,2,1,2 across the room.")
         c.add_argument("--nf-saber-entry", action="store_true", help=NF_SABER_ENTRY_HELP)
         c.add_argument("--adaptive-lily", action="store_true")
         duration = c.add_mutually_exclusive_group()
@@ -564,7 +591,7 @@ def build_parser():
     host.add_argument("--map", help="JKL inside the episode. Defaults to m10.jkl in JK1MP, c1.jkl in JK1CTF, "
                                     "mdm02_freezer.jkl in JKM_MP, k1.jkl in JKM_KFY or MSB1_Home.jkl in JKM_SABER.")
     host.add_argument("--mode", choices=MODES, default="ff-guns",
-                      help="ff-guns hosts Jedi rank 8 (full Force); personalities and ktfy are MotS-only.")
+                      help="ff-guns hosts Jedi rank 8 (full Force); ctf/nf-ctf host JK1 CTF; personalities/ktfy are MotS-only.")
     host.add_argument("--private-duels", action="store_true", help="Allow ordinary JKWeb saber challenges in this hosted free-for-all.")
     host.add_argument("--hit-rules", choices=HIT_RULES, default="classic", help="Host's JKWeb hit registration rule (default: classic).")
     host.add_argument("--score-limit", type=int, default=0,
@@ -610,30 +637,48 @@ def validate(args, parser):
             args.game = infer_host_game(args)
             if args.game != "mots" and args.mode in MOTS_MODES:
                 raise ValueError("--mode personalities and ktfy need --game mots.")
+            if args.game != "jk1" and args.mode in CTF_MODES:
+                raise ValueError("--mode ctf and nf-ctf need --game jk1.")
             if args.game == "mots" and not args.episode and not args.episode_gob:
                 args.episode, default_map = mots_host_defaults(args.mode, args.data)
                 args.map = args.map or default_map
-            args.episode = args.episode or (args.episode_gob.stem if args.episode_gob else "JK1MP")
+            if args.episode and args.episode.lower().endswith((".gob", ".goo")):
+                args.episode = args.episode[:-4]
+            default_ep = "JK1CTF" if args.mode in CTF_MODES else "JK1MP"
+            args.episode = args.episode or (args.episode_gob.stem if args.episode_gob else default_ep)
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,31}", args.episode):
                 raise ValueError("--episode must be a GOB basename, such as JK1CTF.")
             args.map = args.map or {"jk1mp": "m10.jkl", "jk1ctf": "c1.jkl", **MOTS_MAPS}.get(args.episode.casefold())
-            if not args.map or not re.fullmatch(r"[A-Za-z0-9_-]{1,26}\.jkl", args.map):
+            if not args.map and args.episode_gob and args.episode_gob.is_file():
+                args.map = archive_default_map(args.episode_gob)
+            if not args.map or not re.fullmatch(r"[A-Za-z0-9_-]{1,26}\.jkl", args.map, re.I):
                 raise ValueError("--map must identify a JKL inside the selected episode.")
+            args.map = args.map[:-4] + ".jkl"
             args.seat_list = parse_seats(args.seats, host_seat=args.host_seat, max_players=args.max_players)
             args.personality_overrides = None
+            args.seat_team_overrides = None
             if args.game == "mots":
+                if args.seat_teams:
+                    raise ValueError("--seat-teams needs a Jedi Knight CTF room (--game jk1).")
                 if args.personalities and args.mode not in MOTS_MODES:
                     raise ValueError("--personalities needs --mode personalities or ktfy (ranked modes play Jedi only).")
                 args.personality_overrides = run_personalities(args.personalities, [args.host_seat] + args.seat_list,
                                                                args.mode)
-            elif args.personalities:
-                raise ValueError("--personalities needs a Mysteries of the Sith room (--game mots).")
+            else:
+                if args.personalities:
+                    raise ValueError("--personalities needs a Mysteries of the Sith room (--game mots).")
+                args.seat_team_overrides = run_seat_teams(args.seat_teams, [args.host_seat] + args.seat_list, args.mode)
         else:
             args.seat_list = parse_seats(args.seats)
+            args.seat_team_overrides = None
             if args.personalities:
                 if args.game == "jk1":
                     raise ValueError("--personalities needs a Mysteries of the Sith room (--game mots or auto).")
                 personality_map(args.personalities, args.seat_list)  # validate seat names early
+            if args.seat_teams:
+                if args.game == "mots":
+                    raise ValueError("--seat-teams needs a Jedi Knight CTF room (--game jk1 or auto).")
+                seat_team_map(args.seat_teams, args.seat_list)  # validate seat names early
         active_seats = args.seat_list + ([args.host_seat] if args.command == "host" else [])
         if getattr(args, "saber_colors", None):
             unlisted = [s for s in args.saber_colors if s not in active_seats]
