@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.0 — Mysteries of the Sith, Custom CTF, and Candidate v160 Navigation
+
+- Promote **Candidate v160** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
+- Add full **Mysteries of the Sith (`-motsCompat`)** multiplayer support across native and JKWeb rooms: all four Personalities classes (Jedi, Bounty Hunter, Scout, Soldier), neutral Force loadouts and hold-to-target powers, MotS weapons and ordnance (Carbonite freeze-to-shatter, Scope, Seeker Rail, BlasTech, E-Web, Flash Bombs, Manual Sequencer), Kill the Fool with the Ysalamiri (`JKM_KFY`), bespoke companion skin/mod preservation, and multiplayer end-of-level tally auto-advance.
+- Add stock and custom **Capture the Flag (`--mode ctf` / `nf-ctf`)** support on JKWeb with `2v2` Red/Gold team assignments, mixed-case `TYPE 8` archive handling, vertical floor-chute team entry, keyed CTF door routing, dry-shaft drop protection, and close-range Concussion/Rail lift/door muzzle safety.
+- Ship `RED_TACTICS_V3` (`bots/weights/red_tactics_v3_elite.txt`), accelerated `rdCache` WebGL performance, Freezer/Bespin thrust-cap and rib-pocket recovery, and **Candidate v160** general narrow-portal (`0.155–0.36` JKU) centerline anchoring, S-bend chicane / floor-hatch / arched-tunnel `RibPocket` guards, L-corner `start`-anchor preservation, cross-sector doorway confinement-tabu protection, wall-flush/refused pickup cooldowns, and long-ramp centerline subdivision.
+
 ## 0.6.1 — Competitive play and persistent learning
 
 - Jan and Boba play on join, keep moving through supported saber swings and track opponents at different heights. Red's pickup-versus-fight script provides a baseline for training local challengers.
