@@ -35,7 +35,9 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    default_src = Path("/root/adjoin-mega-runs/v161-src")
+    default_src = Path("/root/adjoin-mega-runs/v162-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v161-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v160-src")
     if not default_src.exists():
@@ -297,6 +299,7 @@ def build_and_run(src_root: Path) -> None:
         extract_fn(nav_txt, "static BotPickupKind Bot_PickupType("),
         extract_fn(force_txt, "static int Bot_PowerKey("),
         extract_fn(force_txt, "static flex_t Bot_ForceCost("),
+        extract_fn(force_txt, "static flex_t Bot_ForceRange("),
         extract_fn(force_txt, "static int Bot_ForceVictim("),
         extract_fn(force_txt, "static void Bot_ForceLookAway("),
         extract_fn(force_txt, "static int Bot_AbsorbDown("),
@@ -869,15 +872,7 @@ static inline int Bot_HostileForce(int bin)
            bin==SITHBIN_F_DEADLYSIGHT ||
            (Main_bMotsCompat && (bin==SITHBIN_F_SABERTHROW || bin==SITHBIN_F_PUSH || bin==SITHBIN_F_CHAINLIGHT));
 }}
-static inline flex_t Bot_ForceRange(SithThing *self, int bin)
-{{
-    int rk = (int)sithInventory_GetInventory(self, bin);
-    if (Main_bMotsCompat) return jkBotMots_ForceRange(bin, rk);
-    if (bin == SITHBIN_F_GRIP) return 1.0f;
-    if (bin == SITHBIN_F_PULL) return 0.5f + 0.5f * rk;
-    if (bin == SITHBIN_F_BLINDING) return 1.0f + rk;
-    return 5.0f;
-}}
+static flex_t Bot_ForceRange(SithThing *self, int bin);
 static inline int Bot_HostileForceSafe(SithThing *self, SithThing *target, int bin)
 {{
     if (Main_bMotsCompat && Bot_MotsInForceBubble(target)) return 0;
@@ -2480,7 +2475,48 @@ static void TestV161ExplosiveKiteSpeedAndStallFixes(void)
     assert(Bot_ClampCombatMoveAgainstCliff(&self, (rdVector3){{0.0f, 1.0f, 0.0f}}, 0.5f, 1.0f, &moveOut) == 0);
     assert(Bot_Horizontal(moveOut) == 0.0f);
 
-    puts("PASS [14/14] Candidate v161 gun-vs-gun explosive kite, 2.65u apex Bot_AirRecoilSafe & 0.22u cliff-clamp fallback");
+    /* 14d. Candidate v162 Force Lightning 1.50 JKU engine range & mid-hold cancel:
+            +force_lightning weaponParams.range == 1.50 JKU -> reject 1.60u/3.00u,
+            cast cleanly at 1.20u (outside Grip 0.98u reach), cancel mid-hold at 1.65u! */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+    bot.elite = 1;
+    bot.forceEnabled = 1;
+    bot.now = 50.0f;
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    self.actorParams.health = 100.0f;
+    enemy.actorParams.health = 100.0f;
+    GiveItem(&self, SITHBIN_F_LIGHTNING, 4.0f);
+    GiveItem(&self, SITHBIN_F_GRIP, 4.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 250.0f);
+    GiveItem(&self, SITHBIN_BRYAR_PISTOL, 1.0f);
+    self.actorParams.pPlayer->curWeaponID = SITHBIN_BRYAR_PISTOL;
+    assert(fabsf(Bot_ForceRange(&self, SITHBIN_F_LIGHTNING) - 1.50f) < 1e-4f);
+    /* Out of range (3.00u and 1.60u > 1.50u) -> must NOT cast Lightning! */
+    enemy.position = (rdVector3){{0.0f, 3.00f, 0.0f}};
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_LIGHTNING);
+    enemy.position = (rdVector3){{0.0f, 1.60f, 0.0f}};
+    bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_LIGHTNING);
+    /* Inside range (1.20u <= 1.45u, outside Grip 0.98u) -> casts Lightning! */
+    enemy.position = (rdVector3){{0.0f, 1.20f, 0.0f}};
+    bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_LIGHTNING);
+    /* Still holding while target stays in 1.40u <= 1.50u */
+    bot.now = 50.10f;
+    enemy.position = (rdVector3){{0.0f, 1.40f, 0.0f}};
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_LIGHTNING);
+    /* Target steps out to 1.65u > 1.50u -> cancels hold immediately! */
+    bot.now = 50.20f;
+    enemy.position = (rdVector3){{0.0f, 1.65f, 0.0f}};
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == -1);
+
+    puts("PASS [14/14] Candidate v161/v162 explosive kite, 2.65u apex Bot_AirRecoilSafe, 0.22u cliff clamp & 1.50u Lightning range");
 }}
 
 int main(void)

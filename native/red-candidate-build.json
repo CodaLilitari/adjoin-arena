@@ -6,7 +6,7 @@
   "base_patch_sha256": "6950c859f9e82aca8285daac011e1b72cb2a57644f01d2a465987312100ac52d",
   "archive_sha256": "ca63beaa5c3a283639950be045df0d5ffa5a2fb39cc259db479c3deee4a4a123",
   "base_binary_sha256": "862e566209dae8fab218243a47455b5a5616bf98fb8d1f09fa65969f9c8519aa",
-  "binary_sha256": "448d2856d4dc3579c61e5f1836968397c822881743b6cfaa4deaa13d39b5b22d",
+  "binary_sha256": "356ff69e87a359444cdc29b70d7c6236abadbb178012b20c821e91a233aeeb79",
   "gns_sha256": "8246a869b1d72115ecc849309629aa1abbce0bf1a0f23cc70deaded98d82d8e9",
   "policy_patch_sha256": "fc145360f65c45ee2d937db7dcacc11c7daa23f631bb32f2d93a1aebaee9b73a",
   "policy_source_sha256": "b6a4277bed85ac1ad3aeb54b4d1ebdcdfb5013c14f34d7d69d4c6a8da407b098",
@@ -51,7 +51,7 @@
     "-Werror=implicit-function-declaration"
   ],
   "rebuilt_objects": {
-    "AI/jkBot": "5773e5541100dbd029025e8c58fd1003f709c86af5f1b633a295691bd9a8baa6",
+    "AI/jkBot": "24810fbce4c6bc47ea24920591c7dcf4c90315276f847f2b4a15681f918ae99a",
     "AI/jkBotPersona": "ce1500cfd532976d6a4761018474dd6d583b3a91089292c3b98e69603dd23a80",
     "Devices/sithControl": "5e66f96e086f38da20b8d608ea87e832dc1404d3bd6dca2fbd2f1cbf7c4774a7",
     "Gui/jkGUIMultiplayer": "9e57796c353c9ac2e4cc33bdaa9af375c66f33d6a6100d278acbffd9531fc44c",
@@ -68,7 +68,7 @@
     "src/AI/jkBotC3Door.h": "7ea2203107941d713883da63c047e85b7dc32ebb273e48cb4eaa702f8c56ffd6",
     "src/AI/jkBotCombat.inc": "fd26c5d3f2837b46872d3b2996f05f684ab32d5a1c5af882ebb615b7a3bf9af1",
     "src/AI/jkBotCompanion.inc": "786289a538c311daec06844771ee2b9bc43e776badc03185de13fa10d1516c79",
-    "src/AI/jkBotForce.inc": "4eea6c981fa569d4ddda149443825395de28b22ddfdda13463dbc8e1aa822b1c",
+    "src/AI/jkBotForce.inc": "a1d336fe53fe1579db31431296bfb60fb7bc61ab195b3b4dd8347233aa134f8c",
     "src/AI/jkBotHearing.inc": "fae44514224c390de3530723d735c8d65221df4352634f4e46237f862028d83e",
     "src/AI/jkBotLoadout.h": "8851fbea5129a9d850b172d50526d04b570cc1cc26a6cd3d293e47110719bf46",
     "src/AI/jkBotMots.h": "b0348b3d6a642f1f3bb0a4c5939513a683bffbeb333077b5641e1c1ccde87073",
@@ -256,10 +256,10 @@
   "transfer_binary_sha256": "d48abd9b8d7e01facacfe8cc47ed27d1a6768b8122a6c9bbcefed17a8dc8196d",
   "custom_patch_sha256": "b2405f6d4887201225d53acc07cd87eaf3fdb4e8aba8d54fc0c2fbfe81100163",
   "custom_source_sha256": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
-  "custom_builder_sha256": "e5d20f9715dcfc62e077fb1789a7a0e93fb9979f3b8abd4cab77c1ac069e3f7a",
+  "custom_builder_sha256": "cf900c1bc23068ef8e86984d105005bd6dcab772533c2ce99c3bf3c24d3144af",
   "wading_patch_sha256": "5712e415aa58b162e008e30e5ae30ddca98d345b2dc9eac2a1759f45b9ccec55",
   "c3door_patch_sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d",
-  "candidate_patch_sha256": "e5f05d950755f44a44ddd31ac8474f78efbc0a2d73ace7ed9d16e968641c8c82",
+  "candidate_patch_sha256": "09a11fb9e4bb307d05e039f1093e07f28381fad29d2140e368d9608f0de9068c",
   "tactics_v2_source_sha256": "6681691fafad4b22da0675ec151a60fcbe534ffba4ce991f990ea116e7a9f088",
   "candidate_final_shas": {
     "jkBot.c": "f2f2e6aa15472c1686b91e0a8f7cd455461391885c3ff61e0a89891bf7dffa2c",
@@ -273,5 +273,5 @@
     "jkBotRunJump.inc": "121605a4c263dda9f1b41c7435e3b16fbd8b516d56cdb773fbed6eab0481dd49",
     "jkBotRouteHints.inc": "4d6cd20aad88fff32eb0df0e5a46f3ae212797d29cf90c3c82d1163342a21399"
   },
-  "candidate_note": "candidate v161: gun-vs-gun Force-Jump 180 explosive splash kiting & wired splashHopUntil (launched ahead of ForceTick/evasion), Force-Jump apex Bot_AirRecoilSafe (2.65u) + Conc primary mid-air preference, Canyon Oasis 2.15u dry-balcony drop clearance & 0.85u Force-Speed ramp skim continuity, Dark Side Speed-first mana budgeting, JK1 short-depth sidestep + 0.22u cliff-clamp fallback, and active no-route underwater swim recovery (2026-12-04)"
+  "candidate_note": "candidate v162: Candidate v161 plus exact retail 1.50 JKU Force Lightning range in Bot_ForceRange, <=1.45 JKU cast gate, real 0.98 JKU Grip-yield check, and immediate mid-hold Lightning release when target leaves 1.50 JKU / LOS / activates Absorb (2026-12-04)"
 }
