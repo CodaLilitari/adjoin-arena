@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "643b66139ba63b5c53e6871624d4c1452db5019d81cd8349ae7d05ec04c60e6e"
+      "sha256": "0dd78f86cf511a92b1d0ef1ac7aec2aa7f8ed5c2c3857dab212b94114cc8ca8a"
     },
     "LICENSE": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "3ae8d9cb41eee7b5ac4d58579ebce48c57ff2a35b5e9c59bc4e015e595040981"
+      "sha256": "cc0cbf8c5d67bd4037ab658ab69591740ba397650db1f9a72c302fd5fd425005"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -42,7 +42,7 @@
     },
     "VERSION": {
       "mode": 420,
-      "sha256": "967d9afb101346667166f2e76e81910bc190488d7d41d50ca0072e9d92f00e32"
+      "sha256": "902311c7bb38fa1658ff403def6158ee7378fe9d6e2e284fa1c38735c31bd30b"
     },
     "app.py": {
       "mode": 420,
@@ -490,7 +490,7 @@
     },
     "docs/PLATFORMS.md": {
       "mode": 420,
-      "sha256": "99892c386b363e91d6dee26182662ea8be224f965a6528fd7582a0e26927fca3"
+      "sha256": "47fe192f1de0705cbe98ab4d5f5e00b8e47fa8c6b1cbc934a71fe000159d14e6"
     },
     "docs/QUALIFICATION.md": {
       "mode": 420,
@@ -534,7 +534,7 @@
     },
     "docs/UPDATES.md": {
       "mode": 420,
-      "sha256": "1b67b1e969702cf881b0465cd181990ef5eeae2068603f9d5cbd705e5642b093"
+      "sha256": "f48fe1a7e7333d1ef532c47e4e3dc484f287f33e18066930f981078d43e086a7"
     },
     "docs/images/jkweb-stock-host-scoreboard.png": {
       "mode": 420,
@@ -1116,6 +1116,10 @@
       "mode": 420,
       "sha256": "4f489c3d177068e7b6a1d46bc4a1309b432c5ba9fae03f935b0d3253d7d07cd8"
     },
+    "native/candidate/candidate-v161.patch": {
+      "mode": 420,
+      "sha256": "e5f05d950755f44a44ddd31ac8474f78efbc0a2d73ace7ed9d16e968641c8c82"
+    },
     "native/candidate/competitive-navigation.patch": {
       "mode": 420,
       "sha256": "77347ac2e1b87e7173274f4fffa0be8f0c73df28a6a024fef4dfedc133bf04d2"
@@ -1664,13 +1668,17 @@
       "mode": 420,
       "sha256": "52e6731398646437a89b3d063dddc040c1282f63fb4215f0405298b86c5c7ad5"
     },
+    "native/v161-stock-build.json": {
+      "mode": 420,
+      "sha256": "499fb1c4ce200a479fff201821faa3e2ff6114b1e01d8d898b63eef091b0e62f"
+    },
     "packaging/Dockerfile": {
       "mode": 420,
       "sha256": "796c0ef05ead5b7ac816a552340ea6947bced38f2934e5de972c1d368ca0c6d6"
     },
     "packaging/compose.yaml": {
       "mode": 420,
-      "sha256": "a3b82a3d4381148b6bed769b9c54fddc1b336e3a575896170d1ebf688267461b"
+      "sha256": "7a9f5d02521b207f9dfb00b8c1fa8e144f109b1b2b00cec005d68362b499f1e6"
     },
     "packaging/container_runtime.py": {
       "mode": 420,
@@ -3864,6 +3872,10 @@
       "mode": 420,
       "sha256": "8c77af0e3ba5ce6419432e9c678e5e9785df4af182092fc5e21d22e74d97d74c"
     },
+    "web_bots/candidate/build_unified_v161.py": {
+      "mode": 420,
+      "sha256": "e948af976d1240cc3bed0aa4d92392b36f293ac12d442b5a3a6a9a3505759ac4"
+    },
     "web_bots/candidate/c3-door-access.patch": {
       "mode": 420,
       "sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d"
@@ -3995,6 +4007,14 @@
     "web_bots/candidate/unified-v160.patch": {
       "mode": 420,
       "sha256": "bcc91edb9ccaa08627c3bfd4d350a3f4ec7cb5a54e341ee60e5cbe1334febc81"
+    },
+    "web_bots/candidate/unified-v161-wasm.json": {
+      "mode": 420,
+      "sha256": "1f456070ccc9479fa6a465c96ea73d36d1588a21a13bc031fc6c6f5d576a7dc5"
+    },
+    "web_bots/candidate/unified-v161.patch": {
+      "mode": 420,
+      "sha256": "5659f301b6224c421f3987c30b29df983cd8c0c0c9e5bbe6a449439fa15ba524"
     },
     "web_bots/client.js": {
       "mode": 420,
@@ -4158,5 +4178,5 @@
     }
   },
   "schema": 1,
-  "version": "0.7.0"
+  "version": "0.7.1"
 }

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.1 — Candidate v161 Explosive Splash Kiting, Force-Speed Pacing & Stall Fixes
+
+- Promote **Candidate v161** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
+- Add gun-vs-gun **Force-Jump 180° explosive splash kiting** (`Bot_ShouldSaberKite` mode `2`, wired `splashHopUntil` `1.60–5.20` JKU launched ahead of `Bot_ForceTick` / bolt evasion, continuous firing during mid-range jump charge, `3600 deg/s` aerial turn rate, `2.65` JKU Force-Jump apex clearance in `Bot_AirRecoilSafe`, and Concussion primary shell mid-air preference).
+- Improve movement pace and Force Speed uptime: raise non-`FALLDEATH` dry drop clearance to `2.15` JKU (clearing Canyon Oasis `2.00` JKU balconies without breaking Bespin/MotS pit protection), widen `Bot_Runway` dry-ramp skim tolerance (`vel.z <= 0.85`), enable diagonal `moveBoost` on safe `hgAnchor` strafes, and prioritize Force Speed (`20` mana) on dry ground ahead of heavy Dark Side casts.
+- Eliminate dry lip and underwater rim stalls: enable JK1 short-depth sidestep and sector-center recovery in `Bot_Move`, add a `0.22` JKU 8-direction radial fallback in `Bot_ClampCombatMoveAgainstCliff`, and replace motionless surface-rim spinning in `jkBotNavigate.inc` with active open-water swim recovery.
+
 ## 0.7.0 — Mysteries of the Sith, Custom CTF, and Candidate v160 Navigation
 
 - Promote **Candidate v160** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
