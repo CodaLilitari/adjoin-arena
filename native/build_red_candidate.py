@@ -1,9 +1,9 @@
-"""Rebuild the opt-in candidate v159 client on the measured transfer client.
+"""Rebuild the opt-in candidate v160 client on the measured transfer client.
 
 Same pinned chain as native/build_red_custom.py, plus the shallow-wading
 and C3 door-access overlays, the 5 pinned Red transfer/tactics headers copied
 into src/src/AI/, and the consolidated candidate patch at
-native/candidate/candidate-v159.patch (Mysteries of the Sith bot support +
+native/candidate/candidate-v160.patch (Mysteries of the Sith bot support +
 custom CTF vertical floor-chute team entry, keyed CTF door routing, dry shaft
 drop safety, camera/switch trap exclusion & MotS multiplayer tally advance).
 The frozen receipt is native/red-candidate-build.json; this builder verifies
@@ -26,8 +26,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v159.patch"
-CANDIDATE_SHA = "689d1d8ee4ebc8907714a0fd3d043b2528bf69880e7981cf5e57484c1ffac602"
+CANDIDATE=NATIVE/"candidate/candidate-v160.patch"
+CANDIDATE_SHA = "4f489c3d177068e7b6a1d46bc4a1309b432c5ba9fae03f935b0d3253d7d07cd8"
 
 
 def _main_extra_includes(roots):
@@ -123,7 +123,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v159: Custom & Stock CTF vertical floor-chute mark_red/mark_gold team entry, custom ctf_doorred/ctf_doorgold routing & lock awareness, dry shaft drop height guard, ctf_main switch & 00_camera console exclusion, universal Concussion/Rail lift/door muzzle safety, JKWeb CTF mode contract, and MotS multiplayer tally auto-advance (2026-12-03)",
+                    candidate_note="candidate v160: general narrow-portal (0.155..0.36u) centerline anchoring & 0.058u ground-clear parity, S-bend chicane & floor-hatch & arched-tunnel RibPocket exclusion, L-corner start-anchor preservation, cross-sector portal confinement-tabu protection, wall-flush/refused pickup contact cooldown, long-ramp centerline subdivision, and walking-speed molding-catwalk turn clearance (2026-12-03)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

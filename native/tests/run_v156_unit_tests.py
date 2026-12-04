@@ -35,7 +35,9 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    default_src = Path("/root/adjoin-mega-runs/v158-src")
+    default_src = Path("/root/adjoin-mega-runs/v160-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v158-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v157-src")
     if not default_src.exists():
@@ -235,6 +237,16 @@ def check_source_invariants(src_root: Path) -> None:
         assert "JK_EPISODE_SINGLEPLAYER" in jkmain_txt and "jkSmack_gameMode == 2" in jkmain_txt, (
             "Main/jkMain.c must skip singleplayer tally screen in MotS multiplayer"
         )
+
+    # v160 narrow-portal centerline anchoring, S-bend chicane / floor-hatch / arched-tunnel
+    # RibPocket exclusion, L-corner start preservation, & portal confinement-tabu protection
+    assert "jkBotMots_RibChannelCollinear" in mots_h_txt, (
+        "jkBotMots.h must define jkBotMots_RibChannelCollinear"
+    )
+    for sym in ("Bot_AddRawNodeEx", "nearRad", "clearOffsets"):
+        assert sym in nav_txt, f"jkBotNavigation.inc missing v160 symbol {sym}"
+    for sym in ("isPortalExit", "secMaxPerp", "touchedIdx"):
+        assert sym in bot_c_txt, f"jkBot.c missing v160 symbol {sym}"
 
 
 def build_and_run(src_root: Path) -> None:
@@ -2241,7 +2253,86 @@ static void TestV159CustomCtfChutesAndModes(void)
     assert(iy > -5.129f && iy < -4.128f && fabsf(iy - (-4.849f)) < 1e-4f);
     assert(fabsf(iz - 2.938f) < 1e-4f);
 
-    puts("PASS [12/12] Candidate v159 custom CTF vertical floor-chute entry & JKWeb CTF/NF-CTF modes");
+    puts("PASS [12/13] Candidate v159 custom CTF vertical floor-chute entry & JKWeb CTF/NF-CTF modes");
+}}
+
+/* ------------------------------------------------------------------------- */
+/* Suite 13: Candidate v160 S-Bend Chicane, Hatch, & Arched-Tunnel Guards    */
+/* ------------------------------------------------------------------------- */
+static void TestV160NarrowPortalAndChicaneNavigation(void)
+{{
+    /* Straight opposing corridor rib slice (Freezer Sec 55) -> collinear (1) */
+    assert(jkBotMots_RibChannelCollinear(-1.50f, 2.50f, 0.7071f, 0.7071f,
+                                         -1.30f, 2.70f, -0.7071f, -0.7071f) == 1);
+    /* S-bend light-trap chicane (rats.jkl Sec 152/153: (-2.17,-8.38) <-> (-1.95,-7.785),
+       opposing +-X portals offset 0.595u in Y -> align = 0.347 < 0.80) -> rejected (0)! */
+    assert(jkBotMots_RibChannelCollinear(-2.17f, -8.38f, 1.0f, 0.0f,
+                                         -1.95f, -7.785f, -1.0f, 0.0f) == 0);
+    /* 90-degree corner portals -> rejected (0)! */
+    assert(jkBotMots_RibChannelCollinear(-8.095f, -5.0425f, -1.0f, 0.0f,
+                                         -8.1825f, -2.093f, 0.0f, -1.0f) == 0);
+
+    SithWorld w; SithSector sec; SithThing things[4], self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 1;
+
+    /* 13a. S-bend chicane sector (Sec 153 geometry) must NOT be classified as a rib pocket */
+    rdVector3 cVerts[8] = {{
+        {{-2.17f, -8.46f, 7.735f}}, {{-2.17f, -8.30f, 7.735f}}, {{-2.17f, -8.30f, 8.153f}}, {{-2.17f, -8.46f, 8.153f}},
+        {{-1.95f, -7.865f, 7.735f}}, {{-1.95f, -7.705f, 7.735f}}, {{-1.95f, -7.705f, 7.858f}}, {{-1.95f, -7.865f, 7.858f}},
+    }};
+    int cv0[4] = {{0,1,2,3}}, cv1[4] = {{4,5,6,7}};
+    SithSector adjA={{0}}, adjB={{0}}, chicaneSec={{0}};
+    SithSurfaceAdjoin moveA={{SITHSURF_ADJOIN_ALLOW_MOVEMENT, &adjA, NULL}};
+    SithSurfaceAdjoin moveB={{SITHSURF_ADJOIN_ALLOW_MOVEMENT, &adjB, NULL}};
+    SithSurface cSurfs[2] = {{0}};
+    cSurfs[0].pAdjoin = &moveA;
+    cSurfs[0].surfaceInfo.face = (rdFace){{4, cv0, {{1.0f, 0.0f, 0.0f}}}};
+    cSurfs[1].pAdjoin = &moveB;
+    cSurfs[1].surfaceInfo.face = (rdFace){{4, cv1, {{-1.0f, 0.0f, 0.0f}}}};
+    chicaneSec.id = 153; chicaneSec.numSurfaces = 2; chicaneSec.surfaces = cSurfs;
+    w.aVertices = cVerts; w.numVertices = 8;
+    assert(Bot_InRecessedRibPocket((rdVector3){{-2.06f, -8.38f, 7.855f}}, &chicaneSec, NULL) == 0);
+    assert(Bot_InRecessedRibPocket((rdVector3){{-2.06f, -7.785f, 7.855f}}, &chicaneSec, NULL) == 0);
+
+    /* 13b. Ramp-top landing with open floor hatch (Sec 86<-85, normal.z=+1.0) -> rejected (0)! */
+    rdVector3 hVerts[12] = {{
+        {{-2.99f, -5.35f, 4.025f}}, {{-2.635f, -5.35f, 4.025f}}, {{-2.635f, -5.35f, 4.351f}}, {{-2.99f, -5.35f, 4.351f}},
+        {{-3.87f, -5.94f, 4.000f}}, {{-3.005f, -5.94f, 4.000f}}, {{-3.005f, -5.35f, 4.000f}}, {{-3.87f, -5.35f, 4.000f}},
+        {{-3.87f, -5.94f, 4.000f}}, {{-3.34f, -5.94f, 4.405f}}, {{-3.34f, -5.35f, 4.405f}}, {{-3.87f, -5.35f, 4.000f}},
+    }};
+    int hv0[4] = {{0,1,2,3}}, hv1[4] = {{4,5,6,7}}, hv2[4] = {{8,9,10,11}};
+    SithSurface hSurfs[3] = {{0}};
+    hSurfs[0].pAdjoin = &moveA;
+    hSurfs[0].surfaceInfo.face = (rdFace){{4, hv0, {{0.0f, -1.0f, 0.0f}}}};
+    hSurfs[1].pAdjoin = &moveB;
+    hSurfs[1].surfaceInfo.face = (rdFace){{4, hv1, {{0.0f, 0.0f, 1.0f}}}};
+    hSurfs[2].pAdjoin = NULL; hSurfs[2].flags = SITH_SURFACE_HAS_COLLISION;
+    hSurfs[2].surfaceInfo.face = (rdFace){{4, hv2, {{0.60f, 0.0f, -0.80f}}}};
+    SithSector hatchSec={{0}};
+    hatchSec.id = 86; hatchSec.numSurfaces = 3; hatchSec.surfaces = hSurfs;
+    w.aVertices = hVerts; w.numVertices = 12;
+    assert(Bot_InRecessedRibPocket((rdVector3){{-3.44f, -5.64f, 4.12f}}, &hatchSec, NULL) == 0);
+
+    /* 13c. Arched mouse-hole tunnel (Sec 87: slanted roof facet, zero side recess beyond portal width) -> 0! */
+    rdVector3 aVerts[12] = {{
+        {{-8.57f, -5.755f, 0.14f}}, {{-8.57f, -5.385f, 0.14f}}, {{-8.57f, -5.385f, 0.43f}}, {{-8.57f, -5.755f, 0.43f}},
+        {{-8.20f, -5.755f, 0.14f}}, {{-8.20f, -5.385f, 0.14f}}, {{-8.20f, -5.385f, 0.43f}}, {{-8.20f, -5.755f, 0.43f}},
+        {{-8.57f, -5.755f, 0.28f}}, {{-8.20f, -5.755f, 0.28f}}, {{-8.20f, -5.680f, 0.35f}}, {{-8.57f, -5.680f, 0.35f}},
+    }};
+    SithSurface aSurfs[3] = {{0}};
+    aSurfs[0].pAdjoin = &moveA;
+    aSurfs[0].surfaceInfo.face = (rdFace){{4, hv0, {{1.0f, 0.0f, 0.0f}}}};
+    aSurfs[1].pAdjoin = &moveB;
+    aSurfs[1].surfaceInfo.face = (rdFace){{4, hv1, {{-1.0f, 0.0f, 0.0f}}}};
+    aSurfs[2].pAdjoin = NULL; aSurfs[2].flags = SITH_SURFACE_HAS_COLLISION;
+    aSurfs[2].surfaceInfo.face = (rdFace){{4, hv2, {{0.0f, 0.71f, -0.71f}}}};
+    SithSector archSec={{0}};
+    archSec.id = 87; archSec.numSurfaces = 3; archSec.surfaces = aSurfs;
+    w.aVertices = aVerts; w.numVertices = 12;
+    assert(Bot_InRecessedRibPocket((rdVector3){{-8.38f, -5.66f, 0.26f}}, &archSec, NULL) == 0);
+
+    puts("PASS [13/13] Candidate v160 S-bend chicane, floor-hatch, & arched-tunnel RibPocket exclusion");
 }}
 
 int main(void)
@@ -2258,7 +2349,8 @@ int main(void)
     TestV157CustomModSkinPreservation();
     TestV158FreezerEnduranceAndKillPace();
     TestV159CustomCtfChutesAndModes();
-    puts("ALL v156..v159 MOTS & CTF UNIT TESTS PASSED!");
+    TestV160NarrowPortalAndChicaneNavigation();
+    puts("ALL v156..v160 MOTS & CTF UNIT TESTS PASSED!");
     return 0;
 }}
 """

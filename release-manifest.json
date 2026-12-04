@@ -994,7 +994,7 @@
     },
     "native/build_red_candidate.py": {
       "mode": 420,
-      "sha256": "221fc0dbea10487bf84da1791db4137e7ba2d2267a82d852a14fe17946d65a15"
+      "sha256": "c322f3edd5880a7213cca4ba95028c96b913e39fae0e13bcf99cff4d8f591e81"
     },
     "native/build_red_custom.py": {
       "mode": 420,
@@ -1198,7 +1198,7 @@
     },
     "native/red-candidate-build.json": {
       "mode": 420,
-      "sha256": "bdf62ba3c0186b2ad1599363d325e4d2d3ecae83a67b2612eda7d311a06d7ccd"
+      "sha256": "4b200a6b15f62779e9195a70a8d3b7839acaafe0c1fbb56a9c5ef790533f58f4"
     },
     "native/red-custom-build.json": {
       "mode": 420,
@@ -1394,7 +1394,7 @@
     },
     "native/tests/run_v156_unit_tests.py": {
       "mode": 493,
-      "sha256": "989793ba0895e2835a3a86dde4335660477bc323b035bbaf7ec904c103310fdc"
+      "sha256": "26f644b320977065eb23d5b3a55249cc93d04abeafc07e11ff8bb14fa85ca024"
     },
     "native/tests/saber-match-poses.patch": {
       "mode": 420,
