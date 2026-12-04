@@ -1,11 +1,14 @@
-"""Rebuild the opt-in candidate v160 client on the measured transfer client.
+"""Rebuild the opt-in candidate v161 client on the measured transfer client.
 
 Same pinned chain as native/build_red_custom.py, plus the shallow-wading
 and C3 door-access overlays, the 5 pinned Red transfer/tactics headers copied
 into src/src/AI/, and the consolidated candidate patch at
-native/candidate/candidate-v160.patch (Mysteries of the Sith bot support +
+native/candidate/candidate-v161.patch (Mysteries of the Sith bot support +
 custom CTF vertical floor-chute team entry, keyed CTF door routing, dry shaft
-drop safety, camera/switch trap exclusion & MotS multiplayer tally advance).
+drop safety, camera/switch trap exclusion, narrow-portal/chicane fixes, and
+v161 gun-vs-gun Force-Jump 180 explosive splash kiting, Canyon Oasis balcony
+& Force-Speed ramp pacing, Dark Side mana budgeting, and no-route water/cliff
+stall recovery).
 The frozen receipt is native/red-candidate-build.json; this builder verifies
 against it when present and never overwrites checkout pins.
 """
@@ -26,8 +29,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v160.patch"
-CANDIDATE_SHA = "4f489c3d177068e7b6a1d46bc4a1309b432c5ba9fae03f935b0d3253d7d07cd8"
+CANDIDATE=NATIVE/"candidate/candidate-v161.patch"
+CANDIDATE_SHA = "e5f05d950755f44a44ddd31ac8474f78efbc0a2d73ace7ed9d16e968641c8c82"
 
 
 def _main_extra_includes(roots):
@@ -123,7 +126,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v160: general narrow-portal (0.155..0.36u) centerline anchoring & 0.058u ground-clear parity, S-bend chicane & floor-hatch & arched-tunnel RibPocket exclusion, L-corner start-anchor preservation, cross-sector portal confinement-tabu protection, wall-flush/refused pickup contact cooldown, long-ramp centerline subdivision, and walking-speed molding-catwalk turn clearance (2026-12-03)",
+                    candidate_note="candidate v161: gun-vs-gun Force-Jump 180 explosive splash kiting & wired splashHopUntil (launched ahead of ForceTick/evasion), Force-Jump apex Bot_AirRecoilSafe (2.65u) + Conc primary mid-air preference, Canyon Oasis 2.15u dry-balcony drop clearance & 0.85u Force-Speed ramp skim continuity, Dark Side Speed-first mana budgeting, JK1 short-depth sidestep + 0.22u cliff-clamp fallback, and active no-route underwater swim recovery (2026-12-04)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

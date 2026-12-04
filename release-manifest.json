@@ -54,7 +54,7 @@
     },
     "bin/bots-jkweb/openjkdf2.wasm": {
       "mode": 420,
-      "sha256": "b9aecfac7e5af226e7adcf14b753e5f350ce12e483b0112e6f10619b20b5152f"
+      "sha256": "5c447053f52aa6cd20a120fb03df8d0161d3716f147c01647bdc7fc6410bf3ef"
     },
     "bin/bots-linux-x86_64/jk-bot-client": {
       "mode": 493,
@@ -62,7 +62,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-competitive": {
       "mode": 493,
-      "sha256": "4b283f61cf02338c4f31b6f0b780431c2806f6b2a0e0072b7a1552c2f9384187"
+      "sha256": "39570304e7f19973a5f29c2f303f85d1b12a54d0d22b00d5a0e0104cda58ce26"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -994,7 +994,7 @@
     },
     "native/build_red_candidate.py": {
       "mode": 420,
-      "sha256": "c322f3edd5880a7213cca4ba95028c96b913e39fae0e13bcf99cff4d8f591e81"
+      "sha256": "e5d20f9715dcfc62e077fb1789a7a0e93fb9979f3b8abd4cab77c1ac069e3f7a"
     },
     "native/build_red_custom.py": {
       "mode": 420,
@@ -1202,7 +1202,7 @@
     },
     "native/red-candidate-build.json": {
       "mode": 420,
-      "sha256": "4b200a6b15f62779e9195a70a8d3b7839acaafe0c1fbb56a9c5ef790533f58f4"
+      "sha256": "35c07c57ef889a0b88bdfc8967f4c3c7c3b50283dd259feabd9eed670cdd0b86"
     },
     "native/red-custom-build.json": {
       "mode": 420,
@@ -1398,7 +1398,7 @@
     },
     "native/tests/run_v156_unit_tests.py": {
       "mode": 493,
-      "sha256": "26f644b320977065eb23d5b3a55249cc93d04abeafc07e11ff8bb14fa85ca024"
+      "sha256": "9f2490e39dc3c277af038e5266a8b0b624eb10ceebc2ba93aafb0b4074c36026"
     },
     "native/tests/saber-match-poses.patch": {
       "mode": 420,

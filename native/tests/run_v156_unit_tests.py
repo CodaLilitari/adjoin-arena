@@ -35,16 +35,18 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    default_src = Path("/root/adjoin-mega-runs/v160-src")
+    default_src = Path("/root/adjoin-mega-runs/v161-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v160-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v158-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v157-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v156-src")
-    p = argparse.ArgumentParser(description="Standalone C unit tests for Candidate v156..v158 MotS support")
+    p = argparse.ArgumentParser(description="Standalone C unit tests for Candidate v156..v161 MotS & JK1 support")
     p.add_argument("--source", type=Path, default=default_src,
-                   help="Path to OpenJKDF2 source tree (native v158-src or WASM jkweb-v158-src)")
+                   help="Path to OpenJKDF2 source tree (native v161-src or WASM jkweb-v161-src)")
     return p.parse_args().source.resolve()
 
 
@@ -224,8 +226,8 @@ def check_source_invariants(src_root: Path) -> None:
     assert "inSlideChute" in move_txt and "nextIsDrop" in move_txt, (
         "jkBotNavigate.inc must handle switchback slide-chute drops and narrow-rim safe drop lookahead"
     )
-    assert "Bot_IsLiftThing(self->attachedThing)" in bot_c_txt and "1.95f" in bot_c_txt, (
-        "jkBot.c must guard Bot_DeadEnd while attached to a lift and treat >1.95u dry void drops as lethal"
+    assert "Bot_IsLiftThing(self->attachedThing)" in bot_c_txt and "2.15f" in bot_c_txt, (
+        "jkBot.c must guard Bot_DeadEnd while attached to a lift and treat >2.15u dry void drops as lethal"
     )
     if "jkGuiMultiplayer_WebBotStartup" in gui_txt:
         assert '"JK_BOT_TEAM"' in gui_txt and "JKBM_MODE_CTF" in gui_txt and "JKBM_MODE_NF_CTF" in gui_txt, (
@@ -247,6 +249,20 @@ def check_source_invariants(src_root: Path) -> None:
         assert sym in nav_txt, f"jkBotNavigation.inc missing v160 symbol {sym}"
     for sym in ("isPortalExit", "secMaxPerp", "touchedIdx"):
         assert sym in bot_c_txt, f"jkBot.c missing v160 symbol {sym}"
+
+    # v161 gun-vs-gun Force-Jump 180 explosive splash kiting, splashHopUntil wiring,
+    # apex Bot_AirRecoilSafe (2.65u), Force-Speed ramp continuity & Dark Side mana budget,
+    # and no-route underwater / cliff-clamp stall recovery
+    cbt_txt = (ai_dir / "jkBotCombat.inc").read_text()
+    assert "splashHopUntil" in bot_c_txt and "kiteCharging" in bot_c_txt and "0.85f" in bot_c_txt, (
+        "jkBot.c missing v161 splashHopUntil / gun-vs-gun kite / Force-Speed ramp skim invariants"
+    )
+    assert "maxSafeDrop=activeTrick ? 2.65f : 1.75f" in cbt_txt and "0.22f,0,0.38f" in cbt_txt, (
+        "jkBotCombat.inc missing v161 apex Bot_AirRecoilSafe (2.65u) or 0.22u cliff-clamp fallback"
+    )
+    assert "if (!onSurf) bot.keys[INPUT_FUNC_JUMP]=1;" in move_txt and "haveSwim" in move_txt, (
+        "jkBotNavigate.inc missing v161 active no-route underwater swim recovery"
+    )
 
 
 def build_and_run(src_root: Path) -> None:
@@ -287,6 +303,12 @@ def build_and_run(src_root: Path) -> None:
         extract_fn(force_txt, "static int Bot_ForceReady("),
         extract_fn(force_txt, "static int Bot_RequestForce("),
         *force_ctrl_fns,
+    ])
+
+    extracted_v161 = "\n\n".join([
+        extract_fn(bot_txt, "static int Bot_ShouldSaberKite("),
+        extract_fn(cbt_txt, "static int Bot_AirRecoilSafe("),
+        extract_fn(cbt_txt, "static int Bot_ClampCombatMoveAgainstCliff("),
     ])
 
     harness = f"""
@@ -622,6 +644,10 @@ enum {{
 }};
 
 typedef struct BotNode {{ rdVector3 pos; SithSector *sector; int item; flex_t avoidUntil; }} BotNode;
+typedef struct BotRunJump {{ int dive, from, to; }} BotRunJump;
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 #ifndef BOT_AF_SABER_AUTOBLOCK
 #define BOT_AF_SABER_AUTOBLOCK 0x2000u
 #endif
@@ -659,6 +685,8 @@ static struct {{
     int forceJumpTap, forceJumpTrade;
     flex_t nextForce, forceStart, forceUntil, forceThreatUntil, grippedUntil, nextGripLog;
     flex_t hurtUntil, dodgeBy, reactionUntil;
+    flex_t kiteAirUntil, splashHopUntil, strafeUntil;
+    int strafeSide;
     int gripSuperHold;
     flex_t gripHoldStart, gripSuperNext;
     int pullItem, pullPhase, pullItemLast, pullCheckSlot, forceDmgCheckSlot, blindCheckSlot, throwCheckSlot;
@@ -688,6 +716,8 @@ static struct {{
     int minePhase, thermalPhase, breakPhase;
     flex_t waterExitUntil, jumpUntil, combatJumpUntil;
     int forceJumpPending, runPhase, runHeld;
+    int runActive, runCount, jumpFrom, jumpTo;
+    BotRunJump runEdges[4];
 }} nav;
 
 static inline flex_t Bot_Min(flex_t a, flex_t b) {{ return a < b ? a : b; }}
@@ -745,7 +775,12 @@ static int Bot_HasWeapon(SithThing *self, int weapon)
 static int Bot_WeaponFromModel(const rdModel3 *m)
 {{
     if (!m) return -1;
-    return Main_bMotsCompat ? Bot_MotsWeaponFromModel(m->filename) : -1;
+    if (Main_bMotsCompat) return Bot_MotsWeaponFromModel(m->filename);
+    if (strstr(m->filename, "sab")) return SITHBIN_LIGHTSABER;
+    if (strstr(m->filename, "con")) return SITHBIN_CONCUSSION_RIFLE;
+    if (strstr(m->filename, "rep")) return SITHBIN_REPEATER;
+    if (strstr(m->filename, "bry")) return SITHBIN_BRYAR_PISTOL;
+    return -1;
 }}
 
 static inline int Bot_PeacefulPlayer(const SithThing *t) {{ (void)t; return 0; }}
@@ -767,8 +802,20 @@ static inline int Bot_Clear(SithThing *ig, SithSector *s, rdVector3 a, rdVector3
     if (fabsf(r - 0.08f) < 0.005f && d > stubConeMaxDist) return 0;
     return d <= stubClearMaxDist;
 }}
+static flex_t stubFloorZ = 0.0f;
+static SithSector *stubFloorSec = NULL;
+static int stubFloorHit = 1;
+static flex_t stubCliffSafeMaxProbe = 1e6f;
+static int stubSafeDirOk = 1;
 static inline int Bot_Floor(rdVector3 p, SithSector *s, flex_t d, rdVector3 *out, SithSector **os)
-{{ (void)d; *out = (rdVector3){{p.x, p.y, 0.0f}}; *os = s; return 1; }}
+{{ (void)d; if (!stubFloorHit) return 0; *out = (rdVector3){{p.x, p.y, stubFloorZ}}; *os = stubFloorSec ? stubFloorSec : s; return 1; }}
+static inline int Bot_UnplannedCliffOrWaterDropEx(SithThing *s, rdVector3 pos, SithSector *sec, rdVector3 dir, flex_t dist, int allowW, flex_t maxDrop)
+{{ (void)s; (void)pos; (void)sec; (void)dir; (void)allowW; (void)maxDrop; return dist > stubCliffSafeMaxProbe; }}
+static inline int Bot_SafeDirection(SithThing *s, rdVector3 dir, int allowW, flex_t dist, rdVector3 *blk)
+{{ (void)s; (void)dir; (void)allowW; (void)dist; if (blk) *blk = (rdVector3){{0,0,0}}; return stubSafeDirOk; }}
+static inline int Bot_ActuallyOnWaterSurface(const SithThing *s)
+{{ return s && s->sector && (s->sector->flags & SITH_SECTOR_UNDERWATER) != 0; }}
+static inline flex_t Bot_Unit(void) {{ return 0.5f; }}
 static inline int Bot_SplashPointSafe(SithThing *self, rdVector3 pt, flex_t blast, flex_t r, flex_t fl, flex_t mr)
 {{ (void)r; (void)fl; (void)mr; return Bot_Distance(self->position, pt) > blast + 0.25f; }}
 static inline int Bot_FindSurfaceSplash(SithThing *s, rdVector3 l, SithSector *sec, flex_t bl, flex_t r, flex_t fl, flex_t mr, rdVector3 *o, flex_t *od)
@@ -885,6 +932,8 @@ static inline flex_t Bot_ItemValue(SithThing *self, int itemIdx)
 
 #include "jkBotMots.inc"
 
+{extracted_v161}
+
 static void CallForceControl(SithThing *self, SithThing *target, flex_t err)
 {{
     Bot_ForceTick(self, target, err);
@@ -913,6 +962,11 @@ static void ResetHarness(SithWorld *w, SithSector *sec, SithThing *things, int n
     stubLethalDrop = 0;
     stubClearMaxDist = 1e6f;
     stubConeMaxDist = 1e6f;
+    stubFloorZ = 0.0f;
+    stubFloorSec = NULL;
+    stubFloorHit = 1;
+    stubCliffSafeMaxProbe = 1e6f;
+    stubSafeDirOk = 1;
 
     memset(&tplConcBlast2, 0, sizeof(tplConcBlast2));
     tplConcBlast2.type = SITH_THING_WEAPON;
@@ -2332,7 +2386,101 @@ static void TestV160NarrowPortalAndChicaneNavigation(void)
     w.aVertices = aVerts; w.numVertices = 12;
     assert(Bot_InRecessedRibPocket((rdVector3){{-8.38f, -5.66f, 0.26f}}, &archSec, NULL) == 0);
 
-    puts("PASS [13/13] Candidate v160 S-bend chicane, floor-hatch, & arched-tunnel RibPocket exclusion");
+    puts("PASS [13/14] Candidate v160 S-bend chicane, floor-hatch, & arched-tunnel RibPocket exclusion");
+}}
+
+/* ------------------------------------------------------------------------- */
+/* Suite 14: Candidate v161 Explosive Kite, Apex Recoil Safety & Cliff Clamp */
+/* ------------------------------------------------------------------------- */
+static void TestV161ExplosiveKiteSpeedAndStallFixes(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4], self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+    bot.elite = 1;
+    bot.sabersOnly = 0;
+    bot.forceEnabled = 1;
+    bot.now = 30.0f;
+    GiveItem(&self, SITHBIN_CONCUSSION_RIFLE, 1.0f);
+    GiveItem(&self, SITHBIN_F_JUMP, 4.0f);
+
+    /* 14a. Bot_ShouldSaberKite: gun-vs-gun explosive kite returns 2 when pressured in 1.15..3.40u */
+    rdModel3 concMod = {{"concv.3do"}}, bryMod = {{"bryv.3do"}}, sabMod = {{"sabv.3do"}};
+    enemy.playerInfo = &ep;
+    ep.rd_thing.model3 = &concMod;
+    enemy.position = (rdVector3){{0.0f, 2.20f, 0.0f}};
+    self.position = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 2.20f) == 2);
+
+    /* Out of range (too close <1.15u or too far >3.40u) -> 0 */
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 0.90f) == 0);
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 3.55f) == 0);
+
+    /* NF (forceEnabled==0) -> gun-vs-gun kite disabled (0), saber kite still allowed (1)! */
+    bot.forceEnabled = 0;
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 2.20f) == 0);
+    ep.rd_thing.model3 = &sabMod;
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 1.80f) == 1);
+
+    /* Unpressured Bryar opponent at full HP, not closing -> 0; hurtUntil or <85 HP -> 2! */
+    bot.forceEnabled = 1;
+    ep.rd_thing.model3 = &bryMod;
+    self.actorParams.health = 100.0f;
+    enemy.physicsParams.vel = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    bot.hurtUntil = 0.0f;
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 2.20f) == 0);
+    bot.hurtUntil = 31.0f;
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 2.20f) == 2);
+    bot.hurtUntil = 0.0f;
+    self.actorParams.health = 75.0f;
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 2.20f) == 2);
+
+    /* 14b. Bot_AirRecoilSafe: allows 2.40u Force-Jump apex during active kiteAirUntil / splashHopUntil,
+            blocks 2.40u outside active tricks (>1.75u), blocks >2.65u, and blocks FALLDEATH / UNDERWATER */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+    bot.now = 40.0f;
+    self.position = (rdVector3){{0.0f, 0.0f, 2.40f}};
+    self.orient.lvec = (rdVector3){{0.0f, 1.0f, 0.0f}};
+    stubFloorZ = 0.0f;
+    /* Inactive trick at 2.40u > 1.75u -> blocked */
+    assert(Bot_AirRecoilSafe(&self) == 0);
+    /* Active kiteAirUntil at 2.40u <= 2.65u -> allowed! */
+    bot.kiteAirUntil = 41.2f;
+    assert(Bot_AirRecoilSafe(&self) == 1);
+    /* Active splashHopUntil at 2.40u <= 2.65u -> allowed! */
+    bot.kiteAirUntil = 0.0f;
+    bot.splashHopUntil = 41.2f;
+    assert(Bot_AirRecoilSafe(&self) == 1);
+    /* Excess height 2.80u > 2.65u even during trick -> blocked! */
+    self.position.z = 2.80f;
+    assert(Bot_AirRecoilSafe(&self) == 0);
+    /* Underwater or FALLDEATH floor beneath during trick -> ALWAYS blocked! */
+    self.position.z = 1.20f;
+    SithSector wetSec = {{0}}, pitSec = {{0}};
+    wetSec.flags = SITH_SECTOR_UNDERWATER;
+    pitSec.flags = SITH_SECTOR_FALLDEATH;
+    stubFloorSec = &wetSec;
+    assert(Bot_AirRecoilSafe(&self) == 0);
+    stubFloorSec = &pitSec;
+    assert(Bot_AirRecoilSafe(&self) == 0);
+    stubFloorSec = NULL;
+
+    /* 14c. Bot_ClampCombatMoveAgainstCliff: falls back to short-depth 0.22u radial safe direction
+            instead of returning {0,0,0} when all 0.42u probes trip a ledge/rim */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    stubCliffSafeMaxProbe = 0.30f; /* 0.42u fails, 0.22u succeeds! */
+    stubLethalDrop = 0;
+    stubSafeDirOk = 1;
+    rdVector3 moveOut = {{0, 0, 0}};
+    assert(Bot_ClampCombatMoveAgainstCliff(&self, (rdVector3){{0.0f, 1.0f, 0.0f}}, 0.5f, 1.0f, &moveOut) == 1);
+    assert(Bot_Horizontal(moveOut) > 0.5f);
+    /* If even short 0.22u probes hit a lethal drop -> properly returns 0 / {0,0,0} */
+    stubLethalDrop = 1;
+    assert(Bot_ClampCombatMoveAgainstCliff(&self, (rdVector3){{0.0f, 1.0f, 0.0f}}, 0.5f, 1.0f, &moveOut) == 0);
+    assert(Bot_Horizontal(moveOut) == 0.0f);
+
+    puts("PASS [14/14] Candidate v161 gun-vs-gun explosive kite, 2.65u apex Bot_AirRecoilSafe & 0.22u cliff-clamp fallback");
 }}
 
 int main(void)
@@ -2350,7 +2498,8 @@ int main(void)
     TestV158FreezerEnduranceAndKillPace();
     TestV159CustomCtfChutesAndModes();
     TestV160NarrowPortalAndChicaneNavigation();
-    puts("ALL v156..v160 MOTS & CTF UNIT TESTS PASSED!");
+    TestV161ExplosiveKiteSpeedAndStallFixes();
+    puts("ALL v156..v161 MOTS, CTF & JK1 UNIT TESTS PASSED!");
     return 0;
 }}
 """
