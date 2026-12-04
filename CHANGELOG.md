@@ -1,5 +1,10 @@
 # Changes
 
+## 0.7.2 — Candidate v162 Force Lightning Range & Mid-Hold Cancel
+
+- Promote **Candidate v162** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
+- Enforce stock JK1 Force Lightning's exact `1.50` JKU engine raycast range (`+force_lightning` `weaponParams.range = 1.500000` in `sithWeapon.c`): add `SITHBIN_F_LIGHTNING` (`1.50` JKU) to `Bot_ForceRange`, tighten `Bot_ForceTick`'s Lightning cast gate from `4.50` JKU to `<= 1.45` JKU, align `closeForGrip` yield to Grip's real `0.98` JKU reach, and release the Force Lightning key immediately mid-hold if the target leaves `1.50` JKU, breaks LOS, or activates Absorb.
+
 ## 0.7.1 — Candidate v161 Explosive Splash Kiting, Force-Speed Pacing & Stall Fixes
 
 - Promote **Candidate v161** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
