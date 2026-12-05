@@ -35,7 +35,9 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    default_src = Path("/root/adjoin-mega-runs/v162-src")
+    default_src = Path("/root/adjoin-mega-runs/v163-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v162-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v161-src")
     if not default_src.exists():
@@ -664,7 +666,7 @@ typedef struct BotGunShot {{
 typedef struct BotPeer {{
     flex_t seen, blindUntil, absorbUntil, protectUntil, gripUntil, forceCastUntil, lastForceHitAt, gripLastHp;
     uint32_t pullThingIdx;
-    int pullWeapon, pullPendingWeapon, gripNoDmgHits;
+    int pullWeapon, pullPendingWeapon, gripNoDmgHits, knownBlinder;
     flex_t pullRetryAt;
 }} BotPeer;
 
@@ -860,7 +862,13 @@ static inline flex_t Bot_Aim(SithThing *self, rdVector3 target, int pitch)
 static inline int Bot_EnemyBlindImmune(const SithThing *t)
 {{ return t && (sithInventory_IsInventoryActivated((SithThing *)t, SITHBIN_F_SEEING) || (t->actorParams.flags & SITH_AF_BLIND)); }}
 static inline int Bot_EnemyAbsorbing(const SithThing *t)
-{{ return t && sithInventory_IsInventoryActivated((SithThing *)t, SITHBIN_F_ABSORB); }}
+{{
+    if (!t) return 0;
+    int slot = Bot_PlayerSlot(t);
+    BotPeer *p = slot >= 0 ? Bot_Peer(slot) : NULL;
+    if (p && p->absorbUntil > bot.now) return 1;
+    return sithInventory_IsInventoryActivated((SithThing *)t, SITHBIN_F_ABSORB);
+}}
 static inline int Bot_EnemyProtected(const SithThing *t)
 {{ return t && sithInventory_IsInventoryActivated((SithThing *)t, SITHBIN_F_PROTECTION); }}
 static inline int Bot_NearLethalDropDir(SithThing *t, rdVector3 pos, SithSector *sec, rdVector3 dir, flex_t dist)
@@ -888,7 +896,15 @@ static inline int Bot_GripMarkerMatches(void) {{ return 1; }}
 static inline int Bot_GripIdentityMatches(int slot) {{ (void)slot; return 1; }}
 static inline flex_t Bot_MeasureCeilingClearance(SithThing *s, rdVector3 v, rdVector3 *n) {{ (void)s; (void)v; *n=(rdVector3){{0,0,-1}}; return 2.0f; }}
 static inline flex_t Bot_SafeMaxForceJumpHold(SithThing *s, flex_t h, rdVector3 n, int p) {{ (void)s; (void)h; (void)n; (void)p; return 1.0f; }}
-static inline int Bot_PullWeapon(const SithThing *t) {{ return t ? (Main_bMotsCompat ? JKBM_CONC : SITHBIN_CONCUSSION_RIFLE) : 0; }}
+static inline int Bot_PullWeapon(const SithThing *t)
+{{
+    if (!t) return 0;
+    if (!Main_bMotsCompat && t->playerInfo && t->playerInfo->rd_thing.model3) {{
+        int w = Bot_WeaponFromModel(t->playerInfo->rd_thing.model3);
+        return (w > SITHBIN_FISTS && w < SITHBIN_LIGHTSABER) ? w : 0;
+    }}
+    return Main_bMotsCompat ? JKBM_CONC : SITHBIN_CONCUSSION_RIFLE;
+}}
 static inline int Bot_ItemPullTick(SithThing *s, SithThing *t) {{ (void)s; (void)t; return 0; }}
 static inline void Bot_TryItemPull(SithThing *s, int l) {{ (void)s; (void)l; }}
 static inline int Bot_NeedsSeeing(SithThing *s) {{ (void)s; return 0; }}
@@ -2516,7 +2532,105 @@ static void TestV161ExplosiveKiteSpeedAndStallFixes(void)
     CallForceControl(&self, &enemy, 1.0f);
     assert(bot.forceBin == -1);
 
-    puts("PASS [14/14] Candidate v161/v162 explosive kite, 2.65u apex Bot_AirRecoilSafe, 0.22u cliff clamp & 1.50u Lightning range");
+    /* 14e. Candidate v163 Dark Side combat rules:
+            (1) Lightning restricted to no-strong-gun or <=45 HP finishers
+            (2) Pull disarm BEFORE Grip when enemy has strong gun (Conc/Rail/Repeater)
+            (3) Never Pull/Lightning/Destruction vs Absorb + mid-hold Pull cancel
+            (4) Tightened Destruction (<=5.0u vs strafer, <=6.8u vs slow, <=4 deg aim)
+            (5) Proactive Seeing ONLY when directly engaging an observed knownBlinder */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+    bot.elite = 1; bot.forceEnabled = 1; bot.competitiveForce = 1; bot.now = 60.0f;
+    self.attach_flags = SITH_ATTACH_SURFACE; enemy.attach_flags = SITH_ATTACH_SURFACE;
+    self.actorParams.health = 100.0f; enemy.actorParams.health = 100.0f;
+    enemy.playerInfo = &ep;
+    GiveItem(&self, SITHBIN_F_LIGHTNING, 4.0f);
+    GiveItem(&self, SITHBIN_F_DESTRUCTION, 4.0f);
+    GiveItem(&self, SITHBIN_F_GRIP, 4.0f);
+    GiveItem(&self, SITHBIN_F_PULL, 4.0f);
+    GiveItem(&self, SITHBIN_F_SEEING, 4.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 300.0f);
+    GiveItem(&self, SITHBIN_CONCUSSION_RIFLE, 1.0f);
+    self.actorParams.pPlayer->curWeaponID = SITHBIN_CONCUSSION_RIFLE;
+
+    /* (5) Unknown blinder at 3.0u -> must NOT waste mana on proactive Seeing */
+    rdModel3 bryG = {{"bryg.3do"}}, concG = {{"cong.3do"}};
+    ep.rd_thing.model3 = &bryG;
+    enemy.position = (rdVector3){{0.0f, 3.00f, 0.0f}};
+    bot.peers[1].knownBlinder = 0;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_SEEING);
+    /* Known blinder at 3.0u -> casts proactive Seeing! */
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    bot.peers[1].knownBlinder = 1;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_SEEING);
+    /* Reset Seeing active so remaining checks test offensive powers */
+    bot.forceBin = -1; bot.nextForce = 0.0f; bot.peers[1].knownBlinder = 0;
+
+    /* (1) Holding strong gun (Conc) at 1.20u vs 100 HP enemy -> NO Lightning! */
+    ep.rd_thing.model3 = &bryG;
+    enemy.position = (rdVector3){{0.0f, 1.20f, 0.0f}};
+    enemy.actorParams.health = 100.0f;
+    GiveItem(&self, SITHBIN_F_PULL, 0.0f); /* isolate Lightning vs strongGun */
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_LIGHTNING);
+    /* Same setup vs <=45 HP finisher -> casts Lightning! */
+    enemy.actorParams.health = 40.0f;
+    bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_LIGHTNING);
+    /* With Absorb up -> NO Lightning even on finisher! */
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    bot.peers[1].absorbUntil = 75.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_LIGHTNING);
+    bot.peers[1].absorbUntil = 0.0f;
+
+    /* (2) & (3) Pull disarm BEFORE Grip when enemy has Conc at 0.85u; blocked vs Absorb & mid-hold cancel */
+    GiveItem(&self, SITHBIN_F_PULL, 4.0f);
+    enemy.actorParams.health = 100.0f;
+    enemy.position = (rdVector3){{0.0f, 0.85f, 0.0f}};
+    ep.rd_thing.model3 = &concG;
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_PULL);
+    /* Mid-hold Absorb pops -> Pull cancels immediately! */
+    self.actorParams.pPlayer->curPower = SITHBIN_F_PULL;
+    bot.peers[1].absorbUntil = 75.0f;
+    bot.now = 60.10f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceCancel == 1);
+    /* New Pull request while Absorb active -> refused! */
+    bot.forceBin = -1; bot.forceCancel = 0; bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_PULL && bot.forceBin != SITHBIN_F_GRIP);
+    bot.peers[1].absorbUntil = 0.0f;
+    /* Enemy with Bryar (non-strong gun) at 0.85u -> Grip fires before Pull! */
+    ep.rd_thing.model3 = &bryG;
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_GRIP);
+
+    /* (4) Tightened Destruction: blocked at 6.0u vs fast strafer, allowed at 6.0u vs slow/grounded,
+           allowed at 4.5u vs strafer, blocked vs Absorb! */
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    enemy.position = (rdVector3){{0.0f, 6.00f, 0.0f}};
+    enemy.physicsParams.vel = (rdVector3){{1.40f, 0.0f, 0.0f}}; /* fast sideways strafe */
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_DESTRUCTION);
+    enemy.physicsParams.vel = (rdVector3){{0.0f, 0.0f, 0.0f}}; /* grounded slow target */
+    bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin == SITHBIN_F_DESTRUCTION);
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    enemy.position = (rdVector3){{0.0f, 4.50f, 0.0f}};
+    enemy.physicsParams.vel = (rdVector3){{1.40f, 0.0f, 0.0f}};
+    bot.peers[1].absorbUntil = 75.0f;
+    CallForceControl(&self, &enemy, 1.0f);
+    assert(bot.forceBin != SITHBIN_F_DESTRUCTION);
+
+    puts("PASS [14/14] Candidate v161..v163 explosive kite, 1.50u Lightning, Pull>Grip, Absorb guards, Destruction & knownBlinder Seeing");
 }}
 
 int main(void)

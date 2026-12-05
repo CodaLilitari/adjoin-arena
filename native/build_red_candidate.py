@@ -29,8 +29,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v162.patch"
-CANDIDATE_SHA = "09a11fb9e4bb307d05e039f1093e07f28381fad29d2140e368d9608f0de9068c"
+CANDIDATE=NATIVE/"candidate/candidate-v163.patch"
+CANDIDATE_SHA = "4d8fd1d17f898ef87c39bbb64b522404c08fd229921b445acb273e881e6a44ae"
 
 
 def _main_extra_includes(roots):
@@ -126,7 +126,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v162: Candidate v161 plus exact retail 1.50 JKU Force Lightning range in Bot_ForceRange, <=1.45 JKU cast gate, real 0.98 JKU Grip-yield check, and immediate mid-hold Lightning release when target leaves 1.50 JKU / LOS / activates Absorb (2026-12-04)",
+                    candidate_note="candidate v163: restrict Force Lightning to no-strong-gun or <=45 HP finishers, Pull-disarm before Grip vs strong guns, hard Absorb block + mid-hold Pull cancel + refused-Pull Absorb detection, lateral-velocity-gated Destruction (<=5.0u strafing / <=6.8u slow, <=4 deg aim), and observed knownBlinder-only proactive Force Seeing (2026-12-04)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

@@ -6,7 +6,7 @@
   "base_patch_sha256": "6950c859f9e82aca8285daac011e1b72cb2a57644f01d2a465987312100ac52d",
   "archive_sha256": "ca63beaa5c3a283639950be045df0d5ffa5a2fb39cc259db479c3deee4a4a123",
   "base_binary_sha256": "862e566209dae8fab218243a47455b5a5616bf98fb8d1f09fa65969f9c8519aa",
-  "binary_sha256": "356ff69e87a359444cdc29b70d7c6236abadbb178012b20c821e91a233aeeb79",
+  "binary_sha256": "58ab14128e83d50b0466b864f4a28102ab100ed007f19614810363873bcd9cd7",
   "gns_sha256": "8246a869b1d72115ecc849309629aa1abbce0bf1a0f23cc70deaded98d82d8e9",
   "policy_patch_sha256": "fc145360f65c45ee2d937db7dcacc11c7daa23f631bb32f2d93a1aebaee9b73a",
   "policy_source_sha256": "b6a4277bed85ac1ad3aeb54b4d1ebdcdfb5013c14f34d7d69d4c6a8da407b098",
@@ -51,7 +51,7 @@
     "-Werror=implicit-function-declaration"
   ],
   "rebuilt_objects": {
-    "AI/jkBot": "24810fbce4c6bc47ea24920591c7dcf4c90315276f847f2b4a15681f918ae99a",
+    "AI/jkBot": "d1aa133fa0b20990c5afef44477b8026cb2446ae9160480c16833eb559918090",
     "AI/jkBotPersona": "ce1500cfd532976d6a4761018474dd6d583b3a91089292c3b98e69603dd23a80",
     "Devices/sithControl": "5e66f96e086f38da20b8d608ea87e832dc1404d3bd6dca2fbd2f1cbf7c4774a7",
     "Gui/jkGUIMultiplayer": "9e57796c353c9ac2e4cc33bdaa9af375c66f33d6a6100d278acbffd9531fc44c",
@@ -59,17 +59,17 @@
     "Main/jkMain": "f709be4c6cbbc080d893e7bf85fa51bd50d4a954acd8f1513b875032a2ee3971"
   },
   "dependencies": {
-    "src/AI/jkBot.c": "f2f2e6aa15472c1686b91e0a8f7cd455461391885c3ff61e0a89891bf7dffa2c",
+    "src/AI/jkBot.c": "ed384a788008eca2508f616141b7931f5fbad7237c9bb464fa5f059d696dc538",
     "src/AI/jkBot.h": "49d0478d709b532ef10fd0bc6721d0474a3df45c674f45d244f0c5c907c00bf4",
-    "src/AI/jkBotBehavior.h": "410562f7637096534d405510ccb9bafa578805e40bb8a34a862867278f3e36f8",
-    "src/AI/jkBotBehavior.inc": "fda64b60f6a91ef1654ba676a629ce31834d75fabb534b0f510fb8dc3b7ee5cd",
+    "src/AI/jkBotBehavior.h": "7849db83345b264522aadbb6375957de1abfcf5acbfb83aacdd432203958ae4a",
+    "src/AI/jkBotBehavior.inc": "2a26349447b91f5fdc5d2e8d9340ed2207b079de4e3afa66e031ab39ab89bb68",
     "src/AI/jkBotBrain.inc": "46fa1ba396f5f7952cf44faa2d697afbeb24cfe7102a84886b572ef042414ea9",
     "src/AI/jkBotBrainModel.h": "bcdde813d1c7c4dafce0ead106b269d30fe767cc3ea5cdd3ccc56772769281ec",
     "src/AI/jkBotC3Door.h": "7ea2203107941d713883da63c047e85b7dc32ebb273e48cb4eaa702f8c56ffd6",
     "src/AI/jkBotCombat.inc": "fd26c5d3f2837b46872d3b2996f05f684ab32d5a1c5af882ebb615b7a3bf9af1",
     "src/AI/jkBotCompanion.inc": "786289a538c311daec06844771ee2b9bc43e776badc03185de13fa10d1516c79",
-    "src/AI/jkBotForce.inc": "a1d336fe53fe1579db31431296bfb60fb7bc61ab195b3b4dd8347233aa134f8c",
-    "src/AI/jkBotHearing.inc": "fae44514224c390de3530723d735c8d65221df4352634f4e46237f862028d83e",
+    "src/AI/jkBotForce.inc": "014087240205e797c1b84a18290ad2c2857454db9a4a1983b861c255f512ed39",
+    "src/AI/jkBotHearing.inc": "6384c10f9d20135cc71576e8bf91d796d48d8e7a470060e86494f0d700244296",
     "src/AI/jkBotLoadout.h": "8851fbea5129a9d850b172d50526d04b570cc1cc26a6cd3d293e47110719bf46",
     "src/AI/jkBotMots.h": "b0348b3d6a642f1f3bb0a4c5939513a683bffbeb333077b5641e1c1ccde87073",
     "src/AI/jkBotMots.inc": "38a135915da32c98e2623283c6fd05955deaaca95c62a9a05f81a186c4d662b4",
@@ -256,13 +256,13 @@
   "transfer_binary_sha256": "d48abd9b8d7e01facacfe8cc47ed27d1a6768b8122a6c9bbcefed17a8dc8196d",
   "custom_patch_sha256": "b2405f6d4887201225d53acc07cd87eaf3fdb4e8aba8d54fc0c2fbfe81100163",
   "custom_source_sha256": "62adcb460f8eb296f085af119f9417f67a0c5d882bbfd565da04b2a37300f4c4",
-  "custom_builder_sha256": "cf900c1bc23068ef8e86984d105005bd6dcab772533c2ce99c3bf3c24d3144af",
+  "custom_builder_sha256": "88670e58ccbcbf31071bfc0c263cabc91780fba02c1d33e5e537ac9d3347a280",
   "wading_patch_sha256": "5712e415aa58b162e008e30e5ae30ddca98d345b2dc9eac2a1759f45b9ccec55",
   "c3door_patch_sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d",
-  "candidate_patch_sha256": "09a11fb9e4bb307d05e039f1093e07f28381fad29d2140e368d9608f0de9068c",
+  "candidate_patch_sha256": "4d8fd1d17f898ef87c39bbb64b522404c08fd229921b445acb273e881e6a44ae",
   "tactics_v2_source_sha256": "6681691fafad4b22da0675ec151a60fcbe534ffba4ce991f990ea116e7a9f088",
   "candidate_final_shas": {
-    "jkBot.c": "f2f2e6aa15472c1686b91e0a8f7cd455461391885c3ff61e0a89891bf7dffa2c",
+    "jkBot.c": "ed384a788008eca2508f616141b7931f5fbad7237c9bb464fa5f059d696dc538",
     "jkBotMots.h": "b0348b3d6a642f1f3bb0a4c5939513a683bffbeb333077b5641e1c1ccde87073",
     "jkBotMots.inc": "38a135915da32c98e2623283c6fd05955deaaca95c62a9a05f81a186c4d662b4",
     "jkBotCombat.inc": "fd26c5d3f2837b46872d3b2996f05f684ab32d5a1c5af882ebb615b7a3bf9af1",
@@ -273,5 +273,5 @@
     "jkBotRunJump.inc": "121605a4c263dda9f1b41c7435e3b16fbd8b516d56cdb773fbed6eab0481dd49",
     "jkBotRouteHints.inc": "4d6cd20aad88fff32eb0df0e5a46f3ae212797d29cf90c3c82d1163342a21399"
   },
-  "candidate_note": "candidate v162: Candidate v161 plus exact retail 1.50 JKU Force Lightning range in Bot_ForceRange, <=1.45 JKU cast gate, real 0.98 JKU Grip-yield check, and immediate mid-hold Lightning release when target leaves 1.50 JKU / LOS / activates Absorb (2026-12-04)"
+  "candidate_note": "candidate v163: restrict Force Lightning to no-strong-gun or <=45 HP finishers, Pull-disarm before Grip vs strong guns, hard Absorb block + mid-hold Pull cancel + refused-Pull Absorb detection, lateral-velocity-gated Destruction (<=5.0u strafing / <=6.8u slow, <=4 deg aim), and observed knownBlinder-only proactive Force Seeing (2026-12-04)"
 }
