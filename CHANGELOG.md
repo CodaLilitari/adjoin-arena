@@ -1,5 +1,13 @@
 # Changes
 
+## 0.7.3 — Candidate v163 Dark Side Force Economy, Absorb Guards & Blinder-Aware Seeing
+
+- Promote **Candidate v163** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
+- Restrict **Force Lightning** to unarmed/weak-weapon engagements (without Concussion/Rail/Repeater, `0.40s` hold) or `<= 45 HP` low-health finishers (`0.36s` hold), never casting against an Absorbing opponent.
+- Prioritize **Force Pull disarm** ahead of Grip and Destruction when the opponent holds a strong gun (Concussion/Rail/Repeater or MotS heavy guns) and is not Absorbing, while blocking Pull against Absorb (including mid-hold `SITHBIN_F_PULL` cancel, refused-JK1-Pull Absorb detection, `ForceAbsorb02.wav` `16s` tracking, and dead/respawn Absorb clear).
+- Tighten **Force Destruction** aim and range gates (never cast into Absorb, `aimError <= 4.0°`, `<= 5.0` JKU against active strafers, `<= 6.8` JKU against slowed/grounded targets with lateral speed `< 0.45`).
+- Make proactive **Force Seeing** strictly blinder-aware via per-player `knownBlinder` tracking (retained across respawns for the same `playerNetId`, set only from observing `ForceBlind01.wav` or getting blinded while facing that opponent, and cast proactively only when directly engaging a known blinder within `5.5` JKU with LOS and `>= 140` mana or Dark Surge).
+
 ## 0.7.2 — Candidate v162 Force Lightning Range & Mid-Hold Cancel
 
 - Promote **Candidate v162** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).
