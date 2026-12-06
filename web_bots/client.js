@@ -164,6 +164,7 @@
     const net = mod && mod.jkNet;
     if (!net) return;
     try { net.session = false; net.entry = ""; net.seat = null; } catch (_) {}
+    try { if (typeof net.endSeat === "function") net.endSeat(); } catch (_) {}
     try { if (typeof net.feedAskCancel === "function") net.feedAskCancel(); } catch (_) {}
     try { if (typeof net.feedStop === "function") net.feedStop("engine stopped"); } catch (_) {}
     try { if (net.ws && net.state === 1 && typeof net.ws.send === "function") net.ws.send("leave"); } catch (_) {}
@@ -304,7 +305,7 @@
         onAbort:reason => disconnectDeadNet(reason),
         preRun:[() => {
           const fs = mod.FS;
-          for (const path of ["/jk1/player","/jk1/persist","/mots/player","/mots/persist"]) fs.mkdirTree(path);
+          for (const path of ["/jk1/player","/jk1/controls","/jk1/persist","/mots/player","/mots/controls","/mots/persist"]) fs.mkdirTree(path);
           if (boot.prior) fs.writeFile(root+"/persist/geometry.weights",new TextEncoder().encode(boot.prior[0]));
           mod.jkSavesMounted = true;
           const modPrefix = root + "/jkmods/";

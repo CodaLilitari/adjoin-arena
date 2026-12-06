@@ -1,5 +1,16 @@
 # Changes
 
+## Unreleased — Upstream Engine Sync: JKWeb `2bc6a33b` (Kit 265) & OpenJKDF2 `b724b7f5`
+
+- **JKWeb WASM bot engine (`web_bots/` → `tristamus/OpenJKDF2:web-mp` `2bc6a33b09a26da2d73bfbe3bde3cb8bf7b5ea36`, kit 265)**:
+  - Rebase `web_bots` base & Candidate v164/SBX WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}` + `web_bots/engine-relink.tar.gz`) onto exact live `jediknight.zone` kit 265 HEAD (47 upstream commits, PRs `#144..#192`), preserving 100% v164/SBX AI (0-byte diff across all 32 `src/AI/*` files) and live player/spectator compatibility (`STDCOMM_WSRELAY_NETCODE == 2`).
+  - Pulls in upstream `#160` (`rdCache` batching + multi-cel texture cache ownership fix, retiring local `web_bots/rdcache-fps-opt.patch`), `#177`/`#183` (1997-faithful stepped air/water physics & pre-control clock rewind), `#180` (MP bounds checks), `#181`/`#182` (overflow texture atlas pages, signed 3DO material indices, lighting & HUD fixes), `#191` (`0x4000` shared startup-template projectiles), `#192` (UI bitmap alpha discard fix), and `#155`/`#158`/`#162`/`#179`.
+  - Add `!jkBot_IsEnabled()` guard on Roleplay activate hooks (`#186`/`#188`) in `web_bots/engine.patch` so bots joining RP-enabled external `jediknight.zone` rooms never sit on ledges or props, plus `/jk1/controls`, `/mots/controls` MEMFS directories and `net.endSeat()` teardown in `web_bots/client.js`.
+- **Native OpenJKDF2 Linux x86_64 server & bot clients (`native/` → `shinyquagsire23/OpenJKDF2:master` `b724b7f5bc8c01c4b587b959cb1b47b044f70cbd`)**:
+  - Rebase `bin/linux-x86_64/openjkdf2`, `bin/bots-linux-x86_64/{jk-bot-client,jk-bot-competitive}`, `libGameNetworkingSockets.so`, patches (`native/crossplay-dedicated.patch`, `native/bot-client.patch`, `native/candidate/bot-competitive-v164.patch`), and LGPL relink archives onto upstream `b724b7f5` (71 commits, PRs `#455..#541`, stopping cleanly before `INPUT_FUNC_MAX` bump & WIP graphics commits), all linked for Ubuntu 24.04 compatibility (`GLIBC <= 2.38`, `GLIBCXX <= 3.4.32`, `$ORIGIN` RUNPATH).
+  - Pulls in `#541` (`0x4000` shared startup-template projectiles matching JKWeb `#191`), `#524`/`#525`/`#511` (stepped physics & clocks), `#533`/`#535..#539` (`rdCache` batching, lighting, reticle & MAT fixes), and `#487..#507` MP/COG/MotS fixes while retaining dedicated-server wire fixes and all 15 `std3D.c` / `Window.c` `!jkObserver_IsRenderPass()` spectator guards.
+  - Fix two upstream native bot-parity hazards caught in audit and ground-physics tests: prevent `799d8ee7` `sithControl_turnAxisBank` from banking closed-loop bot yaw across `0`-step frames (plus reset in `sithControl_Open()`), and guard PR `#480`'s `sithControl_GetStrafeSpeedScale()` to return stock `0.7` when `jkBot_IsEnabled()` (preserving exact JK1/MotS/JKWeb `Bot_ThrustAxes` parity).
+
 ## 0.7.4 — Candidate v164: Saber Battle X (SBX v31 + Dual Sabers), Elite Saber Combat, Force Grip/FIRE2 & Multi-Mod Support
 
 - Promote **Candidate v164** to the packaged default native bot client (`bin/bots-linux-x86_64/jk-bot-competitive`, original engine clock, Ubuntu 24.04 `GLIBC_2.38`) and JKWeb WASM bot engine (`bin/bots-jkweb/openjkdf2.wasm` + `openjkdf2.js`, Emscripten `6.0.12`).

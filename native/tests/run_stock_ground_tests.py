@@ -44,8 +44,27 @@ def main() -> int:
     flags = dict(line.split(" = ", 1) for line in flags_file.read_text().splitlines() if " = " in line)
     with tempfile.TemporaryDirectory(prefix="jk-stock-ground-") as directory:
         work = Path(directory)
-        (work / "stock_functions.inc").write_text(
-            stock_function(source, "Devices/sithControl.c", "sithControl_PlayerMovement"))
+        control_src = (source / "src/Devices/sithControl.c").read_text()
+        extracted = []
+        if "sithControl_GetStrafeSpeedScale(" in control_src:
+            extracted.append(stock_function(source, "Devices/sithControl.c", "sithControl_GetStrafeSpeedScale"))
+        if "sithControl_GetTurnAxisVelocity(" in control_src:
+            extracted.append(
+                "int sithControl_physStepsThisFrame = -1;\n"
+                "static flex_t sithControl_turnAxisBank = 0.0;\n"
+                + stock_function(source, "Devices/sithControl.c", "sithControl_GetTurnAxisVelocity")
+            )
+        if "sithControl_GetCrouchState(" in control_src:
+            extracted.append(
+                "#ifndef SITHCONTROL_OPTION_TOGGLE_CROUCH\n"
+                "#define SITHCONTROL_OPTION_TOGGLE_CROUCH 0x40\n"
+                "#endif\n"
+                "static int sithControl_crouchToggled = 0;\n"
+                "static int sithControl_crouchWasPressed = 0;\n"
+                + stock_function(source, "Devices/sithControl.c", "sithControl_GetCrouchState")
+            )
+        extracted.append(stock_function(source, "Devices/sithControl.c", "sithControl_PlayerMovement"))
+        (work / "stock_functions.inc").write_text("\n".join(extracted))
         command = [args.cc, f"-I{source}/src", f"-I{work}"]
         for key in ("C_DEFINES", "C_INCLUDES", "C_FLAGS"):
             command.extend(shlex.split(flags[key]))

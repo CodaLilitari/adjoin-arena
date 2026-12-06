@@ -1,6 +1,6 @@
 diff --git a/src/AI/jkBot.c b/src/AI/jkBot.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..221699ac50e53a23d922efbb61532c1fe91d64da
+index 00000000..221699ac
 --- /dev/null
 +++ b/src/AI/jkBot.c
 @@ -0,0 +1,1046 @@
@@ -1052,7 +1052,7 @@ index 0000000000000000000000000000000000000000..221699ac50e53a23d922efbb61532c1f
 +}
 diff --git a/src/AI/jkBot.h b/src/AI/jkBot.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..94d16a2d7d78b46219c2b30284310ed7daa69a7e
+index 00000000..94d16a2d
 --- /dev/null
 +++ b/src/AI/jkBot.h
 @@ -0,0 +1,31 @@
@@ -1089,7 +1089,7 @@ index 0000000000000000000000000000000000000000..94d16a2d7d78b46219c2b30284310ed7
 +#endif
 diff --git a/src/AI/jkBotBehavior.h b/src/AI/jkBotBehavior.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..7854b221b6a483173fc5c8e36dadd28694a05e7d
+index 00000000..7854b221
 --- /dev/null
 +++ b/src/AI/jkBotBehavior.h
 @@ -0,0 +1,12 @@
@@ -1107,7 +1107,7 @@ index 0000000000000000000000000000000000000000..7854b221b6a483173fc5c8e36dadd286
 +#endif
 diff --git a/src/AI/jkBotBehavior.inc b/src/AI/jkBotBehavior.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..e09c9c993ae1e7d496e16f60f768150e2bd76882
+index 00000000..e09c9c99
 --- /dev/null
 +++ b/src/AI/jkBotBehavior.inc
 @@ -0,0 +1,190 @@
@@ -1303,7 +1303,7 @@ index 0000000000000000000000000000000000000000..e09c9c993ae1e7d496e16f60f768150e
 +}
 diff --git a/src/AI/jkBotCombat.inc b/src/AI/jkBotCombat.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..0cac724a544d2c8e141c7810172ea98b0dffa493
+index 00000000..0cac724a
 --- /dev/null
 +++ b/src/AI/jkBotCombat.inc
 @@ -0,0 +1,348 @@
@@ -1657,7 +1657,7 @@ index 0000000000000000000000000000000000000000..0cac724a544d2c8e141c7810172ea98b
 +}
 diff --git a/src/AI/jkBotCompanion.inc b/src/AI/jkBotCompanion.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..b890dc5fffb846c348790f8ab5376dfe5dbd4b9a
+index 00000000..b890dc5f
 --- /dev/null
 +++ b/src/AI/jkBotCompanion.inc
 @@ -0,0 +1,421 @@
@@ -2084,7 +2084,7 @@ index 0000000000000000000000000000000000000000..b890dc5fffb846c348790f8ab5376dfe
 +}
 diff --git a/src/AI/jkBotForce.inc b/src/AI/jkBotForce.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..2437d594401c2b235381e95dc88f8b4e47cbe863
+index 00000000..83528da2
 --- /dev/null
 +++ b/src/AI/jkBotForce.inc
 @@ -0,0 +1,480 @@
@@ -2092,7 +2092,7 @@ index 0000000000000000000000000000000000000000..2437d594401c2b235381e95dc88f8b4e
 +   Use ordinary inventory hotkeys: stock COGs own eligibility, cost and effects. */
 +static int Bot_PowerKey(int bin)
 +{
-+    for (int i=0;i<SITHINVENTORY_POWERKEYBIND_COUNT_JK;i++)
++    for (int i=0;i<(SITHINVENTORY_NUM_POWERKEYBINDS-1);i++)
 +        if (sithInventory_GetPowerKeybind(i)==bin) return INPUT_FUNC_ACTIVATE0+i;
 +    return -1;
 +}
@@ -2570,7 +2570,7 @@ index 0000000000000000000000000000000000000000..2437d594401c2b235381e95dc88f8b4e
 +{ Bot_ForceControl(self,target,aimError,1); }
 diff --git a/src/AI/jkBotHearing.inc b/src/AI/jkBotHearing.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..3761a38178c54a93ae8e3771ae563fcfff93ffba
+index 00000000..3761a381
 --- /dev/null
 +++ b/src/AI/jkBotHearing.inc
 @@ -0,0 +1,337 @@
@@ -2913,7 +2913,7 @@ index 0000000000000000000000000000000000000000..3761a38178c54a93ae8e3771ae563fcf
 +}
 diff --git a/src/AI/jkBotLily.inc b/src/AI/jkBotLily.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..718639043a3edf16ad4a1afdcf6c2510274f751f
+index 00000000..71863904
 --- /dev/null
 +++ b/src/AI/jkBotLily.inc
 @@ -0,0 +1,337 @@
@@ -3256,7 +3256,7 @@ index 0000000000000000000000000000000000000000..718639043a3edf16ad4a1afdcf6c2510
 +static int Lily_SenseDue(double now) { return lily.enabled && now>=lily.nextSense; }
 diff --git a/src/AI/jkBotLoadout.h b/src/AI/jkBotLoadout.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..d167eb8e228734fa0eab9a9b7f060524a0586fd8
+index 00000000..d167eb8e
 --- /dev/null
 +++ b/src/AI/jkBotLoadout.h
 @@ -0,0 +1,59 @@
@@ -3321,7 +3321,7 @@ index 0000000000000000000000000000000000000000..d167eb8e228734fa0eab9a9b7f060524
 +#endif
 diff --git a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..9e564192a040fafbe84056f2095cc2a7fb5342b3
+index 00000000..9e564192
 --- /dev/null
 +++ b/src/AI/jkBotNavigate.inc
 @@ -0,0 +1,592 @@
@@ -3919,7 +3919,7 @@ index 0000000000000000000000000000000000000000..9e564192a040fafbe84056f2095cc2a7
 +}
 diff --git a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..6d823092ed8ff2a9eda571f9917727ed5b983ddd
+index 00000000..6d823092
 --- /dev/null
 +++ b/src/AI/jkBotNavigation.inc
 @@ -0,0 +1,1528 @@
@@ -5453,7 +5453,7 @@ index 0000000000000000000000000000000000000000..6d823092ed8ff2a9eda571f9917727ed
 +}
 diff --git a/src/AI/jkBotPersona.c b/src/AI/jkBotPersona.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..d94f22cb6ba755d3c3557880b8c5518f2238e1dd
+index 00000000..d94f22cb
 --- /dev/null
 +++ b/src/AI/jkBotPersona.c
 @@ -0,0 +1,155 @@
@@ -5614,7 +5614,7 @@ index 0000000000000000000000000000000000000000..d94f22cb6ba755d3c3557880b8c5518f
 +}
 diff --git a/src/AI/jkBotPersona.h b/src/AI/jkBotPersona.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..ab6720149012f1e79331b2ffc7fb3b752dd61239
+index 00000000..ab672014
 --- /dev/null
 +++ b/src/AI/jkBotPersona.h
 @@ -0,0 +1,6 @@
@@ -5626,7 +5626,7 @@ index 0000000000000000000000000000000000000000..ab6720149012f1e79331b2ffc7fb3b75
 +#endif
 diff --git a/src/AI/jkBotWaterExit.inc b/src/AI/jkBotWaterExit.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..f307ed4fcf610c5a6a2653ee999337b03000ebcd
+index 00000000..f307ed4f
 --- /dev/null
 +++ b/src/AI/jkBotWaterExit.inc
 @@ -0,0 +1,228 @@
@@ -5859,7 +5859,7 @@ index 0000000000000000000000000000000000000000..f307ed4fcf610c5a6a2653ee999337b0
 +    return 0;
 +}
 diff --git a/src/Cog/sithCog.c b/src/Cog/sithCog.c
-index 35fb5be42f64f9d97b23bab285576ab3f66a7d98..d65f48a50de9cb72edc0a852767f35399d8a5a0c 100644
+index 5efb3cc2..2a7ecb32 100644
 --- a/src/Cog/sithCog.c
 +++ b/src/Cog/sithCog.c
 @@ -1,3 +1,4 @@
@@ -5879,7 +5879,7 @@ index 35fb5be42f64f9d97b23bab285576ab3f66a7d98..d65f48a50de9cb72edc0a852767f3539
      if ((sithMulti_multiModeFlags & MULTIMODEFLAG_COOP) && messageType == SITH_MESSAGE_USER0 && sithCog_g_pMasterCog && pCog->idx == sithCog_g_pMasterCog->idx && sithNet_isMulti)
      {
 diff --git a/src/Devices/sithControl.c b/src/Devices/sithControl.c
-index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba11104768 100644
+index 5436c750..489d1c6a 100644
 --- a/src/Devices/sithControl.c
 +++ b/src/Devices/sithControl.c
 @@ -1,4 +1,6 @@
@@ -5889,7 +5889,40 @@ index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba
  
  #include "General/sithStrTable.h"
  #include "Platform/stdControl.h"
-@@ -266,6 +268,12 @@ void sithControl_Update(flex_t secDeltaTime, int msecDeltaTime)
+@@ -28,6 +30,10 @@
+ // Altered: Optionally match sidestep thrust to forward thrust in QOL builds.
+ static flex_d_t sithControl_GetStrafeSpeedScale(void)
+ {
++    // Added: Keep stock 0.7 sidestep thrust for bots (matches retail JK/MotS,
++    // JKWeb, and Bot_ThrustAxes calibration; #480 defaults QOL to 1.0).
++    if (jkBot_IsEnabled())
++        return 0.7;
+ #ifdef QOL_IMPROVEMENTS
+     return jkPlayer_bEqualStrafeSpeed ? 1.0 : 0.7;
+ #else
+@@ -59,6 +65,13 @@ static flex_t sithControl_turnAxisBank = 0.0;
+ static flex_t sithControl_GetTurnAxisVelocity(void)
+ {
+     flex_t turnAxis = sithControl_GetAxis(INPUT_FUNC_TURN);
++    if (jkBot_IsEnabled())
++    {
++        sithControl_turnAxisBank = 0.0;
++        if (sithControl_physStepsThisFrame <= 0)
++            return turnAxis * sithTime_g_fps;
++        return turnAxis / (sithControl_physStepsThisFrame * DELTA_PHYSTICK_FPS);
++    }
+     if (sithControl_physStepsThisFrame < 0)
+     {
+         sithControl_turnAxisBank = 0.0;
+@@ -255,6 +268,7 @@ int sithControl_Open()
+     if (stdControl_Open())
+     {
+         sithControl_msIdle = 0;
++        sithControl_turnAxisBank = 0.0;
+         sithControl_bOpened = 1;
+         return 1;
+     }
+@@ -356,6 +370,12 @@ void sithControl_Update(flex_t secDeltaTime, int msecDeltaTime)
      if ( !sithControl_bOpened )
          return;
  
@@ -5902,7 +5935,7 @@ index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba
      // MOTS altered
      if ( !sithPlayer_g_pLocalPlayerThing
        || (sithPlayer_g_pLocalPlayerThing->actorParams.flags & (Main_bMotsCompat ? (SITH_AF_NOIDLECAMERA|SITH_AF_SCOPEHUD|SITH_AF_ARACHNID) : SITH_AF_NOIDLECAMERA))
-@@ -708,6 +716,7 @@ int sithControl_WriteConf()
+@@ -821,6 +841,7 @@ int sithControl_WriteConf()
  
  int sithControl_GetKey(int keyId, int *pState)
  {
@@ -5910,7 +5943,7 @@ index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba
      uint32_t v2; // ebx
      stdControlKeyInfoEntry *v3; // esi
      unsigned int v4; // eax
-@@ -750,6 +759,7 @@ void sithControl_FinishRead()
+@@ -863,6 +884,7 @@ void sithControl_FinishRead()
  
  flex_t sithControl_GetKeyAsAxisNormalized(int axisId)
  {
@@ -5918,7 +5951,7 @@ index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba
      uint32_t v1; // ebp
      stdControlKeyInfoEntry *entryIter; // esi
      int v3; // ebx
-@@ -818,6 +828,7 @@ LABEL_23:
+@@ -931,6 +953,7 @@ LABEL_23:
  
  flex_t sithControl_GetKeyAsAxis(int axisId)
  {
@@ -5926,7 +5959,7 @@ index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba
      uint32_t v1; // ebp
      stdControlKeyInfoEntry *v2; // esi
      int v3; // ebx
-@@ -870,6 +881,8 @@ LABEL_18:
+@@ -983,6 +1006,8 @@ LABEL_18:
  
  flex_t sithControl_GetAxis(int axisId)
  {
@@ -5936,7 +5969,7 @@ index 20f1ce8b986d67e7b8c6e4c6ab7125de51e649c1..9f3b14183e535561323215a6921839ba
      stdControlKeyInfoEntry *v2; // esi
      uint32_t v3; // ebp
 diff --git a/src/Devices/sithSoundMixer.c b/src/Devices/sithSoundMixer.c
-index 04f1e74dc0bfa0a534530f3ec878e7dbd0cf88dc..cdb65c1662ee06662826037e47f0a47b15b5639a 100644
+index f3eda2f1..3013bfd3 100644
 --- a/src/Devices/sithSoundMixer.c
 +++ b/src/Devices/sithSoundMixer.c
 @@ -1,4 +1,5 @@
@@ -5963,7 +5996,7 @@ index 04f1e74dc0bfa0a534530f3ec878e7dbd0cf88dc..cdb65c1662ee06662826037e47f0a47b
  {
      sithPlayingSound *v11; // esi
      int v12; // eax
-@@ -559,6 +560,29 @@ LABEL_51:
+@@ -560,6 +561,29 @@ LABEL_51:
      return NULL;
  }
  
@@ -5993,7 +6026,7 @@ index 04f1e74dc0bfa0a534530f3ec878e7dbd0cf88dc..cdb65c1662ee06662826037e47f0a47b
  void sithSoundMixer_PlayingSoundReset(sithPlayingSound *sound)
  {
      stdSound_BufferReset(sound->pSoundBuf);
-@@ -625,6 +649,7 @@ void sithSoundMixer_FadeVolume(sithPlayingSound *hChannel, flex_t volume, flex_t
+@@ -626,6 +650,7 @@ void sithSoundMixer_FadeVolume(sithPlayingSound *hChannel, flex_t volume, flex_t
      flex_t a2; // [esp+0h] [ebp-4h]
  
      volume = stdMath_Clamp(volume, 0.0, 1.5);
@@ -6001,7 +6034,7 @@ index 04f1e74dc0bfa0a534530f3ec878e7dbd0cf88dc..cdb65c1662ee06662826037e47f0a47b
      v3 = volume - hChannel->vol_2;
      if ( v3 != 0.0 )
      {
-@@ -655,6 +680,7 @@ void sithSoundMixer_FadeVolume(sithPlayingSound *hChannel, flex_t volume, flex_t
+@@ -656,6 +681,7 @@ void sithSoundMixer_FadeVolume(sithPlayingSound *hChannel, flex_t volume, flex_t
  
  void sithSoundMixer_SetVolume(sithPlayingSound *hChannel, flex_t volume)
  {
@@ -6009,7 +6042,7 @@ index 04f1e74dc0bfa0a534530f3ec878e7dbd0cf88dc..cdb65c1662ee06662826037e47f0a47b
      hChannel->vol_2 = stdMath_Clamp(volume, 0.0, 1.5);
      if (!hChannel->pSoundBuf)
          return;
-@@ -1297,6 +1323,8 @@ int32_t sithSoundMixer_GetThingSoundIdx(SithThing *thing, sithSound *sound)
+@@ -1298,6 +1324,8 @@ int32_t sithSoundMixer_GetThingSoundIdx(SithThing *thing, sithSound *sound)
  void sithSoundMixer_StopSound(sithPlayingSound *hChannel)
  {
      if (!hChannel) return; // Added
@@ -6019,7 +6052,7 @@ index 04f1e74dc0bfa0a534530f3ec878e7dbd0cf88dc..cdb65c1662ee06662826037e47f0a47b
      if ( (hChannel->flags & SITHSOUNDFLAG_PLAYING) != 0 )
      {
 diff --git a/src/Devices/sithSoundMixer.h b/src/Devices/sithSoundMixer.h
-index 49233468e551f6dbf097ef64406e20d4bc2ebfe1..5f453e6a769cf7539fe5a9ef5e9e8afbcc51d357 100644
+index 49233468..5f453e6a 100644
 --- a/src/Devices/sithSoundMixer.h
 +++ b/src/Devices/sithSoundMixer.h
 @@ -56,6 +56,8 @@ void sithSoundMixer_StopAll();
@@ -6032,7 +6065,7 @@ index 49233468e551f6dbf097ef64406e20d4bc2ebfe1..5f453e6a769cf7539fe5a9ef5e9e8afb
  sithPlayingSound* sithSoundMixer_PlaySoundThing(sithSound *hSnd, SithThing *a2, flex_t volume, flex_t minRadius, flex_t maxRadius, int playflags);
  void sithSoundMixer_PlayingSoundReset(sithPlayingSound *sound);
 diff --git a/src/Dss/jkDSS.c b/src/Dss/jkDSS.c
-index 7fc71676a1a6f37d695ed10d9580f5cca6a41b9e..821bd9966e1b460f6d2da4d02b3c8906f9ec74e4 100644
+index 883e3646..be55e6e0 100644
 --- a/src/Dss/jkDSS.c
 +++ b/src/Dss/jkDSS.c
 @@ -1,3 +1,4 @@
@@ -6040,7 +6073,7 @@ index 7fc71676a1a6f37d695ed10d9580f5cca6a41b9e..821bd9966e1b460f6d2da4d02b3c8906
  #include "jkDSS.h"
  
  #include "Cog/sithCog.h"
-@@ -770,6 +771,7 @@ int jkDSS_ProcessJKSetWeaponMesh(SithMessage *msg)
+@@ -773,6 +774,7 @@ int jkDSS_ProcessJKSetWeaponMesh(SithMessage *msg)
          rdThing_NewEntry(&pPlayerInfo->rd_thing, 0);
          rdThing_SetModel3(&pPlayerInfo->rd_thing, pModel);
      }
@@ -6049,7 +6082,7 @@ index 7fc71676a1a6f37d695ed10d9580f5cca6a41b9e..821bd9966e1b460f6d2da4d02b3c8906
      pPlayerInfo->twinkleSpawnRate = arg3;
      return 1;
 diff --git a/src/Dss/sithMulti.c b/src/Dss/sithMulti.c
-index 92f6076996a5edc1743668ef6eaa62b8413a5fac..6fad617937d58b757c9f1bd1a19e7b691f9ead49 100644
+index 92f60769..6fad6179 100644
 --- a/src/Dss/sithMulti.c
 +++ b/src/Dss/sithMulti.c
 @@ -20,6 +20,7 @@
@@ -6095,7 +6128,7 @@ index 92f6076996a5edc1743668ef6eaa62b8413a5fac..6fad617937d58b757c9f1bd1a19e7b69
      if ( arg1 < 0 )
          jk_snwprintf(sithMulti_chatWStrTmp, 256, u"%S", v5); // Added: char -> wchar
 diff --git a/src/Engine/sithIntersect.c b/src/Engine/sithIntersect.c
-index 3fcf106926f905b594c3ff9a09eeddfd9a154a54..9e38be7191b8c02b4ce4d943db708ac5266ed335 100644
+index 3fcf1069..9e38be71 100644
 --- a/src/Engine/sithIntersect.c
 +++ b/src/Engine/sithIntersect.c
 @@ -604,6 +604,11 @@ int sithIntersect_CheckSphereHit(const rdVector3 *startPos, const rdVector3 *mov
@@ -6111,7 +6144,7 @@ index 3fcf106926f905b594c3ff9a09eeddfd9a154a54..9e38be7191b8c02b4ce4d943db708ac5
              return 1;
          }
 diff --git a/src/Gui/jkGUIDialog.c b/src/Gui/jkGUIDialog.c
-index a5bda0ea0f67c69aa916a3a5cf918e57205d3c45..6ba690b43db682c1169890275b9817c495e6b88d 100644
+index e925619d..589733ae 100644
 --- a/src/Gui/jkGUIDialog.c
 +++ b/src/Gui/jkGUIDialog.c
 @@ -1,4 +1,5 @@
@@ -6120,7 +6153,7 @@ index a5bda0ea0f67c69aa916a3a5cf918e57205d3c45..6ba690b43db682c1169890275b9817c4
  #include "Main/stdCapture.h"
  #include "Win95/Window.h"
  
-@@ -74,6 +75,12 @@ tVBuffer *jkGuiDialog_sub_416900()
+@@ -106,6 +107,12 @@ tVBuffer *jkGuiDialog_sub_416900()
  
  int jkGuiDialog_OkCancelDialog(char16_t *stringA, char16_t *stringB)
  {
@@ -6130,10 +6163,10 @@ index a5bda0ea0f67c69aa916a3a5cf918e57205d3c45..6ba690b43db682c1169890275b9817c4
 +        fprintf(stderr, "BOT_JOIN_REJECTED game dialog: %s\n", detail);
 +        exit(6);
 +    }
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
+     // Added: fail fast on unexpected confirmation dialogs during capture/render probe
      if (Window_bRenderProbe) {
-         char detail[1024]; stdString_WcharToChar(detail, stringB, sizeof(detail)-1); detail[sizeof(detail)-1] = 0;
-         fprintf(stderr, "RENDERPROBE_FAILED unexpected game confirmation: %s\n", detail); exit(5);
-@@ -127,6 +134,12 @@ int jkGuiDialog_OkCancelDialog(char16_t *stringA, char16_t *stringB)
+@@ -164,6 +171,12 @@ int jkGuiDialog_OkCancelDialog(char16_t *stringA, char16_t *stringB)
  
  void jkGuiDialog_ErrorDialog(char16_t *stringA, char16_t *stringB)
  {
@@ -6143,10 +6176,10 @@ index a5bda0ea0f67c69aa916a3a5cf918e57205d3c45..6ba690b43db682c1169890275b9817c4
 +        fprintf(stderr, "BOT_JOIN_REJECTED game dialog: %s\n", detail);
 +        exit(6);
 +    }
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
+     // Added: fail fast on game error dialogs during capture/render probe
      if (Window_bRenderProbe) {
-         char detail[1024]; stdString_WcharToChar(detail, stringB, sizeof(detail)-1); detail[sizeof(detail)-1] = 0;
-         fprintf(stderr, "RENDERPROBE_FAILED game error: %s\n", detail); exit(5);
-@@ -176,6 +189,12 @@ void jkGuiDialog_ErrorDialog(char16_t *stringA, char16_t *stringB)
+@@ -218,6 +231,12 @@ void jkGuiDialog_ErrorDialog(char16_t *stringA, char16_t *stringB)
  
  int jkGuiDialog_YesNoDialog(char16_t *stringA, char16_t *stringB)
  {
@@ -6160,7 +6193,7 @@ index a5bda0ea0f67c69aa916a3a5cf918e57205d3c45..6ba690b43db682c1169890275b9817c4
      int v5; // esi
  
 diff --git a/src/Gui/jkGUIMultiplayer.c b/src/Gui/jkGUIMultiplayer.c
-index 5e12ab80f2f6c309c419b7194b71c0411c95911d..9cc656e3c31ca4681c4938d3ce164d1c6d5a6070 100644
+index 5e12ab80..9cc656e3 100644
 --- a/src/Gui/jkGUIMultiplayer.c
 +++ b/src/Gui/jkGUIMultiplayer.c
 @@ -1,4 +1,15 @@
@@ -6328,7 +6361,7 @@ index 5e12ab80f2f6c309c419b7194b71c0411c95911d..9cc656e3c31ca4681c4938d3ce164d1c
      char16_t *v3; // [esp-4h] [ebp-4h]
  
 diff --git a/src/Gui/jkGUIMultiplayer.h b/src/Gui/jkGUIMultiplayer.h
-index 4a9a45ebe16c7fdad8f70e431d06bf2679f7188b..b7007d152c2d063ed8a3ca48c8983e2e964b65dc 100644
+index 4a9a45eb..b7007d15 100644
 --- a/src/Gui/jkGUIMultiplayer.h
 +++ b/src/Gui/jkGUIMultiplayer.h
 @@ -34,6 +34,7 @@
@@ -6340,7 +6373,7 @@ index 4a9a45ebe16c7fdad8f70e431d06bf2679f7188b..b7007d152c2d063ed8a3ca48c8983e2e
  int jkGuiMultiplayer_ShowSynchronizing();
  
 diff --git a/src/Main/Main.c b/src/Main/Main.c
-index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb815633c93 100644
+index 80d44261..dfff7a1d 100644
 --- a/src/Main/Main.c
 +++ b/src/Main/Main.c
 @@ -1,4 +1,8 @@
@@ -6352,7 +6385,7 @@ index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb8
  
  #include "../jk.h"
  #include "stdPlatform.h"
-@@ -109,6 +113,104 @@ int32_t Main_bEnhancedCogVerbs = 0;
+@@ -112,6 +116,104 @@ int32_t Main_bEnhancedCogVerbs = 0;
  char Main_strEpisode[129];
  char Main_strMap[128+4];
  static char Main_strAutostartCharacter[32];
@@ -6457,7 +6490,7 @@ index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb8
  #endif
  
  #if defined(QOL_IMPROVEMENTS)
-@@ -484,6 +586,7 @@ int Main_Startup(const char *cmdline)
+@@ -548,6 +650,7 @@ int Main_Startup(const char *cmdline)
          if (jkRes_LoadCD(0))
          {
  #if defined(QOL_IMPROVEMENTS)
@@ -6465,7 +6498,7 @@ index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb8
              if (Main_bDedicatedServer || Main_bAutostart) {
                  if (Main_StartupDedicated(Main_bDedicatedServer))
                  {
-@@ -714,6 +817,22 @@ void Main_ParseCmdLine(char *cmdline)
+@@ -782,6 +885,22 @@ void Main_ParseCmdLine(char *cmdline)
              //Main_cogLogFp = fopen("cog.log", "wc");
          }
  #ifdef QOL_IMPROVEMENTS
@@ -6488,7 +6521,7 @@ index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb8
          else if (!__strcmpi(pArgTok, "-dedicatedServer") || !__strcmpi(pArgTok, "/dedicatedServer") )
          {
              Main_bDedicatedServer = 1;
-@@ -785,6 +904,23 @@ void Main_ParseCmdLine(char *cmdline)
+@@ -868,6 +987,26 @@ void Main_ParseCmdLine(char *cmdline)
          }
      }
  #ifdef QOL_IMPROVEMENTS
@@ -6501,7 +6534,10 @@ index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb8
 +            || Main_bDedicatedServer || Main_bAutostart || Main_bAutostartSp
 +            || Main_bMotsCompat || Main_bDwCompat || Main_bDevMode || Main_bEnhancedCogVerbs
 +            || Main_strEpisode[0] || Main_strMap[0] || Main_strAutostartCharacter[0]
-+            || stdCapture_IsActive() || Window_bRenderProbe) {
++#ifdef OPENJKDF2_ENABLE_CAPTURE
++            || stdCapture_IsActive() || Window_bRenderProbe
++#endif
++        ) {
 +            fprintf(stderr, "BOT_JOIN_REJECTED requires -botConnect host[:port] -botName Bot_name -botSkin stock.3do -botSound stock.snd; stock JK client mode only\n");
 +            exit(6);
 +        }
@@ -6513,16 +6549,19 @@ index fd2c8acec614cf2d22613c069ad97c562f02f83b..7aa8421fde265075253410b1569fdbb8
          fprintf(stderr, "autostart: -character requires -autostart multiplayer mode\n");
          exit(6);
 diff --git a/src/Win95/Window.c b/src/Win95/Window.c
-index 012b5cb53ed6c4b443b1c1a877f4017c10b6f9db..b575f7230857fe54a8f987e27a5772d0326773e4 100644
+index e0e0cc5d..c174f548 100644
 --- a/src/Win95/Window.c
 +++ b/src/Win95/Window.c
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,8 @@
  #include "Window.h"
 +#include "AI/jkBot.h"
++#if !defined(_WIN32)
++#include <sys/stat.h>
++#endif
  
  #include "Win95/stdGdi.h"
  #include "Platform/std3D.h"
-@@ -679,6 +680,16 @@ static char Window_headlessBuffer[256];
+@@ -704,6 +708,16 @@ static char Window_headlessBuffer[256];
  
  void Window_UpdateHeadless()
  {
@@ -6539,7 +6578,7 @@ index 012b5cb53ed6c4b443b1c1a877f4017c10b6f9db..b575f7230857fe54a8f987e27a5772d0
      char buffer[32];
      size_t bytes_read = 0;
  
-@@ -1530,6 +1541,18 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1741,6 +1755,18 @@ int Window_Main_Linux(int argc, char** argv)
  {
      char cmdLine[1024];
      int result;
@@ -6552,34 +6591,38 @@ index 012b5cb53ed6c4b443b1c1a877f4017c10b6f9db..b575f7230857fe54a8f987e27a5772d0
 +        struct stat marker;
 +        if (stat("resource/jk_.cd", &marker) || !S_ISREG(marker.st_mode) || marker.st_size != 4) {
 +            fprintf(stderr, "BOT_JOIN_REJECTED bot cwd requires original installed JK resource/jk_.cd\n");
-+            return 6;
++            exit(6);
 +        }
 +    }
  
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
      if (!stdCapture_Init(argc, argv)) { fprintf(stderr, "capture: invalid request or isolated session\n"); return 6; }
-     if (stdCapture_IsActive()) {
-@@ -1562,7 +1585,7 @@ int Window_Main_Linux(int argc, char** argv)
- #endif
+@@ -1777,7 +1803,7 @@ int Window_Main_Linux(int argc, char** argv)
      }
+ #endif
  
 -    Window_bHeadlessStartup = 0;
 +    Window_bHeadlessStartup = botStartup;
      for (int i = 1; i < argc; i++) {
          if (!__strcmpi(argv[i], "-headless") || !__strcmpi(argv[i], "/headless")) {
              Window_bHeadlessStartup = 1;
-@@ -1669,8 +1692,8 @@ int Window_Main_Linux(int argc, char** argv)
-     {
+@@ -1912,8 +1938,12 @@ int Window_Main_Linux(int argc, char** argv)
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
          int probeArgSize = RenderProbe_OptionSize(argv[i]);
          if (probeArgSize) { i += probeArgSize-1; continue; }
--        if (Window_bRenderProbe && strlen(cmdLine)+strlen(argv[i])+2 >= sizeof(cmdLine)) {
--            fprintf(stderr,"Render probe engine command line is too long.\n"); exit(2);
-+        if ((Window_bRenderProbe || botStartup) && strlen(cmdLine)+strlen(argv[i])+2 >= sizeof(cmdLine)) {
+-        if ((Window_bRenderProbe || stdCapture_IsActive()) && strlen(cmdLine)+strlen(argv[i])+2 >= sizeof(cmdLine)) {
+-            fprintf(stderr,"Capture/probe engine command line is too long.\n"); exit(2);
++        if ((Window_bRenderProbe || stdCapture_IsActive() || botStartup) && strlen(cmdLine)+strlen(argv[i])+2 >= sizeof(cmdLine)) {
++            fprintf(stderr,"Engine command line is too long.\n"); exit(2);
++        }
++#else
++        if (botStartup && strlen(cmdLine)+strlen(argv[i])+2 >= sizeof(cmdLine)) {
 +            fprintf(stderr,"Engine command line is too long.\n"); exit(2);
          }
+ #endif
          strcat(cmdLine, argv[i]);
-         strcat(cmdLine, " ");
 diff --git a/src/Win95/Windows.c b/src/Win95/Windows.c
-index e3b629051e2dd4be07d67269af2c220ff0efba3c..458dda4409f818d076be2cce3d02f94bebf15561 100644
+index f2064de6..87fb7ea4 100644
 --- a/src/Win95/Windows.c
 +++ b/src/Win95/Windows.c
 @@ -1,4 +1,5 @@
@@ -6596,10 +6639,10 @@ index e3b629051e2dd4be07d67269af2c220ff0efba3c..458dda4409f818d076be2cce3d02f94b
 +        fprintf(stderr, "BOT_JOIN_REJECTED game error: %s\n", tmp);
 +        exit(6);
 +    }
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
      if (Window_bRenderProbe) fprintf(stderr,"RENDERPROBE_FAILED %s\n",tmp);
-     else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Error", tmp, NULL);
-     return 0;
-@@ -303,6 +308,10 @@ int Windows_ErrorMsgbox(const char *a1, ...)
+     else
+@@ -306,6 +311,10 @@ int Windows_ErrorMsgbox(const char *a1, ...)
      stdString_WcharToChar(tmp, Text, 512);
  
      jk_printf("ERROR: %s\n", tmp);
@@ -6607,10 +6650,10 @@ index e3b629051e2dd4be07d67269af2c220ff0efba3c..458dda4409f818d076be2cce3d02f94b
 +        fprintf(stderr, "BOT_JOIN_REJECTED game error: %s\n", tmp);
 +        exit(6);
 +    }
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
      if (Window_bRenderProbe) fprintf(stderr,"RENDERPROBE_FAILED %s\n",tmp);
-     else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Error", tmp, NULL);
-     return 0;
-@@ -330,6 +339,10 @@ void Windows_GameErrorMsgbox(const char *a1, ...)
+     else
+@@ -336,6 +345,10 @@ void Windows_GameErrorMsgbox(const char *a1, ...)
  #elif defined(SDL2_RENDER)
      vsnprintf(tmp, 0x200u, a1, va);
      jk_printf("FATAL ERROR: %s\n", tmp);
@@ -6618,14 +6661,14 @@ index e3b629051e2dd4be07d67269af2c220ff0efba3c..458dda4409f818d076be2cce3d02f94b
 +        fprintf(stderr, "BOT_JOIN_REJECTED fatal game error: %s\n", tmp);
 +        exit(6);
 +    }
+ #ifdef OPENJKDF2_ENABLE_CAPTURE
      if (Window_bRenderProbe) {
          va_end(va);
-         fprintf(stderr,"RENDERPROBE_FAILED fatal game error: %s\n",tmp);
 diff --git a/src/Win95/stdSound.c b/src/Win95/stdSound.c
-index fc1de368d4ab259dd2cdfec7a0baa2d655dd6345..17d9a5435bec8de7e960042fa48968d06d45b237 100644
+index 63a5b72e..2f2ccd43 100644
 --- a/src/Win95/stdSound.c
 +++ b/src/Win95/stdSound.c
-@@ -65,6 +65,14 @@ uint32_t stdSound_ParseWav(stdFile_t sound_file, uint32_t *nSamplesPerSec, int32
+@@ -126,6 +126,18 @@ int stdSound_GetNativeOutputRate()
  #define AL_FORMAT_MONO24 (0xFFFF0000)
  #define AL_FORMAT_STEREO24 (0xFFFF0001)
  
@@ -6634,24 +6677,32 @@ index fc1de368d4ab259dd2cdfec7a0baa2d655dd6345..17d9a5435bec8de7e960042fa48968d0
 +static int stdSound_botWithoutDevice;
 +static int stdSound_SkipOutput(void)
 +{
++#ifdef OPENJKDF2_ENABLE_CAPTURE
 +    return stdSound_botWithoutDevice || Main_bHeadless || stdCapture_IsActive();
++#else
++    return stdSound_botWithoutDevice || Main_bHeadless;
++#endif
 +}
 +
  ALCdevice *device;
  ALCcontext *context;
  static ALfloat stdSound_listenerPos[3] = {0.0f, 0.0f , 0.0f};
-@@ -87,8 +95,9 @@ void stdSound_ALToDS3D(rdVector3* pOut, ALfloat* pIn)
+@@ -148,12 +160,9 @@ void stdSound_ALToDS3D(rdVector3* pOut, ALfloat* pIn)
  int stdSound_Startup()
  {
      jkGuiSound_b3DSound_3 = 1;
 +    stdSound_botWithoutDevice = 0;
  
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 1;
+-#else
+-    if (Main_bHeadless) return 1;
+-#endif
 +    if (stdSound_SkipOutput()) return 1;
  
  	ALboolean enumeration;
  	const ALCchar *defaultDeviceName = NULL;
-@@ -113,15 +122,21 @@ int stdSound_Startup()
+@@ -186,7 +195,8 @@ int stdSound_Startup()
  	device = alcOpenDevice(defaultDeviceName);
  	if (!device) {
  		fprintf(stderr, "unable to open default device\n");
@@ -6661,8 +6712,10 @@ index fc1de368d4ab259dd2cdfec7a0baa2d655dd6345..17d9a5435bec8de7e960042fa48968d0
  	}
  
  	alGetError();
- 
+@@ -198,9 +208,14 @@ int stdSound_Startup()
+ #else
  	context = alcCreateContext(device, NULL);
+ #endif
 -	if (!alcMakeContextCurrent(context)) {
 +	if (!context || !alcMakeContextCurrent(context)) {
  		fprintf(stderr, "failed to make default context\n");
@@ -6676,143 +6729,212 @@ index fc1de368d4ab259dd2cdfec7a0baa2d655dd6345..17d9a5435bec8de7e960042fa48968d0
  	}
  
  	/* set orientation */
-@@ -145,7 +160,7 @@ int stdSound_Startup()
+@@ -224,11 +239,7 @@ int stdSound_Startup()
  
  void stdSound_Shutdown()
  {
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return;
+-#else
+-    if (Main_bHeadless) return;
+-#endif
 +    if (stdSound_SkipOutput()) return;
  
  	device = alcGetContextsDevice(context);
  	alcMakeContextCurrent(NULL);
-@@ -181,7 +196,7 @@ stdSound_buffer_t* stdSound_BufferCreate(int bStereo, uint32_t nSamplesPerSec, u
+@@ -264,11 +275,7 @@ stdSound_buffer_t* stdSound_BufferCreate(int bStereo, uint32_t nSamplesPerSec, u
      out->vel[1] = 0.0;
      out->vel[2] = 0.0;
      
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if (!(Main_bHeadless || stdCapture_IsActive()))
+-#else
+-    if (!Main_bHeadless)
+-#endif
 +    if (!stdSound_SkipOutput())
          alGenBuffers(1, &out->buffer);
      
      int format = 0;
-@@ -238,7 +253,7 @@ void* stdSound_BufferSetData(stdSound_buffer_t* sound, int bufferBytes, int32_t*
+@@ -325,11 +332,7 @@ void* stdSound_BufferSetData(stdSound_buffer_t* sound, int bufferBytes, int32_t*
      
      _memset(sound->data, 0, sound->bufferBytes);
      
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if (!(Main_bHeadless || stdCapture_IsActive()))
+-#else
+-    if (!Main_bHeadless)
+-#endif
 +    if (!stdSound_SkipOutput())
          alBufferData(sound->buffer, sound->format, sound->data, sound->bufferBytes, sound->nSamplesPerSec);
      
      
-@@ -247,7 +262,7 @@ void* stdSound_BufferSetData(stdSound_buffer_t* sound, int bufferBytes, int32_t*
+@@ -338,11 +341,7 @@ void* stdSound_BufferSetData(stdSound_buffer_t* sound, int bufferBytes, int32_t*
  
  int stdSound_BufferUnlock(stdSound_buffer_t* sound, void* buffer, int bufferRead)
  {
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 1;
+-#else
+-    if (Main_bHeadless) return 1;
+-#endif
 +    if (stdSound_SkipOutput()) return 1;
      
      if (sound->format == AL_FORMAT_STEREO24 || sound->format == AL_FORMAT_MONO24)
      {
-@@ -313,7 +328,7 @@ int stdSound_BufferPlay(stdSound_buffer_t* buf, int loop)
+@@ -408,11 +407,7 @@ int stdSound_BufferPlay(stdSound_buffer_t* buf, int loop)
  {
      ALint source_type;
  
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 1;
+-#else
+-    if (Main_bHeadless) return 1;
+-#endif
 +    if (stdSound_SkipOutput()) return 1;
  
      //alSourceStop(buf->source);
      
-@@ -357,7 +372,7 @@ int stdSound_BufferQueueAfterAnother(stdSound_buffer_t* bufPrev, stdSound_buffer
+@@ -456,11 +451,7 @@ int stdSound_BufferQueueAfterAnother(stdSound_buffer_t* bufPrev, stdSound_buffer
      ALint source_state = 0;
      ALint processed = 0;
      ALint source_type = AL_UNDETERMINED;
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 1;
+-#else
+-    if (Main_bHeadless) return 1;
+-#endif
 +    if (stdSound_SkipOutput()) return 1;
  
      if (!bufPrev->source)
      {
-@@ -410,7 +425,7 @@ void stdSound_BufferRelease(stdSound_buffer_t* sound)
+@@ -513,7 +504,7 @@ int stdSound_BufferQueueAfterAnother(stdSound_buffer_t* bufPrev, stdSound_buffer
+ void stdSound_BufferUnqueueProcessed(stdSound_buffer_t* buf)
+ {
+     ALint processed = 0;
+-    if (Main_bHeadless) return;
++    if (stdSound_SkipOutput()) return;
+     if (!buf || !buf->source) return;
+ 
+     alGetSourcei(buf->source, AL_BUFFERS_PROCESSED, &processed);
+@@ -528,11 +519,7 @@ void stdSound_BufferRelease(stdSound_buffer_t* sound)
  {
      ALint source_state;
      
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive()))
+-#else
+-    if (Main_bHeadless)
+-#endif
 +    if (stdSound_SkipOutput())
          goto end;
  
      //sound->refcnt--;
-@@ -449,7 +464,7 @@ end:
+@@ -571,11 +558,7 @@ end:
  
  int stdSound_BufferReset(stdSound_buffer_t* sound)
  {
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 1;
+-#else
+-    if (Main_bHeadless) return 1;
+-#endif
 +    if (stdSound_SkipOutput()) return 1;
  
      //alSourcef(sound->source, AL_PITCH, 1.0);
  	//alSourcef(sound->source, AL_GAIN, 1.0);
-@@ -480,7 +495,7 @@ void stdSound_BufferSetPan(stdSound_buffer_t* a1, flex_t a2)
+@@ -606,11 +589,7 @@ void stdSound_BufferSetPan(stdSound_buffer_t* a1, flex_t a2)
  
  void stdSound_BufferSetFrequency(stdSound_buffer_t* sound, int freq)
  {
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return;
+-#else
+-    if (Main_bHeadless) return;
+-#endif
 +    if (stdSound_SkipOutput()) return;
  
      flex_t pitch = (flex_d_t)freq / (flex_d_t)sound->nSamplesPerSec;
      
-@@ -535,7 +550,7 @@ void stdSound_IA3D_idk(flex_t a)
+@@ -665,11 +644,7 @@ void stdSound_IA3D_idk(flex_t a)
  
  int stdSound_BufferStop(stdSound_buffer_t* buf)
  {
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 1;
+-#else
+-    if (Main_bHeadless) return 1;
+-#endif
 +    if (stdSound_SkipOutput()) return 1;
  
      if (buf->source)
      {
-@@ -547,7 +562,7 @@ int stdSound_BufferStop(stdSound_buffer_t* buf)
+@@ -681,11 +656,7 @@ int stdSound_BufferStop(stdSound_buffer_t* buf)
  
  void stdSound_BufferSetVolume(stdSound_buffer_t* sound, flex_t vol)
  {
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return;
+-#else
+-    if (Main_bHeadless) return;
+-#endif
 +    if (stdSound_SkipOutput()) return;
      if (!sound) return;
      
      sound->vol = vol * stdSound_fMenuVolume;
-@@ -586,7 +601,7 @@ void stdSound_SetPositionOrientation(rdVector3 *pos, rdVector3 *lvec, rdVector3
+@@ -724,11 +695,7 @@ void stdSound_SetPositionOrientation(rdVector3 *pos, rdVector3 *lvec, rdVector3
      stdSound_DS3DToAL(&stdSound_listenerOri[0], lvec);
      stdSound_DS3DToAL(&stdSound_listenerOri[3], uvec);
  
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return;
+-#else
+-    if (Main_bHeadless) return;
+-#endif
 +    if (stdSound_SkipOutput()) return;
  
      alListenerfv(AL_POSITION, stdSound_listenerPos);
      alListenerfv(AL_ORIENTATION, stdSound_listenerOri);
-@@ -601,7 +616,7 @@ void stdSound_SetPosition(stdSound_buffer_t* pSoundBuf, rdVector3 *pos)
+@@ -743,11 +710,7 @@ void stdSound_SetPosition(stdSound_buffer_t* pSoundBuf, rdVector3 *pos)
      if (!pSoundBuf->source)
          return;
  
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return;
+-#else
+-    if (Main_bHeadless) return;
+-#endif
 +    if (stdSound_SkipOutput()) return;
  
      alSourcei(pSoundBuf->source, AL_SOURCE_RELATIVE, AL_FALSE);
      alSourcefv(pSoundBuf->source, AL_POSITION, pSoundBuf->pos);
-@@ -617,7 +632,7 @@ void stdSound_SetVelocity(stdSound_buffer_t* pSoundBuf, rdVector3 *vel)
+@@ -763,11 +726,7 @@ void stdSound_SetVelocity(stdSound_buffer_t* pSoundBuf, rdVector3 *vel)
      if (!pSoundBuf->source)
          return;
  
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return;
+-#else
+-    if (Main_bHeadless) return;
+-#endif
 +    if (stdSound_SkipOutput()) return;
  
      alSourcei(pSoundBuf->source, AL_SOURCE_RELATIVE, AL_FALSE);
      alSourcefv(pSoundBuf->source, AL_VELOCITY, pSoundBuf->vel); // FLEXTODO
-@@ -639,7 +654,7 @@ int stdSound_IsPlaying(stdSound_buffer_t* pSoundBuf, rdVector3 *pos)
+@@ -789,11 +748,7 @@ int stdSound_IsPlaying(stdSound_buffer_t* pSoundBuf, rdVector3 *pos)
      if (pSoundBuf->vol == 0.0)
          return 0;
  
+-#ifdef OPENJKDF2_ENABLE_CAPTURE
 -    if ((Main_bHeadless || stdCapture_IsActive())) return 0;
+-#else
+-    if (Main_bHeadless) return 0;
+-#endif
 +    if (stdSound_SkipOutput()) return 0;
  
      ALint source_state;
      alGetSourcei(pSoundBuf->source, AL_SOURCE_STATE, &source_state);
 diff --git a/src/World/sithItem.c b/src/World/sithItem.c
-index 1cfd86e3b7acb73540c70fbaa853c6baff1997d9..b18dac506ec5783d489ee92fc73ab84fe16e3d95 100644
+index 1cfd86e3..b18dac50 100644
 --- a/src/World/sithItem.c
 +++ b/src/World/sithItem.c
 @@ -1,4 +1,5 @@
@@ -6830,7 +6952,7 @@ index 1cfd86e3b7acb73540c70fbaa853c6baff1997d9..b18dac506ec5783d489ee92fc73ab84f
              pItem->itemParams.msecLastTouchTime = sithTime_g_msecGameTime + 500;
          }
 diff --git a/src/World/sithSoundClass.c b/src/World/sithSoundClass.c
-index a02049a299154848956ac1f9fb8fa797c3b7c9c1..04e1b9e85b68fd72743ab9dffd8a35fd1ceb549f 100644
+index a02049a2..04e1b9e8 100644
 --- a/src/World/sithSoundClass.c
 +++ b/src/World/sithSoundClass.c
 @@ -1,4 +1,5 @@
@@ -6916,7 +7038,7 @@ index a02049a299154848956ac1f9fb8fa797c3b7c9c1..04e1b9e85b68fd72743ab9dffd8a35fd
      sithPlayingSound *v5; // edi
  
 diff --git a/src/World/sithThing.c b/src/World/sithThing.c
-index 76c4d881099ea31e193ad2f8af7b3b8446adad98..b4e68e1846bd21182412360a3ff193b7cb2a2959 100644
+index 9546a013..cce6ae7d 100644
 --- a/src/World/sithThing.c
 +++ b/src/World/sithThing.c
 @@ -1,4 +1,5 @@
@@ -6925,7 +7047,7 @@ index 76c4d881099ea31e193ad2f8af7b3b8446adad98..b4e68e1846bd21182412360a3ff193b7
  
  #include "General/stdHashtbl.h"
  #include "General/util.h"
-@@ -471,6 +472,7 @@ flex_t sithThing_DamageThing(SithThing *pThing, SithThing *pDamageThing, flex_t
+@@ -472,6 +473,7 @@ flex_t sithThing_DamageThing(SithThing *pThing, SithThing *pDamageThing, flex_t
          return 0.0;
      if ( (pThing->flags & (SITH_TF_DISABLED|SITH_TF_DEAD|SITH_TF_DESTROYED)) != 0 )
          return 0.0;
@@ -6934,7 +7056,7 @@ index 76c4d881099ea31e193ad2f8af7b3b8446adad98..b4e68e1846bd21182412360a3ff193b7
      {
          param1 = (flex_t)(unsigned int)hitType; // FLEXTODO
 diff --git a/src/World/sithWeapon.c b/src/World/sithWeapon.c
-index 88c6f100880d39ff7cc6a654d7b17ac982164e09..696ee5a9b49611e8056cb49c0a34123853f1c50e 100644
+index 88c6f100..696ee5a9 100644
 --- a/src/World/sithWeapon.c
 +++ b/src/World/sithWeapon.c
 @@ -1,3 +1,4 @@
