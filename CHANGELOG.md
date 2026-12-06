@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased — Candidate v165: SBX Ledge Confidence, Anti-Jump-Spam & Soft-Landing Force Jump Tap
+
+- Promote **Candidate v165** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, `web_bots/candidate/unified-v165.patch` + `build_unified_v165.py`, bit-exact Emscripten `6.0.12` on `2bc6a33b` kit 265) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, `native/candidate/bot-competitive-v165.patch` + `native/competitive-relink-linux-x86_64.tar.gz`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), with **100% strict `!Bot_SbxActive()` vanilla invariance** across JK1, MotS, and JHS (verified `0` nav-graph node/edge diff on `m10.jkl`, `m_boss15.jkl`, and `jhs.jkl`).
+- **Physics-exact SBX Soft-Landing Force Jump Tap (`Bot_SbxSoftLandingTick`)**:
+  - Replaces sky-high premature `mhalt` pogo bouncing (`vz < -1.55`) with a floor-proximity soft-landing controller using exact `sithCollision_FallHurt` / `kyle.cog` half-fall math (`dmg_sbx = 22.5 * (v_n - 2.5)^2`), Stage-1 pre-brake for ultra-high `> 5.5u` shafts (`m4`), and Stage-2 touchdown tap (`d_floor in [d_min, d_max]`) delivering `0.0 HP` landings on `4.57u` JHS roof drops and `8.90u` `m4` shafts at 20–100 Hz.
+  - Runs unconditionally every alive frame (no longer bypassed by Force Grip, `nextForce`, `target == NULL`, or `Bot_SbxLedgeRecovery`), enforces a 2-frame airborne press/release state machine (`sbx.fjTapPhase`) with `curPower == 21` hotkey suppression (preventing `sithInventory.c:1363` latch desync and `force_jump.cog` grounded `+3.90 Z` re-launches), reserves `20` mana during damaging drops, and skips water & `SITH_SECTOR_FALLDEATH` pits.
+- **3D Sloped/Flat Ceiling Governor & Anti-Jump-Spam**:
+  - Adds `jkBotSbx_CeilingSafeForImpulse` (`-dot(vel, ceilNorm)` up to `3.20u` ahead) to prevent `mflip` / Force Jump ceiling splatters on flat ceilings and sloped arches (`m_boss17`, `m2`, `m5`, `jhs`), plus a `SITH_SECTOR_USETHRUST` guard for `m5.jkl` antigrav tubes.
+  - Eliminates flat-ground combat Force Jump spam (`targetDz >= 0.65f` + `0.60/1.20/1.80u` chasm-landing guard), forbids `routeElevated` Force Jumps on `BOT_ROUTE_WALK` / `BOT_ROUTE_LIFT` stairs & ramps, upgrades shortcut scanning to `Bot_ForceJumpProfile` ballistic checks with Dijkstra savings & 25s strike memory, trims neutral front-flip spam, and caps `modeNavChain` to `1.45s` with immediate grounded release.
+- **SBX Ledge Confidence & Stock / JHS Compatibility**:
+  - Introduces `Bot_SbxDropIsTrueHazard`, `Bot_MaxDropLimit()` (`4.85f` in SBX vs unchanged `1.70f` in vanilla), and SBX-only relaxation of dry-terrace `Bot_GroundCorridor`, `Bot_RunSafeDrop`, `Bot_ClampCombatMoveAgainstCliff`, and `Bot_GuardGround` (scoping high-ground hold to active close-range combat `<= 2.60u` and eliminating dry-terrace crouch-braking) while preserving strict void protection on `SITH_SECTOR_FALLDEATH` (`m_boss15`, `jhs` `sec 5/6/8`).
+  - Protects `jhs.jkl` `sec 5` `Hint_Walk` / `SITH_TF_STANDABLE` stepping-stone bridges from `Bot_SbxLedgeRecovery` preemption / `FALLDEATH` `lastSafePos` recording, and uses `SITHBIN_F_JUMP` fallback when `jhs_start.cog` zeroes `bin 20`.
+- Adds `tests/test_bot_sbx_nav.py` and updates `native/tests/run_sbx_unit_tests.py` & `native/tests/run_force_jump_ceiling_tests.py`.
+
 ## Unreleased — Upstream Engine Sync: JKWeb `2bc6a33b` (Kit 265) & OpenJKDF2 `b724b7f5`
 
 - **JKWeb WASM bot engine (`web_bots/` → `tristamus/OpenJKDF2:web-mp` `2bc6a33b09a26da2d73bfbe3bde3cb8bf7b5ea36`, kit 265)**:

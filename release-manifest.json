@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "e996d8cb5810dcccce83a28b64bdd17887799b890fe320963c8547169fb4f5be"
+      "sha256": "f422a6cabc477392ce5247c8949b6feb0e4b002023f2bcb31614cab39e9dddfd"
     },
     "LICENSE": {
       "mode": 420,
@@ -50,11 +50,11 @@
     },
     "bin/bots-jkweb/openjkdf2.js": {
       "mode": 420,
-      "sha256": "f97892570e8bed612151aea4ee19bdbaa69955ea461493855751a4e541b2f776"
+      "sha256": "08408e3d12099e41bdb50c5b63dabde065241dc92a7cc54c67d8815ee255a3fd"
     },
     "bin/bots-jkweb/openjkdf2.wasm": {
       "mode": 420,
-      "sha256": "a9bc24c103efd463a96971172285b6a126583739f81a0d5ca982ff51bd3d50f5"
+      "sha256": "88396146240de8aefcd4d5714df0b2288b6afbe2d227d2904661b3bf2ebf03bc"
     },
     "bin/bots-linux-x86_64/jk-bot-client": {
       "mode": 493,
@@ -62,7 +62,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-competitive": {
       "mode": 493,
-      "sha256": "3613074002c1e90c0d23a2d99078b9779cb2b2829993a2ad29c5d27bc0ccfaac"
+      "sha256": "9d349a9391db0e1166c7b520eb53e9161c2511e18bc8715f875b524f292382a1"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -1020,6 +1020,10 @@
       "mode": 420,
       "sha256": "0304c2955834b63b21c1ebdac4cb5f7e558666cc46501537075c884038d8c9fa"
     },
+    "native/candidate/bot-competitive-v165.patch": {
+      "mode": 420,
+      "sha256": "e71f0726eb9c14ec4df310e7dce1fd8c0b68ed914d4c7517e12f8bf60efaff03"
+    },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
       "sha256": "e223093b1aa58fd6667af1eb486f25edd0167ae9bc4d1c23246828e5b1db93cb"
@@ -1170,7 +1174,7 @@
     },
     "native/competitive-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "6c50ad90b298041ee79fa2d6abe484fe2f5d4fed4ac781271d2c81ea894b05cf"
+      "sha256": "7b8cfec81e13cad02b182a0c34ba57a0d5280fdafc430aac72c457c3e2590565"
     },
     "native/competitive-stock-build.json": {
       "mode": 420,
@@ -1346,7 +1350,7 @@
     },
     "native/tests/run_force_jump_ceiling_tests.py": {
       "mode": 420,
-      "sha256": "b0762914553e8a93874ecaad2eddd49915d1e03dcf3d1ba2ed5538013ee52c42"
+      "sha256": "a217a5486c5d6960c3e1740916fb3a5c6aa9e2700b2faf73786ddce9c97c547d"
     },
     "native/tests/run_jhs_landing_tests.py": {
       "mode": 420,
@@ -1362,7 +1366,7 @@
     },
     "native/tests/run_sbx_unit_tests.py": {
       "mode": 493,
-      "sha256": "d0a83b9c07a08c9dbbd321c10b02584b637a1f1b2c61994a81fa17324c64edf0"
+      "sha256": "55e08a601381aebda60c6f3678dedb82a9ba4b8ffaf8cb08ceb6d97514fda6ec"
     },
     "native/tests/run_server_admin_tests.py": {
       "mode": 420,
@@ -1703,6 +1707,10 @@
     "native/v164-stock-build.json": {
       "mode": 420,
       "sha256": "97950058f3477fe16f393c72110d18d514bfb42d48666b35e88a6394287fe076"
+    },
+    "native/v165-stock-build.json": {
+      "mode": 420,
+      "sha256": "f54e1ac9b62236dc4f1d80159df75243f9c07ec6825085008ffaed0cdc6eede8"
     },
     "packaging/Dockerfile": {
       "mode": 420,
@@ -3472,6 +3480,10 @@
       "mode": 420,
       "sha256": "abe799197fdad07b93e69ddb4c2260befcbc26f81a9a6864f5174cc140c5300e"
     },
+    "tests/test_bot_sbx_nav.py": {
+      "mode": 493,
+      "sha256": "e0ce22ea980af7c36ea785d1673f715aeee7316fa412f26761b94b6626288614"
+    },
     "tests/test_bot_tactics.py": {
       "mode": 420,
       "sha256": "7dc1b4869e25e29069fba652005f3c53c7231a431e392b2d02392519337ed03d"
@@ -3924,6 +3936,10 @@
       "mode": 420,
       "sha256": "dd407c0c40186f4947b5bdd764a9eba1dccf03f88369194b02f0e1155da66a12"
     },
+    "web_bots/candidate/build_unified_v165.py": {
+      "mode": 420,
+      "sha256": "7598895f1e4537eefb09ae85b6e579fb44e454d09456c03a8d691f5bea67d934"
+    },
     "web_bots/candidate/c3-door-access.patch": {
       "mode": 420,
       "sha256": "67ea383f11b937ee9eb9c80890a6c9ae73818b2896071508baefc6404e702a2d"
@@ -4087,6 +4103,14 @@
     "web_bots/candidate/unified-v164.patch": {
       "mode": 420,
       "sha256": "85f38182607fc6f33ff64d0295f5c015bd2f547a0d872143226eaca841714139"
+    },
+    "web_bots/candidate/unified-v165-wasm.json": {
+      "mode": 420,
+      "sha256": "b9e0e79addd445c91d3784a7dc5e2ca4aa16095d09f6fdd8e484294dd5ba12ee"
+    },
+    "web_bots/candidate/unified-v165.patch": {
+      "mode": 420,
+      "sha256": "a3e3ba63a84d710ce478c75370e8f8bf53817eab21ba29ddda2047319d5b6bd8"
     },
     "web_bots/client.js": {
       "mode": 420,

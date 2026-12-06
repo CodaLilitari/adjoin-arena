@@ -491,12 +491,13 @@ static void test_saberthrow_push_and_evasion(void)
                           }
                       }
 
-    /* Midair Force Flip & Force Halt (general fall-damage prevention < -1.55 + climb dz > 0.30) */
-    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, -1.65f, 0.0f, 0, 0, 0) == JKBSBX_MIDAIR_FORCE_HALT);
-    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 20.0f,  0, -1.65f, 0.0f, 0, 0, 0) == JKBSBX_MIDAIR_NONE); /* needs 25 mana */
-    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, 0.30f,  0.35f, 1, 0, 0) == JKBSBX_MIDAIR_FORCE_FLIP_FWD);
-    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, 0.30f,  0.35f, 1, 0, 1) == JKBSBX_MIDAIR_NONE);
-    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 15.0f,  0, -2.60f, 0.0f, 0, 0, 0) == JKBSBX_MIDAIR_NONE);
+    /* v165: JKBSBX_MIDAIR_FORCE_HALT deleted from PlanMidairForceJump (owned by PlanSoftLandingTap);
+       mflip requires targetDz > 0.55f and mana >= 40 (preserving 20 mana landing reserve). */
+    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, -1.65f, 0.0f, 0, 0, 0) == JKBSBX_MIDAIR_NONE);
+    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, 0.30f,  0.35f, 1, 0, 0) == JKBSBX_MIDAIR_NONE); /* < 0.55f bump */
+    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, 0.30f,  0.70f, 1, 0, 0) == JKBSBX_MIDAIR_FORCE_FLIP_FWD);
+    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 120.0f, 0, 0.30f,  0.70f, 1, 0, 1) == JKBSBX_MIDAIR_NONE);
+    assert(jkBotSbx_PlanMidairForceJump(0, 0, 1, 4, 35.0f,  0, 0.30f,  0.70f, 1, 0, 0) == JKBSBX_MIDAIR_NONE); /* needs 40 mana */
 
     /* Ledge Recovery 6-way midair Roll planner: exhaustive check that |slide| == 1.0 ALWAYS (NEVER 0!) */
     {
@@ -535,9 +536,9 @@ static void test_saberthrow_push_and_evasion(void)
         assert(hold >= 0.20f && hold <= 0.35f);
         /* Low ceiling < 0.70 -> blocked */
         assert(jkBotSbx_PlanGroundForceJump(1, 0, 0, 1, 4, 200.0f, 1, 2.0f, 0.80f, 1, 1.5f, 1, 0.60f, 0.25f, 1, &hold) == 0);
-        /* Combat verticality / gap-close jump at >= 85 mana */
-        assert(jkBotSbx_PlanGroundForceJump(1, 0, 0, 1, 4, 90.0f, 1, 1.80f, 0.0f, 0, 9.0f, 1, 2.0f, 0.35f, 1, &hold) == 2);
-        assert(jkBotSbx_PlanGroundForceJump(1, 0, 0, 1, 4, 70.0f, 1, 1.80f, 0.0f, 0, 9.0f, 1, 2.0f, 0.35f, 1, &hold) == 0);
+        /* v165: flat combat jump spam removed (targetDz == 0 -> 0); requires targetDz >= 0.65f */
+        assert(jkBotSbx_PlanGroundForceJump(1, 0, 0, 1, 4, 90.0f, 1, 1.80f, 0.0f, 0, 9.0f, 1, 2.0f, 0.35f, 1, &hold) == 0);
+        assert(jkBotSbx_PlanGroundForceJump(1, 0, 0, 1, 4, 90.0f, 1, 1.80f, 0.80f, 0, 9.0f, 1, 2.0f, 0.35f, 1, &hold) == 1);
     }
 }
 
@@ -580,7 +581,11 @@ typedef struct {
 typedef struct { rdModel3 *model3; } rdThing;
 typedef struct { char name[32]; int32_t aJoints[10]; } SithPuppetClass;
 typedef struct { int majorMode; } SithPuppet;
-typedef struct { uint32_t id; uint32_t flags; } SithSector;
+typedef struct SithSector { uint32_t id; uint32_t flags; rdVector3 thrust; } SithSector;
+typedef struct { SithSector *sector; } SithAdjoin;
+typedef struct { rdVector3 normal; } SithFace;
+typedef struct { SithFace face; } SithSurfaceInfo;
+typedef struct { uint32_t flags; SithAdjoin *pAdjoin; SithSector *pSector; SithSurfaceInfo surfaceInfo; } SithSurface;
 typedef struct { flex_t binWait; } SithItemSlot;
 typedef struct {
     int curWeaponID;
@@ -602,6 +607,8 @@ typedef struct SithThing {
     uint32_t flags;
     uint32_t jkFlags;
     uint32_t attach_flags;
+    uint32_t moveType;
+    struct SithThing *attachedThing;
     flex_t collideSize;
     flex_t moveSize;
     rdVector3 position;
@@ -627,9 +634,21 @@ enum {
     SITH_SECTOR_USETHRUST = 8,
     SITH_SECTOR_NOGRAVITY = 16,
     SITH_SECTOR_FALLDEATH = 0x20,
+    SITH_SECTOR_NOACTORENTER = 0x40,
+    SITH_SURFACE_WATER = 0x2,
+    SITH_SURFACE_VERYDEEPWATER = 0x4,
+    SITH_SURFACE_200000 = 0x200000,
     SITH_TF_STANDABLE = 0x10,
+    SITH_MT_PATH = 2,
     SITH_AF_IMMOBILE = 0x40000,
     SITH_PF_CROUCHING = 0x100,
+    SITH_PF_ONWATERSURFACE = 0x2000,
+    SITHCOLLISION_ADJOINCROSS = 1,
+    SITHCOLLISION_WORLD = 2,
+    SITHCOLLISION_THING = 4,
+    RAYCAST_200 = 0x200,
+    RAYCAST_800 = 0x800,
+    RAYCAST_2000 = 0x2000,
     SITHBIN_JEDI_RANK = 20,
     SITHBIN_F_JUMP = 21,
     SITHBIN_F_SPEED = 22,
@@ -659,7 +678,11 @@ enum {
     INPUT_FUNC_SELECT0 = 19,
     INPUT_FUNC_NEXTINV = 20,
     INPUT_FUNC_USEINV = 21,
+    INPUT_FUNC_NEXTSKILL = 22,
+    INPUT_FUNC_PREVSKILL = 23,
+    INPUT_FUNC_USESKILL = 24,
     INPUT_FUNC_ACTIVATE0 = 42,
+    INPUT_FUNC_ACTIVATE31 = 73,
     INPUT_FUNC_MAX = 96
 };
 
@@ -691,8 +714,20 @@ typedef struct {
 } SithWorld;
 
 typedef struct { rdVector3 pos; SithSector *sector; } BotNode;
-enum { BOT_NODES = 64, BOT_ROUTE_JUMP = 2, BOT_ROUTE_RUNJUMP = 3 };
+enum {
+    BOT_NODES = 64,
+    BOT_ROUTE_WALK = 0,
+    BOT_ROUTE_DROP = 1,
+    BOT_ROUTE_JUMP = 2,
+    BOT_ROUTE_RUNJUMP = 3,
+    BOT_ROUTE_LIFT = 4,
+    BOT_ROUTE_SWIM = 5,
+    BOT_ROUTE_WATER_ENTRY = 6,
+    BOT_ROUTE_WATER_EXIT = 7,
+    BOT_ROUTE_FORCEJUMP = 8
+};
 #define BOT_FOOT_HEIGHT 0.120114f
+#define BOT_MAX_DROP 1.70f
 #define BOT_DEG 57.2957795f
 #define BT_ON(x) 1
 #define BT(x) 720.0f
@@ -724,19 +759,32 @@ static struct { SithThing *pLocalPlayer; } jkPlayer_playerInfos[JKPLAYER_NUM_INF
 
 static struct {
     char name[32];
-    int sabersOnly, forceEnabled, followingRoute, routePos, routeCount, routeMode, routeAim, nNodes, goal;
+    int sabersOnly, forceEnabled, followingRoute, routePos, routeCount, routeMode, routeAim, nNodes, goal, hintWalkActive, targetSlot;
+    flex_t hintWalkAt;
+    flex_t seenSlotAt[JKPLAYER_NUM_INFOS];
+    int moveRun, moveBoost;
     int route[16];
     BotNode nodes[BOT_NODES];
     SithWorld *world;
     flex_t now, frameDt, rawTurn, rawPitch, nextSelect, nextForce, nextJump, hurtUntil, dodgeBy, forceThreatUntil, grippedUntil, kiteAirUntil, strafeUntil;
-    int forceBin, forceTarget, strafeSide, saberTapTicks, saberSwingHeavy, saberSwingDir, saberSwingSnapped;
+    int forceBin, forceTarget, forceCancel, strafeSide, saberTapTicks, saberSwingHeavy, saberSwingDir, saberSwingSnapped;
     flex_t saberSwingAt, saberReleaseUntil;
     flex_t axes[INPUT_FUNC_MAX];
     int keys[INPUT_FUNC_MAX], previous[INPUT_FUNC_MAX];
     struct { int saberHeavy, saberLight; } tele;
 } bot;
 
-static struct { flex_t waterExitUntil; } nav;
+static struct { flex_t waterExitUntil; int liftCount; int liftForNode[BOT_NODES]; } nav;
+typedef struct {
+    int type;
+    rdVector3 hitNorm;
+    SithSurface *surface;
+    SithThing *pThingCollided;
+    flex_t distance;
+} SithCollision;
+static int mockCollPending = 0;
+static SithCollision mockCollHit;
+static SithSurface mockCollSurf;
 
 static flex_t Bot_Min(flex_t a, flex_t b) { return a < b ? a : b; }
 static flex_t Bot_Max(flex_t a, flex_t b) { return a > b ? a : b; }
@@ -746,6 +794,36 @@ static flex_t Bot_Dot(rdVector3 a, rdVector3 b) { return a.x * b.x + a.y * b.y +
 static flex_t Bot_Len(rdVector3 a) { return sqrtf(Bot_Dot(a, a)); }
 static flex_t Bot_Distance(rdVector3 a, rdVector3 b) { return Bot_Len(Bot_Sub(a, b)); }
 static flex_t Bot_Horizontal(rdVector3 a) { return sqrtf(a.x * a.x + a.y * a.y); }
+static flex_t Bot_Unit(void) { return 0.5f; }
+static void sithCollision_SearchForCollisions(SithSector *sec, SithThing *self, const rdVector3 *from,
+                                              const rdVector3 *dir, flex_t maxDist, flex_t radius, int flags)
+{
+    (void)self; (void)radius; (void)flags;
+    mockCollPending = 0;
+    if (!dir || dir->z >= 0.0f) return; /* upward probes handled by Bot_ProbeCeilingUp */
+    if (!mockHasDryFloor || (sec && (sec->flags & SITH_SECTOR_FALLDEATH))) return;
+    if (mockDropLethal == 1) return; /* simulate void / lethal drop */
+    if (mockDropLethal == 2 && from && from->x > 0.25f && from->y <= 1.10f) return;
+    flex_t dist = from ? (from->z - mockFloorZ) : 0.12f;
+    if (dist < 0.0f) dist = 0.12f;
+    if (dist <= maxDist) {
+        memset(&mockCollHit, 0, sizeof(mockCollHit));
+        memset(&mockCollSurf, 0, sizeof(mockCollSurf));
+        mockCollSurf.pSector = sec;
+        mockCollSurf.surfaceInfo.face.normal = (rdVector3){0, 0, 1};
+        mockCollHit.type = SITHCOLLISION_WORLD;
+        mockCollHit.distance = dist;
+        mockCollHit.hitNorm = (rdVector3){0, 0, 1};
+        mockCollHit.surface = &mockCollSurf;
+        mockCollPending = 1;
+    }
+}
+static SithCollision *sithCollision_PopStack(void)
+{
+    if (mockCollPending) { mockCollPending = 0; return &mockCollHit; }
+    return NULL;
+}
+static void sithCollision_DecreaseStackLevel(void) { mockCollPending = 0; }
 
 static SithInventoryType *sithInventory_GetType(int bin) { return (bin >= 0 && bin < 200) ? &mockTypes[bin] : NULL; }
 static int sithInventory_GetCurrentWeapon(SithThing *s) { return s->actorParams.pPlayer->curWeaponID; }
@@ -770,18 +848,28 @@ static int Bot_DropIsLethal(rdVector3 p, SithSector *h)
     if (mockDropLethal == 2) return p.x > 0.25f && p.y <= 1.10f;
     return mockDropLethal != 0;
 }
-static flex_t Bot_MeasureCeilingClearance(SithThing *self, rdVector3 v, rdVector3 *n)
+__attribute__((unused)) static flex_t Bot_MeasureCeilingClearance(SithThing *self, rdVector3 v, rdVector3 *n)
 { (void)self; (void)v; if (n) *n = (rdVector3){0, 0, -1}; return mockCeilH; }
 static flex_t Bot_SafeMaxForceJumpHold(SithThing *self, flex_t h, rdVector3 n, int t)
 { (void)self; (void)n; (void)t; return h >= 1.0f ? 0.30f : 0.0f; }
+static flex_t Bot_ProbeCeilingUp(SithThing *self, rdVector3 pos, SithSector *sec, flex_t maxDist, rdVector3 *normOut)
+{ (void)self; (void)pos; (void)sec; if (normOut) *normOut = (rdVector3){0,0,-1}; return mockCeilH < maxDist ? mockCeilH : maxDist; }
+static int Bot_SectorLethalTrap(SithThing *self, rdVector3 pos, SithSector *sec)
+{ (void)self; (void)pos; (void)sec; return 0; }
+static flex_t Bot_CeilingHeightAt(SithThing *self, rdVector3 pos, SithSector *sec, flex_t maxDist)
+{ (void)self; (void)pos; (void)sec; (void)maxDist; return mockCeilH; }
+static int Bot_ForceJumpProfile(BotNode *a, BotNode *b, int rank, flex_t *durOut, flex_t *holdOut)
+{ (void)a; (void)b; (void)rank; if (durOut) *durOut = 0.65f; if (holdOut) *holdOut = 0.08f; return 1; }
+static int Bot_IntentionalWaterLeg(const SithThing *self)
+{ (void)self; return 0; }
 static int Bot_NeedsSeeing(SithThing *s) { (void)s; return mockNeedsSeeing; }
 static int Bot_AddNode(rdVector3 p, SithSector *s, int i, flex_t d) { (void)p; (void)s; (void)i; (void)d; return 0; }
 static int Bot_SaberAllyHazard(SithThing *s, rdVector3 *o) { (void)s; (void)o; return 0; }
 static int Bot_ActuallyOnWaterSurface(SithThing *s) { (void)s; return mockOnWaterSurf; }
 static int Bot_EnemySaberGuarding(const SithThing *s, const SithThing *t) { (void)s; (void)t; return mockEnemyGuard; }
 static int Bot_NearLethalDrop(SithThing *s, rdVector3 p, SithSector *h, flex_t r) { (void)s; (void)p; (void)h; (void)r; return mockNearHazard; }
-static int Bot_NearLethalDropDir(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t r) { (void)s; (void)p; (void)h; (void)d; (void)r; return !mockDirSafe; }
-static int Bot_UnplannedCliffOrWaterDropEx(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t r, int a, flex_t b)
+__attribute__((unused)) static int Bot_NearLethalDropDir(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t r) { (void)s; (void)p; (void)h; (void)d; (void)r; return !mockDirSafe; }
+__attribute__((unused)) static int Bot_UnplannedCliffOrWaterDropEx(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t r, int a, flex_t b)
 { (void)s; (void)p; (void)h; (void)d; (void)r; (void)a; (void)b; return mockNearHazard || !mockDirSafe; }
 static int Bot_SafeDirection(SithThing *s, rdVector3 d, int a, flex_t r, rdVector3 *b) { (void)s; (void)d; (void)a; (void)r; (void)b; return mockDirSafe; }
 static int Bot_PlayerSlot(SithThing *t) { return t ? 1 : -1; }
@@ -835,7 +923,7 @@ static void reset_mocks(void)
     mockHasLos = mockDirSafe = mockHasDryFloor = mockClear = 1;
     mockFloorZ = 0.0f;
     mockCeilH = 2.0f;
-    bot.goal = -1;
+    bot.goal = -1; bot.targetSlot = -1;
     mockReqForceBin = -1;
     memset(jkPlayer_playerInfos, 0, sizeof(jkPlayer_playerInfos));
 }
@@ -1162,6 +1250,11 @@ int main(void)
         bot.now += 1.0f;
         assert(Bot_SbxForceCombat(&self, &enemy, 5.0f) == 1);
         assert(sbx.doneMidairFlip == 1 && sbx.saberDisarmedByFlip == 1);
+        /* Clean frame T+1 airborne release (v165 fjTapPhase 1 -> 0) before next midair FJ! */
+        memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+        memset(bot.keys, 0, sizeof(bot.keys));
+        bot.now += 0.02f;
+        Bot_SbxSoftLandingTick(&self);
         /* Also verify Bot_SbxLedgeRecovery mflip latches saberDisarmedByFlip=1! */
         sbx.hasLastSafe = 1;
         sbx.lastSafePos = (rdVector3){0.0f, 0.0f, 2.0f};
@@ -1176,6 +1269,10 @@ int main(void)
         bot.now += 1.0f;
         assert(Bot_SbxLedgeRecovery(&self) == 1);
         assert(sbx.doneMidairFlip == 1 && sbx.saberDisarmedByFlip == 1);
+        memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+        memset(bot.keys, 0, sizeof(bot.keys));
+        bot.now += 0.02f;
+        Bot_SbxSoftLandingTick(&self);
         /* Restore grounded state */
         mockDropLethal = 0;
         self.attach_flags = SITH_ATTACH_SURFACE;
@@ -1243,20 +1340,34 @@ int main(void)
     memset(bot.keys, 0, sizeof(bot.keys));
     memset(bot.previous, 0, sizeof(bot.previous));
     bot.now += 1.0f;
+    /* v165 curPower==21 fix: Force Jump and Force Speed NEVER share the same tick!
+       Tick 1: Force Jump Halt fires (and suppresses Speed so curPower stays 21).
+       Tick 2: fjTapPhase==1 releases Force Jump cleanly while airborne.
+       Tick 3: Emergency Force Speed ON + 0-mana Midair Roll with |slide| == 1.0f! */
     assert(Bot_SbxLedgeRecovery(&self) == 1);
     assert(sbx.teleLedgeRec == 1);
-    assert(bot.keys[Bot_PowerKey(SITHBIN_F_SPEED)] == 1); /* Emergency Force Speed ON! */
     assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1);  /* Midair Force Halt (+3.0 Z)! */
+    assert(bot.keys[Bot_PowerKey(SITHBIN_F_SPEED)] == 0); /* Suppressed on FJ press tick (curPower==21 invariant)! */
     assert(sbx.teleMidairHalts >= 1);
-    /* Next tick (Force Jump cooldown active): fires 0-mana Midair Roll with |slide| == 1.0f! */
-    mockAct[SITHBIN_F_SPEED] = 1;
+    /* Tick 2: clean airborne release of Force Jump (fjTapPhase 1 -> 0) */
+    memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+    memset(bot.keys, 0, sizeof(bot.keys));
+    bot.now += 0.02f;
+    assert(Bot_SbxLedgeRecovery(&self) == 1);
+    Bot_SbxSoftLandingTick(&self);
+    assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 0);
+    assert(sbx.fjTapPhase == 0);
+    /* Tick 3 (Force Jump cooldown active): Emergency Force Speed ON + 0-mana Midair Roll with |slide| == 1.0f! */
     memset(bot.keys, 0, sizeof(bot.keys));
     memset(bot.previous, 0, sizeof(bot.previous));
     bot.now += 0.02f;
     assert(Bot_SbxLedgeRecovery(&self) == 1);
+    assert(bot.keys[Bot_PowerKey(SITHBIN_F_SPEED)] == 1); /* Emergency Force Speed ON on clean non-FJ tick! */
     assert(bot.keys[Bot_PowerKey(JKBSBX_BIN_EVASION)] == 1);
     assert(fabsf(bot.axes[INPUT_FUNC_SLIDE]) == 1.0f); /* NEVER 0 (no Flying Kick)! */
     /* After Halt boosts vel.z to +0.80 -> 0.30s later chains Midair Force Flip (+2.0 Z)! */
+    mockAct[SITHBIN_F_SPEED] = 1;
+    mockCeilH = 4.0f;
     self.physicsParams.vel.z = 0.80f;
     memset(bot.keys, 0, sizeof(bot.keys));
     memset(bot.previous, 0, sizeof(bot.previous));
@@ -1264,6 +1375,11 @@ int main(void)
     assert(Bot_SbxLedgeRecovery(&self) == 1);
     assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1);
     assert(sbx.doneMidairFlip == 1);
+    /* Clean release tick */
+    memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+    memset(bot.keys, 0, sizeof(bot.keys));
+    bot.now += 0.02f;
+    Bot_SbxSoftLandingTick(&self);
     /* Falling again (vel.z = -0.20) resets doneMidairFlip and repeats Force Halt! */
     self.physicsParams.vel.z = -0.20f;
     memset(bot.keys, 0, sizeof(bot.keys));
@@ -1272,6 +1388,10 @@ int main(void)
     assert(Bot_SbxLedgeRecovery(&self) == 1);
     assert(sbx.doneMidairFlip == 0);
     assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1);
+    memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+    memset(bot.keys, 0, sizeof(bot.keys));
+    bot.now += 0.02f;
+    Bot_SbxSoftLandingTick(&self);
     /* Valley Tower regression: recovery MUST pick upper deck (z=5.20) over fatal ground node (z=-0.50)! */
     {
         sbx.hasLastSafe = 1;
@@ -1336,6 +1456,7 @@ int main(void)
         self.position = (rdVector3){0.0f, 0.6f, 0.25f};
         self.physicsParams.vel = (rdVector3){0.0f, 1.8f, 2.40f};
         mockDropLethal = 1;
+        mockCeilH = 4.0f;
         mockInv[SITHBIN_FORCEMANA] = 120.0f;
         mockAct[SITHBIN_F_JUMP] = 0;
         sbx.doneMidairFlip = 0;
@@ -1348,6 +1469,10 @@ int main(void)
         assert(sbx.teleLedgeRec == prevLedgeRec); /* NOT hijacked by emergency ledge rec! */
         assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1); /* Chains Midair Force Flip toward upper deck! */
         assert(sbx.navJumpUntil >= prevUntil);
+        memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+        memset(bot.keys, 0, sizeof(bot.keys));
+        bot.now += 0.02f;
+        Bot_SbxSoftLandingTick(&self);
         /* Falling far below takeoff (z=-1.00 < startZ - 0.85) -> DOES yield to emergency BOT_SBX_LEDGE_REC! */
         self.position = (rdVector3){0.0f, 0.8f, -1.00f};
         self.physicsParams.vel = (rdVector3){0.0f, 0.5f, -0.50f};
@@ -1449,6 +1574,127 @@ int main(void)
     Bot_SbxMaintainLoadout(&self);
     assert(sbx.stanceLogged == 1 && sbx.colorLogged == 1);
 
+    /* 10. v165 runtime nav, ledge confidence & soft-landing Force Jump tap checks */
+    {
+        self.attach_flags = SITH_ATTACH_SURFACE;
+        self.position = (rdVector3){0.0f, 0.0f, 0.0f};
+        self.physicsParams.vel = (rdVector3){0.0f, 0.0f, 0.0f};
+        self.actorParams.health = 100.0f;
+        mockInv[SITHBIN_JEDI_RANK] = 4.0f;
+        mockInv[SITHBIN_F_JUMP] = 4.0f;
+        mockInv[SITHBIN_FORCEMANA] = 100.0f;
+        mockHasDryFloor = 1;
+        mockDropLethal = 0;
+        mockFloorZ = 0.0f;
+        assert(Bot_SbxDropSafeForHealth(&self, 4.57f) == 1);
+        assert(Bot_SbxDropSafeForHealth(&self, 6.00f) == 1);
+        int sprintOk = 0;
+        assert(Bot_SbxEffectiveWalkDrop(&self, 1, &sprintOk) >= 4.80f);
+        rdVector3 clampedMove = {0, 0, 0};
+        assert(Bot_SbxClampCombatMove(&self, (rdVector3){0, 1, 0}, 1.0f, 0.0f, &clampedMove) == 1);
+        assert(Bot_SbxGuardShouldBrake(&self, (rdVector3){0, 0.4f, 0}, (rdVector3){0, 0.4f, -0.5f}, &sec0, 0.0f, 1, 0) == 0);
+        Bot_SbxCountNavForceJump();
+        /* Airborne soft-landing reserve + 2-frame tap state machine */
+        self.attach_flags = 0;
+        self.position = (rdVector3){0.0f, 0.0f, 0.40f};
+        self.physicsParams.vel = (rdVector3){0.0f, 0.0f, -4.40f};
+        mockInv[SITHBIN_FORCEMANA] = 25.0f;
+        assert(Bot_SbxNeedsLandingManaReserve(&self) == 1);
+        sbx.fjTapPhase = 0;
+        sbx.nextMidairFjAt = 0.0f;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.5f;
+        assert(Bot_SbxSoftLandingTick(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1);
+        assert(sbx.fjTapPhase == 1);
+        /* Next frame airborne release */
+        memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+        memset(bot.keys, 0, sizeof(bot.keys));
+        bot.now += 0.02f;
+        assert(Bot_SbxSoftLandingTick(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 0);
+        assert(sbx.fjTapPhase == 0);
+        /* Surgical fix #1: Bot_SbxGuardHoldHighGround requires !followingRoute, dist<=2.60u, seen<=0.60s */
+        {
+            jkPlayer_playerInfos[1].pLocalPlayer = &enemy;
+            bot.targetSlot = 1;
+            self.position = (rdVector3){0.0f, 0.0f, 0.0f};
+            enemy.position = (rdVector3){0.0f, 1.50f, 0.50f};
+            bot.seenSlotAt[1] = bot.now - 0.10f;
+            bot.followingRoute = 0;
+            assert(Bot_SbxGuardHoldHighGround(&self) == 1);
+            bot.followingRoute = 1;
+            assert(Bot_SbxGuardHoldHighGround(&self) == 0); /* following route -> 0 */
+            bot.followingRoute = 0;
+            enemy.position = (rdVector3){0.0f, 4.00f, 0.50f};
+            assert(Bot_SbxGuardHoldHighGround(&self) == 0); /* > 2.60u away -> 0 */
+            enemy.position = (rdVector3){0.0f, 1.50f, 0.50f};
+            bot.seenSlotAt[1] = bot.now - 1.20f;
+            assert(Bot_SbxGuardHoldHighGround(&self) == 0); /* unseen > 0.60s -> 0 */
+            bot.targetSlot = -1;
+        }
+        /* Surgical fix #2: JHS sec 5 Hint_Walk seam (<=0.40s, z>-0.15, vz>-0.90) & never record FALLDEATH lastSafePos */
+        {
+            SithSector secFd;
+            memset(&secFd, 0, sizeof(secFd));
+            secFd.id = 5;
+            secFd.flags = SITH_SECTOR_FALLDEATH;
+            SithSector *savedSec = self.sector;
+            self.sector = &secFd;
+            self.attach_flags = SITH_ATTACH_THINGFACE;
+            self.position = (rdVector3){-0.36f, -9.35f, 0.13f};
+            sbx.hasLastSafe = 0;
+            sbx.lastSafeSec = NULL;
+            Bot_SbxTrackSafePos(&self);
+            assert(sbx.hasLastSafe == 0); /* NEVER record lastSafePos in FALLDEATH sector! */
+            /* Stepping off fixture 181 across 0.17s seam onto sec 7 -> LedgeRecovery skips! */
+            self.attach_flags = 0;
+            self.physicsParams.vel = (rdVector3){0.0f, -0.50f, -0.08f};
+            bot.hintWalkActive = 0;
+            bot.hintWalkAt = bot.now - 0.17f;
+            sbx.hasLastSafe = 1;
+            sbx.lastSafePos = (rdVector3){0.0f, -10.5f, 0.0f};
+            sbx.lastSafeSec = &sec0;
+            mockDropLethal = 1;
+            mockHasDryFloor = 0;
+            assert(Bot_SbxLedgeRecovery(&self) == 0); /* Seam uninterrupted! */
+            /* True slip (vz <= -0.90f) -> LedgeRecovery catches immediately! */
+            self.physicsParams.vel.z = -1.10f;
+            sbx.fjTapPhase = 0;
+            sbx.nextMidairAt = 0.0f;
+            sbx.nextMidairFjAt = 0.0f;
+            mockInv[SITHBIN_FORCEMANA] = 100.0f;
+            assert(Bot_SbxLedgeRecovery(&self) == 1);
+            /* Clean up */
+            bot.hintWalkAt = 0.0f;
+            sbx.fjTapPhase = 0;
+            self.sector = savedSec;
+            mockDropLethal = 0;
+            mockHasDryFloor = 1;
+        }
+        /* Surgical fix #3: Part B Ground Force Jump blocked when 0.60/1.20/1.80u heading lands over FALLDEATH hazard */
+        {
+            self.attach_flags = SITH_ATTACH_SURFACE;
+            self.position = (rdVector3){0.0f, 0.0f, 0.0f};
+            self.physicsParams.vel = (rdVector3){0.0f, 0.0f, 0.0f};
+            enemy.position = (rdVector3){1.20f, 0.0f, 1.00f};
+            mockCeilH = 6.0f;
+            mockInv[SITHBIN_FORCEMANA] = 150.0f;
+            mockInv[SITHBIN_F_JUMP] = 4.0f;
+            sbx.nextGroundJumpAt = 0.0f;
+            bot.nextJump = 0.0f;
+            bot.forceBin = -1;
+            mockDropLethal = 2; /* p.x > 0.25f && p.y <= 1.10f -> true hazard along +X! */
+            mockHasDryFloor = 1;
+            mockReqForceBin = -1;
+            assert(Bot_SbxTryGroundForceJump(&self, &enemy) == 0);
+            mockDropLethal = 0;
+        }
+        /* jhs_start.cog bin 20 = 0 fallback: F_JUMP = 4 still works! */
+        mockInv[SITHBIN_JEDI_RANK] = 0.0f;
+        assert(Bot_SbxEffectiveJediRank(&self) == 4);
+    }
     printf("PASS [2/2] Runtime SBX detection, Wep 5/9/10 stance+color maintenance, 5-life Lily rotation, Bin 49 safety, Saber Throw, 5x Toggles, Hop-Spin, Staff tick-2 & Ocean guard\n");
     return 0;
 }

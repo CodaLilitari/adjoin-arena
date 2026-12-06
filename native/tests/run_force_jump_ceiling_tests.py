@@ -106,6 +106,8 @@ static int Bot_ForceReady(SithThing *self, int bin, flex_t mana) {
            sithInventory_GetInventory(self, SITHBIN_FORCEMANA) >= mana;
 }
 static int Bot_ActiveCompetitiveGrip(SithThing *self) { (void)self; return 0; }
+static int Main_bMotsCompat = 0;
+static int Bot_NearLethalDrop(SithThing *self, rdVector3 pos, SithSector *hint, flex_t r) { (void)self; (void)pos; (void)hint; (void)r; return 0; }
 
 static void sithCollision_SearchForCollisions(SithSector *sec, SithThing *self,
     const rdVector3 *from, const rdVector3 *dir, flex_t maxDist, flex_t radius, int flags)
