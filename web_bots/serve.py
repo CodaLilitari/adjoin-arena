@@ -29,6 +29,7 @@ from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 from bots.run import load_profiles
 from bots.settings import GAMES, assign_personalities, personality_index, resolve_mots_skin
 from bots.companion import ACK, HEADER, KINDS, LILY_COMMANDS, LILY_EVENTS, UINT_MAX, Hub, create_private_directory
+from web_bots.mods import ModMount, parse_mod_gobs, resolve_mod_mount
 
 HERE = Path(__file__).resolve().parent
 ASSETS = ("resource/Res1hi.gob", "resource/Res2.gob", "resource/jk_.cd", "episode/JK1MP.gob")
@@ -144,7 +145,8 @@ def persona_tsv(ident, profiles):
     return "".join(f"{event}\t{line}\n" for event, line in rows)
 
 
-SABER_COLORS = ("red", "green", "yellow", "blue", "orange", "purple", "dred")
+SABER_COLORS = ("red", "green", "yellow", "blue", "orange", "purple", "dred", "lblue", "dpurple", "silver")
+SBX_STYLE_RE = re.compile(r"^[a-z0-9_-]{1,31}$")
 CANON_SABERS = {"yun": "yellow", "emperors_hand": "purple", "lord_vader": "dred"}
 TACTICS_MEMFS_PATH = "/jk1/persist/red_tactics_v3_elite.txt"
 MOTS_TACTICS_MEMFS_PATH = "/mots/persist/red_tactics_v3_elite.txt"
@@ -200,6 +202,39 @@ def parse_saber_colors(text):
         if seat in result:
             raise argparse.ArgumentTypeError(f"--saber-colors: {seat!r} appears twice.")
         result[seat] = color
+    return result
+
+
+def seat_sbx_style(ident, sbx_style=None, sbx_styles=None):
+    """Per-seat SBX stance/style override: explicit sbx_styles map first, else global sbx_style, else None."""
+    if sbx_styles and ident in sbx_styles:
+        style = str(sbx_styles[ident]).strip().casefold()
+        if not SBX_STYLE_RE.match(style):
+            raise ValueError(f"Invalid SBX style {style!r} for seat {ident!r}.")
+        return style
+    return sbx_style
+
+
+def parse_sbx_styles(text):
+    """Parse ``seat=style,...`` SBX overrides validated against ROOM_PLAYERS and safe style tokens."""
+    items = [x.strip() for x in str(text).split(",") if x.strip()]
+    if not items:
+        raise argparse.ArgumentTypeError("Give seat=style pairs, e.g. lily=dual-reverse,t800=single-jerec.")
+    result = {}
+    for item in items:
+        if "=" not in item:
+            raise argparse.ArgumentTypeError(f"--sbx-styles entry {item!r} must be seat=style.")
+        seat, style = (x.strip() for x in item.split("=", 1))
+        style = style.casefold()
+        if seat not in ROOM_PLAYERS:
+            raise argparse.ArgumentTypeError(f"--sbx-styles: unknown seat {seat!r}.")
+        if not SBX_STYLE_RE.match(style):
+            raise argparse.ArgumentTypeError(
+                f"--sbx-styles: invalid style {style!r} (1..31 ASCII letters, digits, underscores, or hyphens)."
+            )
+        if seat in result:
+            raise argparse.ArgumentTypeError(f"--sbx-styles: {seat!r} appears twice.")
+        result[seat] = style
     return result
 
 
@@ -460,7 +495,9 @@ class Host:
     def __init__(self, data, engine, runtime, room, model, chat, mode="ff-guns", *, adaptive_lily=False, external=None,
                  hosted=None, red_sabers=("lily",), saber_colors=None, taunts=True, private_duels=False, learn_navigation=True,
                  practice_rate=None, hit_rules=None, nf_saber_entry=False, joiner_no_render=False,
-                 tactics_model=None, score_limit=0, cycle_maps=False, game=None, personalities=None, seat_teams=None):
+                 tactics_model=None, score_limit=0, cycle_maps=False, game=None, personalities=None, seat_teams=None,
+                 mod_pack=None, mod_dir=None, mod_gobs=None, mod_name=None, mod_mount=None,
+                 sbx=None, sbx_style=None, sbx_styles=None):
         room_spec = external or hosted
         game = game or getattr(room_spec, "game", None) or "jk1"
         if game not in GAMES:
@@ -524,8 +561,50 @@ class Host:
         self.personalities = (seat_personalities(seat_ids, mode, personalities, self.profiles)
                               if game == "mots" else {})
         self.seat_teams = assign_seat_teams(seat_ids, seat_teams) if mode in CTF_MODES else {}
-        self.model = model is not None
-        self.gob_models = frozenset()
+        if mod_mount is not None:
+            if any(x is not None for x in (model, mod_pack, mod_dir, mod_gobs, mod_name)):
+                raise ValueError("Pass either mod_mount or individual mod source options, not both.")
+            if not isinstance(mod_mount, ModMount):
+                raise ValueError("mod_mount must be a resolved ModMount.")
+            mount = mod_mount
+        else:
+            mount = resolve_mod_mount(
+                model_gob=model,
+                mod_pack=mod_pack,
+                mod_dir=mod_dir,
+                mod_gobs=parse_mod_gobs(mod_gobs) if mod_gobs is not None else None,
+                mod_name=mod_name,
+                data_dir=data,
+                game=game,
+            )
+        self.mod_mount = mount
+        self.mod_pack_file = mount.pack_file if mount else None
+        self.model = mount is not None
+        self.gob_models = mount.gob_models if mount else frozenset()
+        sbx_val = sbx if sbx is not None else os.environ.get("JK_BOT_SBX")
+        if sbx_val is not None:
+            sbx_key = str(sbx_val).strip().casefold()
+            sbx_map = {"auto": "auto", "on": "1", "1": "1", "off": "0", "0": "0"}
+            if sbx_key not in sbx_map:
+                raise ValueError("sbx must be auto, on/1, or off/0.")
+            sbx_val = sbx_map[sbx_key]
+        self.sbx = sbx_val
+        style_val = sbx_style if sbx_style is not None else os.environ.get("JK_BOT_SBX_STYLE")
+        if style_val is not None:
+            style_val = str(style_val).strip().casefold()
+            if not SBX_STYLE_RE.match(style_val):
+                raise ValueError("sbx_style must be 1..31 ASCII letters, digits, underscores, or hyphens.")
+        self.sbx_style = style_val
+        self.sbx_styles = {}
+        if sbx_styles is not None:
+            if not isinstance(sbx_styles, dict):
+                raise ValueError("sbx_styles must map seat ids to SBX style tokens.")
+            for seat_key, style_token in sbx_styles.items():
+                token = str(style_token).strip().casefold()
+                if seat_key not in ROOM_PLAYERS or not SBX_STYLE_RE.match(token):
+                    raise ValueError(f"Invalid sbx_styles entry {seat_key}={style_token}.")
+                self.sbx_styles[seat_key] = token
+        self.is_sbx = bool(self.sbx == "1" or (self.sbx != "0" and self.mod_mount is not None and self.mod_mount.is_sbx))
         self.red_sabers = frozenset(red_sabers)
         self.saber_colors = {}
         if saber_colors is not None:
@@ -535,13 +614,11 @@ class Host:
                 if seat_key not in ROOM_PLAYERS or color not in SABER_COLORS:
                     raise ValueError(f"Invalid saber_colors entry {seat_key}={color}.")
             self.saber_colors = dict(saber_colors)
-        if model:
-            if not Path(model).is_file() or Path(model).suffix.lower() not in (".gob", ".goo"):
-                raise ValueError("Supply a regular model GOB or GOO.")
-            self.gob_models = frozenset(n.split("\\")[-1] for n in gob_names(model)
-                                        if n.startswith("3do\\") and n.endswith(".3do") or n.endswith(".snd"))
-            ext = "goo" if game == "mots" else "gob"
-            self.assets.append((f"/{game}/jkmods/companion/lilitari.{ext}", Path(model).resolve()))
+        if mount and mount.files:
+            # Mount mod files in exact canonical sorted order so MEMFS readdir /
+            # jkRes_LoadNew loads higher-priority GOBs (e.g. 001- before 002-) first.
+            for rel, src in sorted(mount.files, key=lambda item: item[0]):
+                self.assets.append((f"/{game}/{mount.vfs_path}/{rel}", src))
         self.tactics_model = None
         self.tactics_memfs = MOTS_TACTICS_MEMFS_PATH if game == "mots" else TACTICS_MEMFS_PATH
         if tactics_model is not None:
@@ -571,6 +648,9 @@ class Host:
         self.nav_root = memory_root() if learn_navigation else None
         if self.nav_root is not None and game == "mots":
             self.nav_root = self.nav_root / "mots"  # MotS geometry never mixes with JK1 banks.
+        if self.nav_root is not None and self.mod_mount is not None and self.mod_mount.kind != "model_gob":
+            # Gameplay mods (e.g. SBX flips/rolls/physics) keep an isolated navigation bank.
+            self.nav_root = self.nav_root / f"mod-{self.mod_mount.fingerprint[:16]}"
         if practice_rate is not None and self.nav_root is not None:
             if practice_rate not in (1, 2, 4):
                 raise ValueError("Practice navigation needs a supported clock rate.")
@@ -615,6 +695,8 @@ class Host:
             **({"hosted":self.hosted.public()} if self.hosted else {}),
             "nf_saber_entry":self.nf_saber_entry,
             **({"game":"mots","personalities":self.personalities} if self.game == "mots" else {}),
+            **({"mod":self.mod_mount.public()} if self.mod_mount else {}),
+            **({"sbx_styles":self.sbx_styles} if self.sbx_styles else {}),
             **({"seat_teams":self.seat_teams} if self.seat_teams else {}),
             **({"requested_hit_rules":self.hit_rules} if self.hit_rules else {}),
             "pages":{i:self.url+"/bot/"+i for i in self.seats}, "companion":self.hub.url,
@@ -670,6 +752,7 @@ class Host:
         app.router.add_get("/wasm/{name}",self.wasm)
         app.router.add_post("/engine/{ident}/boot",self.boot)
         app.router.add_get("/engine/{ident}/assets/{idx}",self.asset)
+        app.router.add_get("/engine/{ident}/mod-pack",self.mod_pack)
         app.router.add_post("/engine/{ident}/frames",self.frames)
         app.router.add_post("/engine/{ident}/navigation",self.navigation)
         app.router.add_post("/engine/{ident}/capture/{step}",self.record)
@@ -763,12 +846,27 @@ class Host:
             prior = None
         role = "host" if ident=="lily" or self.hosted else "join"
         team = self.seat_teams.get(ident)
+        seat_style = seat_sbx_style(ident, self.sbx_style, self.sbx_styles)
+        if self.is_sbx and ident not in self.saber_colors and ident not in self.red_sabers:
+            saber_color = None
+        else:
+            saber_color = seat_saber_color(ident, self.red_sabers, self.saber_colors)
+        mod_extra = {}
+        if self.mod_mount is not None:
+            if self.mod_mount.kind != "model_gob":
+                mod_extra["mod_path"] = self.mod_mount.vfs_path
+                mod_extra["mod_name"] = self.mod_mount.name
+                mod_extra["mod_fp"] = self.mod_mount.fingerprint
+                if self.mod_pack_file is not None:
+                    mod_extra["mod_pack"] = f"/engine/{ident}/mod-pack"
+            elif self.mod_mount.name != "companion":
+                mod_extra["mod_name"] = self.mod_mount.name
         response = web.json_response({"id":ident,"navigation":bool(memory),"prior":prior,
             **({"relay":self.outside_relay} if self.outside_relay else {}),
             "assets":[{"path":path,"url":f"/engine/{ident}/assets/{n}"} for n,(path,_) in enumerate(self.assets)],
             "persona": persona_tsv(ident, self.profiles) if self.taunts else "",
             **({"game":"mots","behavior":mots_behavior(self.mode)} if mots else {}),
-            "mod":self.model,"env":{"JK_BOT_WEB_ROLE":"external" if self.external else role,"JK_BOT_WEB_ROOM":self.room,"JK_BOT_WEB_MODE":self.mode,
+            "mod":self.model,**mod_extra,"env":{"JK_BOT_WEB_ROLE":"external" if self.external else role,"JK_BOT_WEB_ROOM":self.room,"JK_BOT_WEB_MODE":self.mode,
                 "JK_BOT_TAUNTS":"1" if self.taunts else "0",
                 "JK_BOT_PRIVATE_DUELS":"1" if self.private_duels and not self.external and role=="host" else "0",
                 **({"JK_BOT_WEB_HIT_RULES":self.hit_rules} if self.hit_rules and role=="host" else {}),
@@ -782,9 +880,11 @@ class Host:
                 **({"JK_BOT_TEAM":team} if team else {}),
                 "JK_BOT_WEB_NAME":name,"JK_BOT_WEB_MODEL":model,"JK_BOT_WEB_SOUND":sound,
                 **({"JK_BOT_WEB_GAME":"mots","JK_BOT_PERSONALITY":personality} if mots else {}),
-                "JK_BOT_WEB_SABER_COLOR":seat_saber_color(ident, self.red_sabers, self.saber_colors),
+                **({"JK_BOT_WEB_SABER_COLOR":saber_color} if saber_color is not None else {}),
                 **({"JK_BOT_WEB_NO_RENDER":"1"} if (self.joiner_no_render or os.environ.get("JK_BOT_WEB_NO_RENDER")=="1") and (self.external or role!="host") else {}),
                 **({"JK_BOT_WEB_MOD":"1"} if self.model else {}),
+                **({"JK_BOT_SBX":self.sbx} if self.sbx is not None else {}),
+                **({"JK_BOT_SBX_STYLE":seat_style} if seat_style is not None else {}),
                 **({"ADJOIN_TACTICS_MODEL":self.tactics_memfs,
                     "ADJOIN_TACTICS_MODEL_SHA256":self.tactics_model[1]} if self.tactics_model else {}),
                 "JK_BOT_TRACE_FORCE":"1" if os.environ.get("JK_BOT_TRACE_FORCE")=="1" else "0",
@@ -821,9 +921,17 @@ class Host:
 
     async def asset(self, request):
         idx=request.match_info["idx"]
-        if not re.fullmatch(r"[0-9]{1,2}",idx) or int(idx)>=len(self.assets):
+        if not re.fullmatch(r"[0-9]{1,5}",idx) or int(idx)>=len(self.assets):
             raise web.HTTPNotFound()
-        return web.FileResponse(self.assets[int(idx)][1],headers={"Content-Type":"application/octet-stream"})
+        item = self.assets[int(idx)][1]
+        if isinstance(item, (bytes, bytearray)):
+            return web.Response(body=bytes(item), headers={"Content-Type":"application/octet-stream"})
+        return web.FileResponse(item,headers={"Content-Type":"application/octet-stream"})
+
+    async def mod_pack(self, request):
+        if self.mod_pack_file is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(self.mod_pack_file, headers={"Content-Type":"application/octet-stream"})
 
     def session(self,ident,instance):
         seat=self.seats[ident]
@@ -918,7 +1026,7 @@ class Host:
                     "navigation_discarded":seat["nav_dropped"]}
         capture={k:v for k,v in self.capture.items() if k not in ("file","capture_id","instance")} if self.capture else None
         return web.json_response({"room":self.room,"mode":self.mode,**({"game":"mots"} if self.game=="mots" else {}),"joined_count":sum(v["joined"] for v in seats.values()),
-                                  "custom_model":self.model,"seats":seats,"capture":capture})
+                                  "custom_model":self.model,**({"mod":self.mod_mount.public()} if self.mod_mount else {}),"seats":seats,"capture":capture})
 
     async def record(self, request):
         ident=request.match_info["ident"]
@@ -1069,7 +1177,9 @@ async def serve(args):
               hit_rules=args.hit_rules, nf_saber_entry=args.nf_saber_entry,
               tactics_model=args.tactics_model, score_limit=args.score_limit, cycle_maps=args.cycle_maps,
               game=args.game, personalities=args.personalities, saber_colors=args.saber_colors,
-              seat_teams=args.seat_teams)
+              seat_teams=args.seat_teams, mod_pack=args.mod_pack, mod_dir=args.mod_dir,
+              mod_gobs=args.mod_gobs, mod_name=args.mod_name, sbx=args.sbx,
+              sbx_style=args.sbx_style, sbx_styles=args.sbx_styles)
     runner=web.AppRunner(host.app(),access_log=None,shutdown_timeout=1.)
     proc=drain=None
     try:
@@ -1131,6 +1241,20 @@ def main(argv=None):
     p.add_argument("--relay-script",type=Path)
     p.add_argument("--runtime",type=Path,default=HERE.parent/"runtime"/"web-bots")
     p.add_argument("--model-gob",type=Path)
+    p.add_argument("--mod-pack",type=Path,default=None,
+                   help="JKWeb packed mod GOB/GOO unpacked into every seat's -path folder.")
+    p.add_argument("--mod-dir",type=Path,default=None,
+                   help="Unpacked -path mod directory mounted into every seat in sorted load order.")
+    p.add_argument("--mod-gobs",action="extend",nargs="+",default=None,
+                   help="Ordered mod GOB/GOO files (highest priority first) combined with JKWeb overlay rules.")
+    p.add_argument("--mod-name",default=None,
+                   help="Optional JKMD lobby display name for the mounted mod (<= 63 ASCII chars).")
+    p.add_argument("--sbx",choices=("auto","on","off"),default=None,
+                   help="Optional SBX bot policy override (default: engine auto-detect).")
+    p.add_argument("--sbx-style",default=None,
+                   help="Optional global SBX saber stance/style override passed as JK_BOT_SBX_STYLE.")
+    p.add_argument("--sbx-styles",type=parse_sbx_styles,default=None,
+                   help="Optional per-seat seat=style,... SBX overrides (e.g. lily=dual-reverse,t800=single-jerec).")
     p.add_argument("--tactics-model",type=Path,default=None,
                    help="Optional RED_TACTICS_V2/V3 weights file (<= 64 KB) mounted into every seat.")
     p.add_argument("--port",type=int,default=0)

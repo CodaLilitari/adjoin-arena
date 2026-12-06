@@ -29,8 +29,8 @@ REPO=NATIVE.parent
 TRANSFER_SHA="305606479cb89d790305aae378aad8130a40ff519e479e40ca0d78c014a23849"
 WADING=REPO/"web_bots/shallow-wading.patch"
 C3DOOR=REPO/"web_bots/candidate/c3-door-access.patch"
-CANDIDATE=NATIVE/"candidate/candidate-v163.patch"
-CANDIDATE_SHA = "4d8fd1d17f898ef87c39bbb64b522404c08fd229921b445acb273e881e6a44ae"
+CANDIDATE=NATIVE/"candidate/candidate-v164.patch"
+CANDIDATE_SHA = "d1cf04d0a04b6b862e37d5867637643a98402bd85538c63f6791e850016d5656"
 
 
 def _main_extra_includes(roots):
@@ -88,7 +88,7 @@ def build(args):
             shutil.copyfile(NATIVE/name,src/"src/AI"/name)
         run(["patch","--quiet","--batch","--fuzz=0","-p1","-i",CANDIDATE],cwd=src)
         final_shas={name:sha(src/"src/AI"/name) for name in (
-            "jkBot.c","jkBotMots.h","jkBotMots.inc","jkBotCombat.inc","jkBotNavigation.inc",
+            "jkBot.c","jkBotMots.h","jkBotMots.inc","jkBotSbx.h","jkBotSbx.inc","jkBotCombat.inc","jkBotNavigation.inc",
             "jkBotNavigate.inc","jkBotTactics.inc","jkBotTraps.inc","jkBotRunJump.inc","jkBotRouteHints.inc")}
         shutil.copyfile(args.globals_header,inc/"globals.h")
         with tarfile.open(archive) as tar: tar.extractall(objdir,filter="data")
@@ -126,7 +126,7 @@ def build(args):
                     candidate_patch_sha256=sha(CANDIDATE),
                     tactics_v2_source_sha256=sha(NATIVE/"red_tactics_v2.inc"),
                     candidate_final_shas=final_shas,
-                    candidate_note="candidate v163: restrict Force Lightning to no-strong-gun or <=45 HP finishers, Pull-disarm before Grip vs strong guns, hard Absorb block + mid-hold Pull cancel + refused-Pull Absorb detection, lateral-velocity-gated Destruction (<=5.0u strafing / <=6.8u slow, <=4 deg aim), and observed knownBlinder-only proactive Force Seeing (2026-12-04)",
+                    candidate_note="candidate v164: Force Grip restoration (fix false-Absorb poisoning, 22-deg close Grip cone, Pull early-release & Super-Grip tolerance), Saber FIRE2 heavy slash upgrades, Super/Full Shield pickup priorities, and full Saber Battle X (SBX v31 + Dual Sabers) auto-detection, strict sabers-only, 13-profile multi-weapon stances, 10-color glowcolor + respawn re-ignition, curved/boomerang Force Saber Throw, Force Push off ledges, 4-part midair ledge recovery, Force Speed + nav jump chaining, and Phase 4 elite combat (aim/yaw-yank fix, flip Marker-5 disarm recovery, standing/flying kicks, analog stab/counter) (2026-12-06)",
                     dependencies=dict(sorted(deps.items())),toolchain={tool:subprocess.check_output([tool,"--version"],text=True).splitlines()[0]
                                                      for tool in ("cc","c++","ld","objcopy")})
         data=(json.dumps(result,indent=2)+"\n").encode()

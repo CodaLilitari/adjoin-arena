@@ -1,6 +1,6 @@
 services:
   server:
-    image: adjoin-arena:0.7.3
+    image: adjoin-arena:0.7.4
     platform: linux/amd64
     build:
       context: ..
@@ -31,4 +31,4 @@ services:
 
 volumes:
   application:
-    name: adjoin-arena-app-0.7.3
+    name: adjoin-arena-app-0.7.4

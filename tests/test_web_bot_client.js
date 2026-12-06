@@ -345,11 +345,93 @@ async function checkMots(mode, personality, prior, withMod=false, saberColor="pu
   ]);
 }
 
+async function checkModPack(mismatch=false, badPath=false) {
+  const nodes = new Map();
+  const el = id => { if (!nodes.has(id)) nodes.set(id,{}); return nodes.get(id); };
+  const dirs = [], written = [];
+  // Build an intentionally unsorted GOB v20 pack; client.js must unpack in sorted order.
+  const entries = [
+    ["ui/jkstrings.uni", Buffer.from("MSGS 1\r\n\"A\" 0 \"B\"\r\nEND\r\n")],
+    ["002-SBX-JK v31.gob", Buffer.from("sbx-base-gob")],
+    ["001-SBX Dual Sabers.gob", Buffer.from("dual-sabers-gob")],
+  ];
+  const dataBytes = entries.reduce((n, [, b]) => n + b.length, 0);
+  const packBuf = Buffer.alloc(12 + dataBytes + 4 + entries.length * 136);
+  packBuf.write("GOB ", 0, "ascii");
+  packBuf.writeUInt32LE(20, 4);
+  packBuf.writeUInt32LE(12 + dataBytes, 8);
+  let at = 12;
+  packBuf.writeUInt32LE(entries.length, 12 + dataBytes);
+  entries.forEach(([name, body], i) => {
+    body.copy(packBuf, at);
+    const base = 12 + dataBytes + 4 + i * 136;
+    packBuf.writeUInt32LE(at, base);
+    packBuf.writeUInt32LE(body.length, base + 4);
+    packBuf.write(name, base + 8, "ascii");
+    at += body.length;
+  });
+  const wantFp = "e3281e9f0f212d1a61cfcdd507c02209c54164d4ee654008f7dcc7739a9a34ef";
+  const modName = "SBX Dual Sabers + SBX-JK v31";
+  const expectPath = badPath ? "jkmods/companion" : "jkmods/set";
+  const ctx = { crypto:crypto.webcrypto, Uint8Array, DataView, TextDecoder, TextEncoder, Blob, console, btoa, atob,
+    location:{pathname:"/bot/lily",host:"127.0.0.1:3912",origin:"http://127.0.0.1:3912"},
+    document:{querySelector:el,createElement:()=>({}),head:{append(script) {
+      const m=ctx.Module;
+      m.FS={mkdirTree:x=>dirs.push(x),writeFile:(p,b)=>written.push([p,Buffer.from(b).toString()])};
+      m.HEAPU8=new Uint8Array(512); m.ENV={};
+      m._jkBotWebNow=()=>10; m._jkBotWebInbox=()=>64; m._jkBotWebReceive=()=>{};
+      m._jkBotWebViewFlags=()=>0; m._jkBotWebRenderedModel=()=>0;
+      m.jkMods={current:()=>({fp: mismatch ? "0".repeat(64) : wantFp, name: modName, path: expectPath})};
+      m.preRun[0](); m.onRuntimeInitialized(); script.onload();
+    }}},
+    setTimeout:(fn,ms)=>setTimeout(fn,Math.min(3,ms)).unref(), AbortSignal, setInterval:()=>{},
+    __JK_BOT_TOKEN:"synthetic-key",
+    fetch:async url=>{
+      if (url.endsWith("/boot")) return {ok:true,json:async()=>({
+        mod:true, mod_path: badPath ? "jkmods/.." : "jkmods/set", mod_name:modName, mod_fp:wantFp, mod_pack:"/engine/lily/mod-pack",
+        navigation:false, assets:[{path:"/jk1/episode/islandruins.gob"}],
+        env:{JK_BOT_WEB_NAME:"Bot_Lilitari",JK_BOT_WEB_MODE:"ff-sabers",JK_BOT_WEB_ROLE:"host",
+             JK_BOT_WEB_ROOM:"SBX_IslandRuins",JK_BOT_WEB_EPISODE:"islandruins",JK_BOT_WEB_MAP:"level.jkl",
+             JK_BOT_WEB_MODEL:"ky.3do",JK_BOT_WEB_SOUND:"ky.snd",JK_BOT_WEB_SABER_COLOR:"red",
+             JK_BOT_WEB_MOD:"1",JK_BOT_SBX:"1",JK_BOT_SBX_STYLE:"dual",
+             JK_BOT_FORCE_SIDE:"dark",JK_BOT_FORCE_STYLE:"competitive"}})};
+      if (url.endsWith("/assets/0")) return {ok:true,arrayBuffer:async()=>new ArrayBuffer(7)};
+      if (url.endsWith("/mod-pack")) return {ok:true,arrayBuffer:async()=>packBuf.buffer.slice(packBuf.byteOffset, packBuf.byteOffset + packBuf.byteLength)};
+      return {ok:true,json:async()=>({frames:[],server_mono:100})};
+    }};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../web_bots/client.js"),"utf8"),ctx);
+  if (mismatch) {
+    for (let i=0; ctx.jkBot.info().stage!=="failed" && i<50; i++) await delay(5);
+    assert.equal(ctx.jkBot.info().stage,"failed");
+    assert.match(el("#error").textContent, /Mounted mod fingerprint mismatch/);
+    return;
+  }
+  for (let i=0; ctx.jkBot.info().stage!=="running" && i<50; i++) await delay(5);
+  assert.equal(ctx.jkBot.info().stage,"running");
+  assert.deepEqual(Array.from(ctx.Module.arguments), ["-path", expectPath]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.Module.jkModFolders)), [{name: modName, path: expectPath}]);
+  assert.equal(ctx.Module.jkBotConfig.mod, "1");
+  assert.equal(ctx.Module.jkBotConfig.sbx, "1");
+  assert.equal(ctx.Module.jkBotConfig.sbxStyle, "dual");
+  assert.equal(ctx.Module.jkBotConfig.saberColor, "red");
+  // Non-mod assets come first; mod files are written in strict ascending path order for jkRes_LoadNew.
+  assert.deepEqual(written.map(x => x[0]), [
+    "/jk1/episode/islandruins.gob",
+    "/jk1/" + expectPath + "/001-SBX Dual Sabers.gob",
+    "/jk1/" + expectPath + "/002-SBX-JK v31.gob",
+    "/jk1/" + expectPath + "/ui/jkstrings.uni",
+  ]);
+  assert.equal(written[1][1], "dual-sabers-gob");
+  assert.equal(written[2][1], "sbx-base-gob");
+}
+
 Promise.all([...["ff-guns","ff-sabers","nf-guns","nf-sabers","ctf","nf-ctf"].map((mode,i)=>check(mode,i%2===1)),
              checkMots("personalities","bounty",true), checkMots("ktfy","auto",false),
              checkMots("ff-sabers",undefined,false), checkMots("ff-guns","auto",true,true,"dred"),
              check("ff-sabers",false,true),check("nf-sabers",false,false,true),check("nf-sabers",false,true,true),
-             checkDeadNetGuard("onAbort"),checkDeadNetGuard("wasm-error"),checkDeadNetGuard("unhandledrejection")])
+             checkDeadNetGuard("onAbort"),checkDeadNetGuard("wasm-error"),checkDeadNetGuard("unhandledrejection"),
+             checkModPack(false, false), checkModPack(true, false), checkModPack(false, true)])
   .then(() => console.log("Dead-host WASM trap disconnectDeadNet guard passed (onAbort, RuntimeError, unhandledrejection).\n" +
-                          "MotS -motsCompat boot, /mots MEMFS, personality config and .goo map sharing passed."))
+                          "MotS -motsCompat boot, /mots MEMFS, personality config and .goo map sharing passed.\n" +
+                          "SBX mod-pack unpack, sorted MEMFS load order, jkModFolders, and fp parity guard passed."))
   .catch(e=>{console.error(e);process.exitCode=1;});

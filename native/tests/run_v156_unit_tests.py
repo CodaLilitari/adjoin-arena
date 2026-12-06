@@ -35,7 +35,9 @@ import tempfile
 
 
 def _parse_src() -> Path:
-    default_src = Path("/root/adjoin-mega-runs/v163-src")
+    default_src = Path("/root/adjoin-mega-runs/v164-src")
+    if not default_src.exists():
+        default_src = Path("/root/adjoin-mega-runs/v163-src")
     if not default_src.exists():
         default_src = Path("/root/adjoin-mega-runs/v162-src")
     if not default_src.exists():
@@ -268,6 +270,25 @@ def check_source_invariants(src_root: Path) -> None:
         "jkBotNavigate.inc missing v161 active no-route underwater swim recovery"
     )
 
+    # v164 Grip restoration, Saber alt-fire (FIRE2), and Super Shield / Full Shield priority invariants
+    force_txt_inv = (ai_dir / "jkBotForce.inc").read_text()
+    hear_txt_inv = (ai_dir / "jkBotHearing.inc").read_text()
+    assert "aimError>22.0f" in force_txt_inv and "gripWindowNow" in force_txt_inv and "darkGripNow" in force_txt_inv, (
+        "jkBotForce.inc missing v164 wide-cone Grip aim gate, gripWindowNow, or darkGripNow guard"
+    )
+    assert "if (bin==SITHBIN_F_LIGHTNING &&" in force_txt_inv and "bot.pullCheckAt=bot.now+0.80f;" in force_txt_inv and "bot.now>=bot.forceStart+0.10f" in force_txt_inv, (
+        "jkBotForce.inc missing v164 Destruction false-Absorb removal, 0.80s pullCheckAt, or Pull stale-victim guard"
+    )
+    assert "knownDark" in bot_c_txt and "knownDark" in hear_txt_inv, (
+        "jkBot.c / jkBotHearing.inc missing v164 knownDark tracking"
+    )
+    assert "sepRate>0.35f" in cbt_txt and "waitRem>0.08f" in cbt_txt, (
+        "jkBotCombat.inc missing v164 radial-separation Bot_SaberHeavy or fireWait guard"
+    )
+    assert "if (!hasSuper) value=24.0f;" in nav_txt and "Bot_NearbySuperShield" in bot_c_txt, (
+        "jkBotNavigation.inc / jkBot.c missing v164 Super Shield 24.0 priority or Bot_NearbySuperShield"
+    )
+
 
 def build_and_run(src_root: Path) -> None:
     check_source_invariants(src_root)
@@ -310,10 +331,17 @@ def build_and_run(src_root: Path) -> None:
         *force_ctrl_fns,
     ])
 
+    real_item_value_fn = extract_fn(nav_txt, "static flex_t Bot_ItemValue(").replace(
+        "static flex_t Bot_ItemValue(", "static flex_t Bot_RealItemValue(", 1
+    )
     extracted_v161 = "\n\n".join([
         extract_fn(bot_txt, "static int Bot_ShouldSaberKite("),
         extract_fn(cbt_txt, "static int Bot_AirRecoilSafe("),
         extract_fn(cbt_txt, "static int Bot_ClampCombatMoveAgainstCliff("),
+        extract_fn(cbt_txt, "static int Bot_EnemySaberGuarding("),
+        extract_fn(cbt_txt, "static int Bot_SaberHeavy("),
+        extract_fn(nav_txt, "static int Bot_OptionalSupply("),
+        real_item_value_fn,
     ])
 
     harness = f"""
@@ -430,14 +458,16 @@ typedef struct SithSector {{
     uint32_t numSurfaces;
     SithSurface *surfaces;
 }} SithSector;
+#define BOT_UNIT_HAS_SUPERSHIELD_FIELD 1
 typedef struct SithPlayerInfo {{
     uint32_t flags, playerNetId;
-    int teamNum, personality, curWeaponID, curPower, numKills, numSuicides;
+    int teamNum, personality, curWeaponID, curPower, numKills, numSuicides, bHasSuperShields;
     struct SithThing *pLocalPlayer;
     rdThing rd_thing;
     SithItemState aItems[SITHBIN_NUMBINS];
 }} SithPlayer;
 
+typedef struct SithPuppetStub {{ int majorMode; }} SithPuppetStub;
 typedef struct SithThing {{
     int type;
     uint32_t idx, guid, signature, flags, jkFlags, attach_flags;
@@ -447,11 +477,12 @@ typedef struct SithThing {{
     struct SithThing *attachedThing, *pParent, *pTemplate;
     rdThing renderData;
     SithPlayer *playerInfo;
+    SithPuppetStub *puppet;
     flex_t moveSize, collideSize;
     char aName[32];
     struct {{ flex_t health, fov; uint32_t flags; rdVector3 headPYR; SithPlayer *pPlayer; }} actorParams;
     struct {{ rdVector3 vel; uint32_t flags; }} physicsParams;
-    struct {{ uint32_t flags; }} itemParams;
+    struct {{ uint32_t flags; flex_t secRespawnInterval; }} itemParams;
     struct {{
         uint32_t flags;
         flex_t damage, range;
@@ -710,6 +741,7 @@ static struct {{
     }} tele;
 }} bot;
 
+#define BOT_NODES 64
 static struct {{
     int ctf, ktfy, ktfyThing, ktfyPhase;
     rdVector3 ktfyHomePos;
@@ -723,6 +755,9 @@ static struct {{
     int forceJumpPending, runPhase, runHeld;
     int runActive, runCount, jumpFrom, jumpTo;
     BotRunJump runEdges[4];
+    uint32_t itemGuid[BOT_NODES];
+    flex_t unavailableAt[BOT_NODES];
+    unsigned char unavailable[BOT_NODES], itemPrevDisabled[BOT_NODES];
 }} nav;
 
 static inline flex_t Bot_Min(flex_t a, flex_t b) {{ return a < b ? a : b; }}
@@ -942,6 +977,22 @@ static inline flex_t Bot_ItemValue(SithThing *self, int itemIdx)
 }}
 
 #include "jkBotMots.inc"
+
+enum {{ CP_NONE=0, CP_RESOURCE=1, CP_RECOVER=2 }};
+#define SITHBIN_JEDI_RANK SITHBIN_F_RANK
+#define SITHBIN_ALIGNMENT 67
+static struct {{ struct {{ int mode, weapon, resource; }} policy; }} companion;
+static inline int Bot_FailedDive(const SithThing *it) {{ (void)it; return 0; }}
+static inline int Bot_InLiftPit(rdVector3 p) {{ (void)p; return 0; }}
+static inline int Bot_MotsSuspendedAbyssStrut(rdVector3 p, SithSector *s) {{ (void)p; (void)s; return 0; }}
+static inline flex_t Bot_ItemRespawnETA(int idx) {{ (void)idx; return 1e9f; }}
+static inline flex_t Bot_GunPickupValue(SithThing *s, BotPickupKind pk, flex_t av) {{ (void)s; (void)pk; (void)av; return 18.0f; }}
+static inline flex_t Bot_PackValue(SithThing *s, SithThing *it) {{ (void)s; (void)it; return 0.0f; }}
+static inline int Bot_LivePack(const SithThing *it) {{ (void)it; return 0; }}
+static inline flex_t Bot_PackUtility(SithThing *s, SithThing *it, int *r) {{ (void)s; (void)it; if (r) *r=0; return 0.0f; }}
+static inline int Bot_EquipmentMode(void) {{ return bot.elite && !bot.sabersOnly && !nav.ctf; }}
+static inline int Bot_UsesAmmo(SithThing *s, int bin) {{ (void)s; (void)bin; return 0; }}
+static inline int Bot_Starved(SithThing *s) {{ (void)s; return 0; }}
 
 {extracted_v161}
 
@@ -2631,6 +2682,174 @@ static void TestV161ExplosiveKiteSpeedAndStallFixes(void)
     assert(bot.forceBin != SITHBIN_F_DESTRUCTION);
 
     puts("PASS [14/14] Candidate v161..v163 explosive kite, 1.50u Lightning, Pull>Grip, Absorb guards, Destruction & knownBlinder Seeing");
+
+    /* 14f. Candidate v164: Grip restoration, Saber alt-fire (FIRE2), and Super Shield / Full Shield priority */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+    bot.elite = 1; bot.forceEnabled = 1; bot.competitiveForce = 1; bot.now = 80.0f;
+    self.attach_flags = SITH_ATTACH_SURFACE; enemy.attach_flags = SITH_ATTACH_SURFACE;
+    self.actorParams.health = 100.0f; enemy.actorParams.health = 100.0f;
+    self.playerInfo = &own; enemy.playerInfo = &ep;
+    GiveItem(&self, SITHBIN_F_GRIP, 4.0f);
+    GiveItem(&self, SITHBIN_F_PULL, 4.0f);
+    GiveItem(&self, SITHBIN_F_SPEED, 4.0f);
+    GiveItem(&self, SITHBIN_F_DESTRUCTION, 4.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 300.0f);
+    GiveItem(&self, SITHBIN_LIGHTSABER, 1.0f);
+    self.actorParams.pPlayer->curWeaponID = SITHBIN_LIGHTSABER;
+
+    /* 14f-1: Wide-cone Force Grip fires at aimError=16 deg (fast strafe/saber sweep) & beats speedDownDry */
+    rdModel3 sabG = {{"sabg.3do"}}, concM = {{"cong.3do"}};
+    ep.rd_thing.model3 = &sabG;
+    enemy.position = (rdVector3){{0.0f, 0.85f, 0.0f}};
+    CallForceControl(&self, &enemy, 16.0f);
+    assert(bot.forceBin == SITHBIN_F_GRIP);
+    /* Still preserves Pull-before-Grip when enemy holds Concussion Rifle! */
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    ep.rd_thing.model3 = &concM;
+    CallForceControl(&self, &enemy, 14.0f);
+    assert(bot.forceBin == SITHBIN_F_PULL);
+    /* Pull stale-victim protection: BEFORE forceStart+0.10f, stale victim in force_pull.cog
+       must NOT trigger early release; AFTER +0.10f fresh pulse lock releases cleanly with 0.80s RTT pullCheckAt! */
+    bot.forceStart = 80.00f;
+    bot.now = 80.04f;
+    bot.forceUntil = 80.46f;
+    sithCog pullCog = {{0}}; SithCogSymbolTable pullTab = {{0}}; SithCogSymbol pullSym = {{0}};
+    pullSym.pName = "victim"; pullSym.val.type = COG_TYPE_INT; pullSym.val.data[0] = (intptr_t)enemy.idx;
+    pullTab.numUsedSymbols = 1; pullTab.tableSize = 1; pullTab.aSymbols = &pullSym;
+    pullCog.pSymbolTable = &pullTab; stubInvTypes[SITHBIN_F_PULL].cog = &pullCog;
+    CallForceControl(&self, &enemy, 4.0f);
+    assert(bot.forceBin == SITHBIN_F_PULL); /* held past stale-victim window */
+    bot.now = 80.35f;
+    CallForceControl(&self, &enemy, 4.0f);
+    assert(bot.forceBin == -1);
+    assert(fabsf(bot.pullCheckAt - (bot.now + 0.80f)) < 0.01f);
+    stubInvTypes[SITHBIN_F_PULL].cog = NULL;
+    /* Destruction release NEVER arms forceDmgCheckAt (eliminates 16s false-Absorb Grip lockout!) */
+    bot.forceBin = -1; bot.nextForce = 0.0f; bot.forceDmgCheckAt = 0.0f;
+    ep.rd_thing.model3 = &sabG;
+    enemy.position = (rdVector3){{0.0f, 4.20f, 0.0f}};
+    self.actorParams.pPlayer->aItems[SITHBIN_F_SPEED].state |= SITHINVENTORY_ITEM_ACTIVATED;
+    CallForceControl(&self, &enemy, 2.0f);
+    assert(bot.forceBin == SITHBIN_F_DESTRUCTION);
+    bot.now = 80.50f;
+    CallForceControl(&self, &enemy, 2.0f);
+    assert(bot.forceBin == -1 && bot.forceDmgCheckAt == 0.0f);
+    /* Immediately after Destruction, enemy is NOT falsely marked Absorbing -> Grip works at 0.85u! */
+    enemy.position = (rdVector3){{0.0f, 0.85f, 0.0f}};
+    bot.nextForce = 0.0f;
+    CallForceControl(&self, &enemy, 8.0f);
+    assert(bot.forceBin == SITHBIN_F_GRIP);
+    /* Mid-charge Grip tolerates brief strafe to 1.12u while bot.now < bot.forceUntil without aborting! */
+    enemy.position = (rdVector3){{0.0f, 1.12f, 0.0f}};
+    bot.now = 80.54f; /* before +0.06s stub-marker earlyRelease, testing allowed range tolerance */
+    CallForceControl(&self, &enemy, 8.0f);
+    assert(bot.forceBin == SITHBIN_F_GRIP && !bot.forceCancel);
+    /* Dark Side Grip at 55 mana inside 0.95u is NOT starved by Light-Side botTacticsV2ForceConserve! */
+    bot.forceBin = -1; bot.nextForce = 0.0f;
+    enemy.position = (rdVector3){{0.0f, 0.90f, 0.0f}};
+    GiveItem(&self, SITHBIN_FORCEMANA, 55.0f);
+    botTacticsV2ForceConserve = 1;
+    CallForceControl(&self, &enemy, 8.0f);
+    assert(bot.forceBin == SITHBIN_F_GRIP);
+    botTacticsV2ForceConserve = 0;
+    GiveItem(&self, SITHBIN_FORCEMANA, 300.0f);
+    /* Super-Grip tolerates 2 rapid replication ticks before 0.70s without aborting via false Absorb */
+    bot.forceBin = -1; bot.forceEffectBin = SITHBIN_F_GRIP; bot.forceEffectTarget = 1;
+    self.actorParams.pPlayer->aItems[SITHBIN_F_GRIP].state |= SITHINVENTORY_ITEM_ACTIVATED;
+    self.actorParams.pPlayer->curPower = SITHBIN_F_GRIP;
+    bot.gripTarget.idx = enemy.idx; bot.gripTarget.guid = enemy.guid;
+    bot.gripTarget.signature = enemy.signature; bot.gripTarget.netId = jkPlayer_playerInfos[1].playerNetId;
+    bot.gripHoldStart = 81.0f; bot.now = 81.20f; bot.gripSuperHold = 1;
+    bot.peers[1].gripLastHp = 100.0f; bot.peers[1].gripNoDmgHits = 1; bot.peers[1].absorbUntil = 0.0f;
+    stubInvTypes[SITHBIN_F_GRIP].cog = &pullCog;
+    CallForceControl(&self, &enemy, 5.0f);
+    assert(bot.peers[1].absorbUntil == 0.0f);
+    stubInvTypes[SITHBIN_F_GRIP].cog = NULL;
+
+    /* 14f-2: Saber alt-fire (Bot_SaberHeavy -> FIRE2) triggers reliably on circling, closing, opening & dry air */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0; bot.elite = 1;
+    self.attach_flags = SITH_ATTACH_SURFACE; self.collideSize = 0.065f; enemy.collideSize = 0.065f;
+    self.orient.lvec = (rdVector3){{0, 1, 0}}; self.orient.rvec = (rdVector3){{1, 0, 0}}; self.orient.uvec = (rdVector3){{0, 0, 1}};
+    enemy.orient.lvec = (rdVector3){{0, -1, 0}}; enemy.orient.rvec = (rdVector3){{-1, 0, 0}}; enemy.orient.uvec = (rdVector3){{0, 0, 1}};
+    enemy.actorParams.fov = 0.71f;
+    /* Force-Speed circling strafe at 0.20u (old v163 rejected via tangential Bot_Len!) -> Heavy FIRE2 (1)! */
+    enemy.position = (rdVector3){{0.0f, 0.20f, 0.0f}};
+    enemy.physicsParams.vel = (rdVector3){{1.80f, 0.0f, 0.0f}};
+    assert(Bot_SaberHeavy(&self, &enemy, 0.20f) == 1);
+    /* Head-on Force-Speed closing charge at 0.26u (old v163 rejected via overshoot & outer band!) -> Heavy FIRE2 (1)! */
+    enemy.position = (rdVector3){{0.0f, 0.26f, 0.0f}};
+    self.physicsParams.vel = (rdVector3){{0.0f, 1.50f, 0.0f}};
+    enemy.physicsParams.vel = (rdVector3){{0.0f, -1.50f, 0.0f}};
+    assert(Bot_SaberHeavy(&self, &enemy, 0.26f) == 1);
+    /* Opening punish at outer reach 0.27u (enemy NOT guarding) -> Heavy FIRE2 (1)! */
+    self.physicsParams.vel = (rdVector3){{0, 0, 0}};
+    enemy.physicsParams.vel = (rdVector3){{0, 0, 0}};
+    enemy.position = (rdVector3){{0.0f, 0.27f, 0.0f}};
+    enemy.actorParams.flags = 0;
+    assert(Bot_SaberHeavy(&self, &enemy, 0.27f) == 1);
+    /* Static outer tip vs frontal guard -> Standing Snap FIRE1 (0) preserved */
+    enemy.actorParams.flags = BOT_AF_SABER_AUTOBLOCK;
+    assert(Bot_SaberHeavy(&self, &enemy, 0.27f) == 0);
+    /* Airborne dry slash at 0.20u -> Heavy FIRE2 (1)! */
+    self.attach_flags = 0;
+    enemy.position = (rdVector3){{0.0f, 0.20f, 0.0f}};
+    assert(Bot_SaberHeavy(&self, &enemy, 0.20f) == 1);
+    /* Target fleeing straight away -> quick FIRE1 (0)! */
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    enemy.physicsParams.vel = (rdVector3){{0.0f, 1.20f, 0.0f}};
+    assert(Bot_SaberHeavy(&self, &enemy, 0.20f) == 0);
+    /* Underwater -> FIRE1 (0), out of reach 0.31u -> hold (-1) */
+    enemy.physicsParams.vel = (rdVector3){{0, 0, 0}};
+    sec.flags = SITH_SECTOR_UNDERWATER;
+    assert(Bot_SaberHeavy(&self, &enemy, 0.20f) == 0);
+    sec.flags = 0;
+    assert(Bot_SaberHeavy(&self, &enemy, 0.31f) == -1);
+
+    /* 14f-3: Super Shield scored top-tier (>=24.0) even at 100 HP / 200 full shields, skipped while active,
+              and Full Shield (vest.3do) outscores standard shieldrecharge */
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0; bot.elite = 1; bot.sabersOnly = 0;
+    self.playerInfo = &own;
+    self.actorParams.health = 100.0f;
+    GiveItem(&self, SITHBIN_SHIELDS, 200.0f); /* FULL 200/200 shields! */
+    things[0] = (SithThing){{.type=SITH_THING_ITEM, .sector=&sec, .position={{0, 1.0f, 0}}}};
+    strcpy(things[0].aName, "supershield");
+    things[1] = (SithThing){{.type=SITH_THING_ITEM, .sector=&sec, .position={{0, 1.0f, 0}}}};
+    strcpy(things[1].aName, "fullshield");
+    things[2] = (SithThing){{.type=SITH_THING_ITEM, .sector=&sec, .position={{0, 1.0f, 0}}}};
+    strcpy(things[2].aName, "shieldrecharge");
+    /* At full 100 HP & 200/200 shields with !bHasSuperShields -> Super Shield STILL scored 24.0 (> Conc 18.0)! */
+    self.playerInfo = self.actorParams.pPlayer;
+    self.playerInfo->bHasSuperShields = 0;
+    self.actorParams.pPlayer->aItems[SITHBIN_SUPERSHIELDS].state = 0;
+    assert(Bot_RealItemValue(&self, 0) >= 23.9f);
+    assert(Bot_RealItemValue(&self, 1) == 0.0f); /* Full Shield at 200/200 is uncollectible -> 0 */
+    /* When active via IsInvActivated(SITHBIN_SUPERSHIELDS) -> skipped (0.0)! */
+    self.actorParams.pPlayer->aItems[SITHBIN_SUPERSHIELDS].state = SITHINVENTORY_ITEM_ACTIVATED;
+    assert(Bot_RealItemValue(&self, 0) == 0.0f);
+    /* When active via bHasSuperShields flag -> skipped (0.0)! */
+    self.actorParams.pPlayer->aItems[SITHBIN_SUPERSHIELDS].state = 0;
+    self.playerInfo->bHasSuperShields = 1;
+    assert(Bot_RealItemValue(&self, 0) == 0.0f);
+    self.playerInfo->bHasSuperShields = 0;
+    /* Underwater Super Shield is NEVER treated as optional supply! */
+    sec.flags = SITH_SECTOR_UNDERWATER;
+    assert(Bot_OptionalSupply(&self, &things[0]) == 0);
+    sec.flags = 0;
+    /* Full Shield (vest.3do) at 50/100/150 shields scores 15/12/8 vs shieldrecharge 5/2/2 */
+    GiveItem(&self, SITHBIN_SHIELDS, 50.0f);
+    assert(fabsf(Bot_RealItemValue(&self, 1) - 15.0f) < 0.01f);
+    assert(fabsf(Bot_RealItemValue(&self, 2) - 5.0f) < 0.01f);
+    GiveItem(&self, SITHBIN_SHIELDS, 100.0f);
+    assert(fabsf(Bot_RealItemValue(&self, 1) - 12.0f) < 0.01f);
+    assert(fabsf(Bot_RealItemValue(&self, 2) - 2.0f) < 0.01f);
+    GiveItem(&self, SITHBIN_SHIELDS, 150.0f);
+    assert(fabsf(Bot_RealItemValue(&self, 1) - 8.0f) < 0.01f);
+    assert(fabsf(Bot_RealItemValue(&self, 2) - 2.0f) < 0.01f);
+
+    puts("PASS [14f/14] Candidate v164 Grip restoration, Saber alt-fire (FIRE2), & Super Shield / Full Shield priority");
 }}
 
 int main(void)

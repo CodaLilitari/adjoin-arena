@@ -183,6 +183,49 @@
     });
   }
 
+  function validModRel(rel) {
+    if (typeof rel !== "string" || !rel.length || rel.length > 127 || !/^[\x20-\x7e]+$/.test(rel)) return false;
+    const parts = rel.split("/");
+    if (parts.length > 9) return false;
+    for (const part of parts) {
+      if (!part || part === "." || part === ".." || /[\\:*?"<>|]/.test(part) || /[ .]$/.test(part)) return false;
+    }
+    return true;
+  }
+  function unpackGobPack(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 16) throw new Error("Invalid mod pack header.");
+    if (bytes[0] !== 0x47 || bytes[1] !== 0x4F || bytes[2] !== 0x42 || bytes[3] !== 0x20)
+      throw new Error("Mod pack is not a GOB archive.");
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (view.getUint32(4, true) !== 20) throw new Error("Unsupported mod pack GOB version.");
+    const tableOffs = view.getUint32(8, true);
+    if (tableOffs + 4 > bytes.length) throw new Error("Corrupt mod pack table offset.");
+    const count = view.getUint32(tableOffs, true);
+    if (!count || count > 50000 || tableOffs + 4 + count * 136 > bytes.length)
+      throw new Error("Invalid mod pack entry count.");
+    const entries = [], seen = new Set();
+    for (let i = 0; i < count; i++) {
+      const base = tableOffs + 4 + i * 136;
+      const offset = view.getUint32(base, true);
+      const size = view.getInt32(base + 4, true);
+      if (size < 0 || offset + size > bytes.length) throw new Error("Corrupt mod pack entry bounds.");
+      let name = "";
+      for (let j = 0; j < 128 && bytes[base + 8 + j]; j++) name += String.fromCharCode(bytes[base + 8 + j]);
+      const lower = name.toLowerCase();
+      if (!validModRel(name) || seen.has(lower)) throw new Error("Invalid or duplicate mod pack path: " + name);
+      seen.add(lower);
+      entries.push({name, offset, size});
+    }
+    for (const e of entries) {
+      const parts = e.name.toLowerCase().split("/");
+      for (let i = 1; i < parts.length; i++) {
+        if (seen.has(parts.slice(0, i).join("/"))) throw new Error("Mod pack path collision: " + e.name);
+      }
+    }
+    entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    return entries.map(e => [e.name, bytes.subarray(e.offset, e.offset + e.size)]);
+  }
+
   async function start(auth) {
     if (token) throw new Error("An engine has already started on this page.");
     token = auth;
@@ -208,11 +251,24 @@
       // jk1 (default) keeps every path unchanged; mots boots -motsCompat under /mots.
       const game = boot.game === "mots" ? "mots" : "jk1";
       const root = "/" + game;
+      const modPath = typeof boot.mod_path === "string" &&
+        /^jkmods\/(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(boot.mod_path)
+        ? boot.mod_path : "jkmods/companion";
+      if (boot.mod && boot.mod_pack) {
+        status.textContent = "Loading mod pack";
+        const r = await api("mod-pack");
+        const packBytes = new Uint8Array(await r.arrayBuffer());
+        for (const [rel, slice] of unpackGobPack(packBytes)) {
+          loaded.push([root + "/" + modPath + "/" + rel, slice]);
+        }
+      }
       stage = "startup";
       status.textContent = "Starting JKWeb";
       mod = globalThis.Module = {
         canvas,
-        arguments: [...(game === "mots" ? ["-motsCompat"] : []), ...(boot.mod ? ["-path","jkmods/companion"] : [])],
+        arguments: [...(game === "mots" ? ["-motsCompat"] : []), ...(boot.mod ? ["-path", modPath] : [])],
+        ...(boot.mod && typeof boot.mod_name === "string" && boot.mod_name
+          ? {jkModFolders: [{name: boot.mod_name, path: modPath}]} : {}),
         jkBotConfig:{navObserve:!!boot.navigation,
                      edgeModel:boot.prior ? root+"/persist/geometry.weights" : undefined,
                      edgeDigest:boot.prior ? boot.prior[1] : undefined,lily:adaptiveLily,mode:env.JK_BOT_WEB_MODE,role:env.JK_BOT_WEB_ROLE,room:env.JK_BOT_WEB_ROOM,name:env.JK_BOT_WEB_NAME,
@@ -224,6 +280,9 @@
                      saberColor:env.JK_BOT_WEB_SABER_COLOR,trace:env.JK_BOT_TRACE_FORCE==="1",
                      style:env.JK_BOT_FORCE_STYLE,thirdPerson:env.JK_BOT_WEB_THIRD_PERSON==="1",elite:true,
                      ...(env.JK_BOT_TEAM ? {team:env.JK_BOT_TEAM} : {}),
+                     ...(env.JK_BOT_WEB_MOD ? {mod:env.JK_BOT_WEB_MOD} : {}),
+                     ...(env.JK_BOT_SBX ? {sbx:env.JK_BOT_SBX} : {}),
+                     ...(env.JK_BOT_SBX_STYLE ? {sbxStyle:env.JK_BOT_SBX_STYLE} : {}),
                      ...(game === "mots" ? {game, personality:env.JK_BOT_PERSONALITY || "auto"} : {})},
         jkRelayUrl:boot.relay || "ws://"+location.host+"/relay",
         locateFile:name => "/wasm/"+name,
@@ -248,7 +307,11 @@
           for (const path of ["/jk1/player","/jk1/persist","/mots/player","/mots/persist"]) fs.mkdirTree(path);
           if (boot.prior) fs.writeFile(root+"/persist/geometry.weights",new TextEncoder().encode(boot.prior[0]));
           mod.jkSavesMounted = true;
-          for (const [path,data] of loaded) {
+          const modPrefix = root + "/jkmods/";
+          const baseFiles = loaded.filter(([p]) => !p.startsWith(modPrefix));
+          const modFiles = loaded.filter(([p]) => p.startsWith(modPrefix))
+            .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+          for (const [path,data] of [...baseFiles, ...modFiles]) {
             fs.mkdirTree(path.slice(0,path.lastIndexOf("/")));
             fs.writeFile(path,data,{canOwn:true});
           }
@@ -270,6 +333,17 @@
             const reason = "This JKWeb bot engine cannot enable predictive NF saber entry. Select an engine with NF saber entry support.";
             message(reason);
             throw new Error(reason);
+          }
+          if (boot.mod_fp && mod.jkMods && typeof mod.jkMods.current === "function") {
+            const curMod = mod.jkMods.current();
+            if (!curMod || curMod.fp !== boot.mod_fp) {
+              stage = "failed";
+              const reason = "Mounted mod fingerprint mismatch (" +
+                (curMod && curMod.fp ? curMod.fp.slice(0, 16) : "none") + " != " +
+                String(boot.mod_fp).slice(0, 16) + ").";
+              message(reason);
+              throw new Error(reason);
+            }
           }
           if (typeof globalThis.adjoinPublishZoneRoster === "function" && mod.jkMods) {
             const mods = mod.jkMods, original = mods.feedUp;

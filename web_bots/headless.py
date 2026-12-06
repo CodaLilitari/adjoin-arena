@@ -48,11 +48,12 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 from bots.settings import STOCK_EPISODES
-from web_bots.join_room import (GAME_CHOICES, ZONE_RELAY, archive_default_map, episode_file, join_rules, list_games,
-                                mots_join_rules, relay_url, select_room)
+from web_bots.join_room import (GAME_CHOICES, ZONE_RELAY, archive_default_map, episode_file, jk1_join_rules,
+                                join_rules, list_games, mots_join_rules, relay_url, select_room, verify_room_mod)
+from web_bots.mods import parse_mod_gobs, resolve_mod_mount
 from web_bots.serve import (ARENA_MODES, CTF_MODES, HERE, HIT_RULES, MODES, MOTS_MODES, NF_SABER_ENTRY_HELP,
                             ROOM_PLAYERS, SABER_COLORS, Host, assign_seat_teams, optional_game_file,
-                            parse_personalities, parse_saber_colors, parse_seat_teams, personality_map,
+                            parse_personalities, parse_saber_colors, parse_sbx_styles, parse_seat_teams, personality_map,
                             seat_personalities, seat_team_map, validate_tactics_model)
 
 MAX_BOTS = 11
@@ -199,6 +200,10 @@ class Launcher:
                 self.manifest["personalities"] = self.personalities
         if self.seat_teams is not None:
             self.manifest["seat_teams"] = self.seat_teams
+        if getattr(args, "mod_mount", None) is not None:
+            self.manifest["mod"] = args.mod_mount.public()
+        if getattr(args, "sbx_styles", None):
+            self.manifest["sbx_styles"] = dict(args.sbx_styles)
         if getattr(args, "practice_rate", None):
             self.manifest["practice_rate"] = args.practice_rate
 
@@ -272,7 +277,7 @@ class Launcher:
             getattr(self.args, "episode", "JK1MP") or "JK1MP"
         ).casefold() not in STOCK_EPISODES
         if host.hosted and self.args.relay == ZONE_RELAY and self.args.public_room and (
-            self.args.model_gob or custom_episode
+            host.model or custom_episode
         ):
             from web_bots.spectator_roster import ZoneRosterPublisher
             publisher = ZoneRosterPublisher(page, page_url, lambda: self.manifest.get("room_id"), self.log)
@@ -397,11 +402,31 @@ class Launcher:
         rules = (self.args.mode, self.args.mode in MODES) if host_mode else None
         personalities = self.personalities if host_mode else None
         seat_teams = self.seat_teams if host_mode else None
+        mod_mount = getattr(self.args, "mod_mount", None)
+        allow_mod = bool(
+            getattr(self.args, "allow_mod", False)
+            or mod_mount is not None
+            or self.args.model_gob is not None
+            or getattr(self.args, "mod_pack", None) is not None
+            or getattr(self.args, "mod_dir", None) is not None
+            or getattr(self.args, "mod_gobs", None)
+        )
         for ident in seats:
             spec = SimpleNamespace(data=self.args.data, room_id=room_id, seat=ident, relay=self.args.relay,
-                                   episode_gob=self.args.episode_gob, allow_mod=self.args.model_gob is not None,
+                                   episode_gob=self.args.episode_gob, allow_mod=allow_mod,
                                    game=game)
             room = select_room(games, spec)
+            if mod_mount is None and (self.args.model_gob or getattr(self.args, "mod_pack", None)
+                                      or getattr(self.args, "mod_dir", None) or getattr(self.args, "mod_gobs", None)):
+                mod_mount = resolve_mod_mount(
+                    model_gob=self.args.model_gob,
+                    mod_pack=getattr(self.args, "mod_pack", None),
+                    mod_dir=getattr(self.args, "mod_dir", None),
+                    mod_gobs=getattr(self.args, "mod_gobs", None),
+                    mod_name=getattr(self.args, "mod_name", None),
+                    data_dir=self.args.data,
+                    game=room.game,
+                )
             if rules is None:
                 if room.game == "mots":
                     detail = await mots_join_rules(room, self.args.sabers_only)
@@ -409,20 +434,28 @@ class Launcher:
                     personalities = run_personalities(getattr(self.args, "personalities", None), list(seats),
                                                       detail["mode"], active=detail["personalities"])
                 else:
-                    rules = await join_rules(room, self.args.sabers_only)
+                    detail = await jk1_join_rules(room, self.args.sabers_only)
+                    rules = (detail["mode"], detail["learn"])
                     seat_teams = run_seat_teams(getattr(self.args, "seat_teams", None), list(seats), rules[0])
+                verify_room_mod(detail.get("tail"), mod_mount, advertised_mod=room.mod_name)
                 self.manifest["mode"] = rules[0]
+                if mod_mount is not None:
+                    self.manifest["mod"] = mod_mount.public()
                 if personalities is not None:
                     self.manifest["personalities"] = personalities
                 if seat_teams is not None:
                     self.manifest["seat_teams"] = seat_teams
-            host = Host(self.args.data, self.args.engine_dir, self.run / ident, str(room_id), self.args.model_gob, self.args.companion_chat,
+            host = Host(self.args.data, self.args.engine_dir, self.run / ident, str(room_id), None, self.args.companion_chat,
                         rules[0], nf_saber_entry=self.args.nf_saber_entry, learn_navigation=rules[1], practice_rate=getattr(self.args, "practice_rate", None),
                         adaptive_lily=self.args.adaptive_lily and ident == "lily", external=room,
                         red_sabers=self.args.red_sabers, saber_colors=getattr(self.args, "saber_colors", None),
                         taunts=not self.args.no_taunts,
                         joiner_no_render=self.args.joiner_no_render,
                         tactics_model=self.args.tactics_model,
+                        mod_mount=mod_mount,
+                        sbx=getattr(self.args, "sbx", None),
+                        sbx_style=getattr(self.args, "sbx_style", None),
+                        sbx_styles=getattr(self.args, "sbx_styles", None),
                         **({"seat_teams": seat_teams} if seat_teams is not None else {}),
                         **({"game": room.game, "personalities": personalities} if room.game == "mots" else {}))
             await self.add_host(ident, host, "join")
@@ -447,7 +480,8 @@ class Launcher:
                     archive = episode_file(a.data, a.episode, a.map, a.episode_gob, a.game)
                     hosted = HostedRoom(a.relay, a.host_seat, a.max_players, a.map, a.room_name, a.episode, archive,
                                         score_limit=a.score_limit, cycle_maps=a.cycle_maps, game=a.game)
-                    host = Host(a.data, a.engine_dir, self.run / a.host_seat, a.room_name, a.model_gob, a.companion_chat, a.mode,
+                    host_mod = getattr(a, "mod_mount", None)
+                    host = Host(a.data, a.engine_dir, self.run / a.host_seat, a.room_name, None, a.companion_chat, a.mode,
                                 practice_rate=a.practice_rate,
                                 adaptive_lily=a.adaptive_lily and a.host_seat == "lily", hosted=hosted,
                                 red_sabers=a.red_sabers, saber_colors=getattr(a, "saber_colors", None),
@@ -455,6 +489,10 @@ class Launcher:
                                 hit_rules=a.hit_rules, nf_saber_entry=a.nf_saber_entry,
                                 tactics_model=a.tactics_model,
                                 score_limit=a.score_limit, cycle_maps=a.cycle_maps,
+                                mod_mount=host_mod,
+                                sbx=getattr(a, "sbx", None),
+                                sbx_style=getattr(a, "sbx_style", None),
+                                sbx_styles=getattr(a, "sbx_styles", None),
                                 **({"seat_teams": self.seat_teams} if self.seat_teams is not None else {}),
                                 **({"game": "mots", "personalities": self.personalities} if a.game == "mots" else {}))
                     self.manifest["hosted"] = hosted.public()
@@ -571,6 +609,20 @@ def build_parser():
         c.add_argument("--model-gob", "--model-archive", dest="model_gob", type=Path,
                        help="A -path mod GOB/GOO loaded by every seat (jkmods/companion); seats whose roster body it "
                             "carries wear it. The host's JKWeb shares it with joiners and spectators in-game.")
+        c.add_argument("--mod-pack", type=Path, default=None,
+                       help="JKWeb packed mod GOB/GOO unpacked into every seat's -path folder (exact JKMD fingerprint).")
+        c.add_argument("--mod-dir", type=Path, default=None,
+                       help="Unpacked -path mod directory mounted into every seat in sorted load order.")
+        c.add_argument("--mod-gobs", action="extend", nargs="+", default=None,
+                       help="Ordered mod GOB/GOO files (highest priority first) combined with JKWeb overlay rules.")
+        c.add_argument("--mod-name", default=None,
+                       help="Optional JKMD lobby display name for the mounted mod (<= 63 ASCII chars).")
+        c.add_argument("--sbx", choices=("auto", "on", "off"), default=None,
+                       help="Optional SBX bot policy override (default: engine auto-detect).")
+        c.add_argument("--sbx-style", default=None,
+                       help="Optional global SBX saber stance/style override passed as JK_BOT_SBX_STYLE.")
+        c.add_argument("--sbx-styles", type=parse_sbx_styles, default=None,
+                       help="Optional per-seat seat=style,... SBX overrides (e.g. lily=dual-reverse,t800=single-jerec).")
         c.add_argument("--tactics-model", type=Path, default=None,
                        help="Optional RED_TACTICS_V2/V3 weights file (<= 64 KB) mounted into every seat.")
         c.add_argument("--red-sabers", type=lambda t: tuple(x for x in t.split(",") if x), default=("lily",),
@@ -580,6 +632,8 @@ def build_parser():
     join.add_argument("--room-id", type=int, required=True)
     join.add_argument("--game", choices=GAME_CHOICES, default="auto",
                       help="Room game: auto (Jedi Knight or Mysteries of the Sith), jk1 or mots.")
+    join.add_argument("--allow-mod", action="store_true",
+                      help="Allow joining a modded room (implied when --mod-pack/--mod-dir/--mod-gobs/--model-gob is set).")
     join.add_argument("--sabers-only", action="store_true")
     host.add_argument("--room-name", default="Canyon_" + secrets.token_hex(3))
     host.add_argument("--host-seat", default="lily", choices=tuple(ROOM_PLAYERS))
@@ -679,7 +733,48 @@ def validate(args, parser):
                 if args.game == "mots":
                     raise ValueError("--seat-teams needs a Jedi Knight CTF room (--game jk1 or auto).")
                 seat_team_map(args.seat_teams, args.seat_list)  # validate seat names early
+        args.mod_gobs = parse_mod_gobs(getattr(args, "mod_gobs", None))
+        args.mod_mount = None
+        if args.command == "host":
+            args.mod_mount = resolve_mod_mount(
+                model_gob=args.model_gob,
+                mod_pack=args.mod_pack,
+                mod_dir=args.mod_dir,
+                mod_gobs=args.mod_gobs,
+                mod_name=args.mod_name,
+                data_dir=args.data,
+                game=args.game,
+            )
+        else:
+            supplied = sum(bool(x) for x in (args.model_gob, args.mod_pack, args.mod_dir, args.mod_gobs))
+            if supplied > 1:
+                raise ValueError("Choose only one of --model-gob, --mod-pack, --mod-dir, or --mod-gobs.")
+            if args.mod_name and not supplied:
+                raise ValueError("--mod-name requires --model-gob, --mod-pack, --mod-dir, or --mod-gobs.")
+            if args.mod_pack or args.mod_dir or (supplied and args.game in ("jk1", "mots")):
+                args.mod_mount = resolve_mod_mount(
+                    model_gob=args.model_gob,
+                    mod_pack=args.mod_pack,
+                    mod_dir=args.mod_dir,
+                    mod_gobs=args.mod_gobs,
+                    mod_name=args.mod_name,
+                    data_dir=args.data,
+                    game=args.game if args.game in ("jk1", "mots") else "jk1",
+                )
+            elif supplied:
+                # Defer game-dependent (.gob vs .goo) resolution until select_room identifies game,
+                # while validating that all supplied archive paths exist.
+                for p in ([args.model_gob] if args.model_gob else list(args.mod_gobs or ())):
+                    if not Path(p).is_file() or Path(p).suffix.lower() not in (".gob", ".goo"):
+                        raise ValueError(f"Expected a regular .gob or .goo mod archive: {p}")
+        if getattr(args, "sbx_style", None) is not None:
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,31}", args.sbx_style):
+                raise ValueError("--sbx-style must be 1..31 ASCII letters, digits, underscores, or hyphens.")
         active_seats = args.seat_list + ([args.host_seat] if args.command == "host" else [])
+        if getattr(args, "sbx_styles", None):
+            unlisted = [s for s in args.sbx_styles if s not in active_seats]
+            if unlisted:
+                raise ValueError("--sbx-styles seats are not in this run: " + ", ".join(unlisted) + ".")
         if getattr(args, "saber_colors", None):
             unlisted = [s for s in args.saber_colors if s not in active_seats]
             if unlisted:

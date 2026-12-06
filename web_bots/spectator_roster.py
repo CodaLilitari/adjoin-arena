@@ -23,14 +23,13 @@ ZONE = "https://jediknight.zone"
 PREPARE = r"""async fp => {
     const {jkMods: mods, jkMaps: maps} = window.Module;
     const current = mods.current();
-    if (!current || current.fp !== fp || current.path !== 'jkmods/companion')
+    if (!current || current.fp !== fp || !/^jkmods\/(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(current.path || ''))
         throw new Error('The requested roster is no longer mounted.');
     const root = maps.core.gameRoot();
     // MotS (-motsCompat) runs from /mots, whose retail archives are .goo.
     const retail = /\/mots$/i.test(root) ? 'goo' : 'gob';
     const pack = mods.lib.pack(root + '/' + current.path);
-    if (pack.entries.length !== 1 || pack.entries[0].name !== 'lilitari.' + retail ||
-        await maps.lib.sha256(pack.bytes) !== fp)
+    if (!pack.entries.length || await maps.lib.sha256(pack.bytes) !== fp)
         throw new Error('The mounted roster differs from the advertised file.');
     const plan = await maps.lib.planShareRanges(pack.bytes, mods.lib.shareRanges(pack),
                                                 maps.core.retailSources(root, retail));
