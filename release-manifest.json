@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "f422a6cabc477392ce5247c8949b6feb0e4b002023f2bcb31614cab39e9dddfd"
+      "sha256": "373c29c134287d511864d74fe44fa3c9cf81aa30827fe31fcd074f52c6503618"
     },
     "LICENSE": {
       "mode": 420,
@@ -50,11 +50,11 @@
     },
     "bin/bots-jkweb/openjkdf2.js": {
       "mode": 420,
-      "sha256": "08408e3d12099e41bdb50c5b63dabde065241dc92a7cc54c67d8815ee255a3fd"
+      "sha256": "2e3a866e900f3017f28947e367f36b6f89d348ea6195016a1c8ba238c4ae7c75"
     },
     "bin/bots-jkweb/openjkdf2.wasm": {
       "mode": 420,
-      "sha256": "88396146240de8aefcd4d5714df0b2288b6afbe2d227d2904661b3bf2ebf03bc"
+      "sha256": "56bc2721d245366693daa6c7d43c7828c4b478653e83a3c7d6e4499163761edd"
     },
     "bin/bots-linux-x86_64/jk-bot-client": {
       "mode": 493,
@@ -62,7 +62,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-competitive": {
       "mode": 493,
-      "sha256": "9d349a9391db0e1166c7b520eb53e9161c2511e18bc8715f875b524f292382a1"
+      "sha256": "61671c1908b30137ea5f9e2475a4ed7b4502b2869317482a7948cf4242c2224d"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -1174,7 +1174,7 @@
     },
     "native/competitive-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "7b8cfec81e13cad02b182a0c34ba57a0d5280fdafc430aac72c457c3e2590565"
+      "sha256": "e3f0125d1c62e6919a49878b16c04d91953899f07c745696d44063b078b697b7"
     },
     "native/competitive-stock-build.json": {
       "mode": 420,
@@ -1366,7 +1366,7 @@
     },
     "native/tests/run_sbx_unit_tests.py": {
       "mode": 493,
-      "sha256": "55e08a601381aebda60c6f3678dedb82a9ba4b8ffaf8cb08ceb6d97514fda6ec"
+      "sha256": "5f29089ddceda474b9d07d488008dfdd15f3e4a3cdbf0abe86a81a0b9b029893"
     },
     "native/tests/run_server_admin_tests.py": {
       "mode": 420,
@@ -3482,7 +3482,7 @@
     },
     "tests/test_bot_sbx_nav.py": {
       "mode": 493,
-      "sha256": "e0ce22ea980af7c36ea785d1673f715aeee7316fa412f26761b94b6626288614"
+      "sha256": "45d2d56e484939f5bf44aad9365c5b10ed05084eb834124bd76e0710bc68f093"
     },
     "tests/test_bot_tactics.py": {
       "mode": 420,

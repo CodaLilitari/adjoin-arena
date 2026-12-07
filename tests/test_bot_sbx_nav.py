@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Self-contained unit tests for v165 SBX navigation, 3D ceiling safety,
-anti-jump-spam, physics-exact soft-landing Force Jump tap, and vanilla invariance.
+"""Self-contained unit tests for v166 SBX locomotion, 4-seam architecture,
+3D ceiling safety, anti-jump-spam, physics-exact soft-landing Force Jump tap,
+ceiling-aware under-bridge void recovery, 25-mana void reserve, turn-bounded
+runway, pit jump-out, Speed hysteresis, and strict !Bot_SbxActive() vanilla invariance.
 
-When run via unittest or pytest inside the repository, extracts src/AI/jkBotSbx.h
-and src/AI/jkBotSbx.inc directly from web_bots/candidate/unified-v165.patch and
-native/candidate/bot-competitive-v165.patch, compiles with:
-    gcc -std=c11 -O2 -Wall -Wextra -Werror -DJKBOTSBX_PURE
-and verifies byte-for-byte WASM/Native parity and !Bot_SbxActive() vanilla guards.
-Also supports `--source PATH` against any checked-out OpenJKDF2 source tree.
+Supports both patch-mode (extracting jkBotSbx.h, jkBotSbx.inc, jkBotSbxLoco.inc
+from web_bots/candidate/unified-v166.patch & native/candidate/bot-competitive-v166.patch) and `--source PATH`
+against checked-out OpenJKDF2 source trees.
 """
 from __future__ import annotations
 
@@ -18,8 +17,8 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
-WASM_PATCH = REPO / "web_bots/candidate/unified-v165.patch"
-NATIVE_PATCH = REPO / "native/candidate/bot-competitive-v165.patch"
+WASM_PATCH = REPO / "web_bots/candidate/unified-v166.patch"
+NATIVE_PATCH = REPO / "native/candidate/bot-competitive-v166.patch"
 
 C_HARNESS = r"""
 #include <assert.h>
@@ -63,9 +62,7 @@ static SimDropResult sim_drop(float startZ, float dt, float mana, float health, 
     int latchedOnGround = 0;
 
     for (int step = 0; step < 5000 && z > 0.0f; step++) {
-        /* Input evaluation at start of tick (before physics step) */
         if (phase == 1) {
-            /* Frame T+1 release while airborne */
             if (z < r.minReleaseFloor) r.minReleaseFloor = z;
             phase = 0;
             cdUntil = t + 0.05f;
@@ -88,14 +85,12 @@ static SimDropResult sim_drop(float startZ, float dt, float mana, float health, 
             }
         }
 
-        /* JK1 sithPhysics.c tick integration */
         vz = vz * (1.0f - 0.5f * dt) - 4.0f * dt;
         z += vz * dt;
         t += dt;
 
         if (z <= 0.0f) {
             if (phase == 1) {
-                /* Hit ground before releasing -> force_jump.cog grounded relaunch! */
                 r.relaunches++;
                 latchedOnGround = 1;
             }
@@ -136,7 +131,6 @@ static void test_soft_landing_never_pogos_high_in_midair(void) {
                 assert(act == JKBSBX_SOFT_TAP_NONE);
             }
         }
-        /* Legacy midair planner must NEVER emit any halt action when descending */
         int mAct = jkBotSbx_PlanMidairForceJump(
             0, 0, 1, 4, 200.0f, 1, vzs[i], 0.0f, 0, 0, 0);
         assert(mAct == JKBSBX_MIDAIR_NONE);
@@ -176,19 +170,15 @@ static void test_soft_landing_ultra_high_8_9u_shaft_two_stage(void) {
 }
 
 static void test_soft_landing_skips_water_and_falldeath_and_harmless_drops(void) {
-    /* FALLDEATH sector: never waste mana */
     assert(jkBotSbx_PlanSoftLandingTap(
         0.0f, 0.0f, -4.5f, 0.0f, 0.0f, 1.0f,
         0.30f, 8.0f, 200.0f, 100.0f, 4, 0.02f, 1, 0) == JKBSBX_SOFT_TAP_NONE);
-    /* Water surface: water absorbs fall */
     assert(jkBotSbx_PlanSoftLandingTap(
         0.0f, 0.0f, -4.5f, 0.0f, 0.0f, 1.0f,
         0.30f, 8.0f, 200.0f, 100.0f, 4, 0.02f, 0, 1) == JKBSBX_SOFT_TAP_NONE);
-    /* Harmless drop (vz = -2.20 -> 0 HP) */
     assert(jkBotSbx_PlanSoftLandingTap(
         0.0f, 0.0f, -2.20f, 0.0f, 0.0f, 1.0f,
         0.25f, 8.0f, 200.0f, 100.0f, 4, 0.02f, 0, 0) == JKBSBX_SOFT_TAP_NONE);
-    /* Insufficient mana (< 20) */
     assert(jkBotSbx_PlanSoftLandingTap(
         0.0f, 0.0f, -4.5f, 0.0f, 0.0f, 1.0f,
         0.30f, 8.0f, 19.5f, 100.0f, 4, 0.02f, 0, 0) == JKBSBX_SOFT_TAP_NONE);
@@ -196,7 +186,6 @@ static void test_soft_landing_skips_water_and_falldeath_and_harmless_drops(void)
 }
 
 static void test_ceiling_governor_blocks_flat_and_sloped_arch_splatter(void) {
-    /* Flat low ceiling h_ceil = 1.65u after +3.9Z launch + mflip (+2.0Z) */
     assert(jkBotSbx_CeilingSafeForImpulse(0.0f, 0.0f, 5.9f, 1.65f, 0.0f, 0.0f, -1.0f, 0.0f) == 0);
     assert(jkBotSbx_PlanMidairForceJumpEx(
         0, 0, 0, 1, 4, 120.0f,
@@ -204,7 +193,6 @@ static void test_ceiling_governor_blocks_flat_and_sloped_arch_splatter(void) {
         1.2f, 1, 1, 1.2f,
         1.65f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_MIDAIR_NONE);
 
-    /* 45-degree sloped arch at vel.xy = 4.0 u/s */
     const float invSqrt2 = 0.70710678f;
     assert(jkBotSbx_CeilingSafeForImpulse(
         4.0f, 0.0f, 3.2f, 1.65f, -invSqrt2, 0.0f, -invSqrt2, 0.0f) == 0);
@@ -214,7 +202,6 @@ static void test_ceiling_governor_blocks_flat_and_sloped_arch_splatter(void) {
         1.2f, 1, 1, 1.2f,
         1.65f, -invSqrt2, 0.0f, -invSqrt2, 0) == JKBSBX_MIDAIR_NONE);
 
-    /* Open arena h_ceil >= 3.0u allows mflip when chasing high target */
     assert(jkBotSbx_CeilingSafeForImpulse(0.0f, 0.0f, 4.5f, 3.2f, 0.0f, 0.0f, -1.0f, 0.0f) == 1);
     assert(jkBotSbx_PlanMidairForceJumpEx(
         0, 0, 0, 1, 4, 120.0f,
@@ -222,7 +209,6 @@ static void test_ceiling_governor_blocks_flat_and_sloped_arch_splatter(void) {
         1.0f, 1, 0, 0.0f,
         3.2f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_MIDAIR_FORCE_FLIP_FWD);
 
-    /* m5 antigrav upward thrust blocks both midair mflip and ground Force Jump */
     assert(jkBotSbx_PlanMidairForceJumpEx(
         0, 0, 1, 1, 4, 120.0f,
         0.0f, 0.0f, 2.5f,
@@ -240,32 +226,27 @@ static void test_ceiling_governor_blocks_flat_and_sloped_arch_splatter(void) {
 
 static void test_anti_spam_no_flat_combat_fj_and_no_stair_lift_fj(void) {
     float holdOut = 0.0f;
-    /* Flat saber approach: targetDz = 0, dist = 1.8u, mana = 200 -> 0 (NO SPAM) */
     assert(jkBotSbx_PlanGroundForceJumpEx(
         1, 0, 0, 0, 1, 4, 200.0f, 100.0f,
         1, 1.8f, 0.0f, 0, JKBSBX_RMODE_NONE, 0.0f,
         0, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
         0.25f, 1, &holdOut) == 0);
-    /* Mild bump targetDz = 0.40 (< 0.65) -> 0 */
     assert(jkBotSbx_PlanGroundForceJumpEx(
         1, 0, 0, 0, 1, 4, 200.0f, 100.0f,
         1, 1.8f, 0.40f, 0, JKBSBX_RMODE_NONE, 0.0f,
         0, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
         0.25f, 1, &holdOut) == 0);
-    /* Genuine high-ground enemy targetDz = 0.80, open ceiling -> 1 */
     assert(jkBotSbx_PlanGroundForceJumpEx(
         1, 0, 0, 0, 1, 4, 80.0f, 100.0f,
         1, 1.8f, 0.80f, 0, JKBSBX_RMODE_NONE, 0.0f,
         0, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
         0.25f, 1, &holdOut) == 1);
-    /* Low HP (< 65) requires >= 45 mana */
     assert(jkBotSbx_PlanGroundForceJumpEx(
         1, 0, 0, 0, 1, 4, 42.0f, 50.0f,
         1, 1.8f, 0.80f, 0, JKBSBX_RMODE_NONE, 0.0f,
         0, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
         0.25f, 1, &holdOut) == 0);
 
-    /* routeElevated = 1 MUST NOT fire on WALK, LIFT, SWIM, WATER_EXIT */
     static const int blockedModes[] = {
         JKBSBX_RMODE_WALK, JKBSBX_RMODE_LIFT, JKBSBX_RMODE_SWIM, JKBSBX_RMODE_WATER_EXIT
     };
@@ -276,27 +257,23 @@ static void test_anti_spam_no_flat_combat_fj_and_no_stair_lift_fj(void) {
             0, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
             0.25f, 1, &holdOut) == 0);
     }
-    /* routeElevated = 1 on JUMP mode with clear ceiling -> allowed */
     assert(jkBotSbx_PlanGroundForceJumpEx(
         1, 0, 0, 0, 1, 4, 200.0f, 100.0f,
         0, 0.0f, 0.0f, 1, JKBSBX_RMODE_JUMP, 1.2f,
         0, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f,
         0.25f, 1, &holdOut) == 1);
 
-    /* Evasion: no flat-ground neutral front-flip spam; low ceiling & route jumps blocked */
     jkBotSbxEvadePlan ev;
     jkBotSbx_PlanEvasionEx(
         1, 0, 0, 0, 1, 1.2f, 0.0f, 100.0f, 120.0f,
         0, 0, 0, 1, 1, 1, 1, 0, 1, 0, 0,
         6.0f, JKBSBX_RMODE_NONE, &ev);
     assert(ev.move == JKBSBX_EVADE_NONE);
-    /* Low ceiling < 1.35u blocks Front Flip even on water/climb */
     jkBotSbx_PlanEvasionEx(
         1, 1, 0, 0, 1, 1.2f, 0.0f, 100.0f, 120.0f,
         0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0,
         1.15f, JKBSBX_RMODE_NONE, &ev);
     assert(ev.move == JKBSBX_EVADE_NONE);
-    /* Active route jump/runjump must never be hijacked by climb Front Flip */
     jkBotSbx_PlanEvasionEx(
         1, 0, 0, 0, 1, 1.2f, 0.0f, 100.0f, 120.0f,
         0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0,
@@ -311,6 +288,133 @@ static void test_anti_spam_no_flat_combat_fj_and_no_stair_lift_fj(void) {
     printf("PASS test_anti_spam_no_flat_combat_fj_and_no_stair_lift_fj\n");
 }
 
+static void test_v166_nav_physics_profile_vanilla_vs_sbx(void) {
+    BotNavPhysicsProfile van = jkBotSbx_NavPhysicsProfile(0, 1);
+    assert(near_f(van.maxWalkDrop, 0.28f, 1e-5f));
+    assert(near_f(van.maxSafeFall, 1.70f, 1e-5f));
+    assert(near_f(van.deadEndDrop, 2.15f, 1e-5f));
+    assert(near_f(van.maxJumpRise, 1.60f, 1e-5f));
+    assert(van.allowMflipJumpEdge == 0);
+    assert(near_f(van.manaFloorNearVoid, 0.0f, 1e-5f));
+
+    BotNavPhysicsProfile sbxFF = jkBotSbx_NavPhysicsProfile(1, 1);
+    assert(near_f(sbxFF.maxWalkDrop, 0.95f, 1e-5f));
+    assert(near_f(sbxFF.maxSafeFall, 9.20f, 1e-5f));
+    assert(near_f(sbxFF.deadEndDrop, 9.20f, 1e-5f));
+    assert(near_f(sbxFF.maxJumpRise, 2.95f, 1e-5f));
+    assert(sbxFF.allowMflipJumpEdge == 1);
+    assert(near_f(sbxFF.manaFloorNearVoid, 25.0f, 1e-5f));
+
+    BotNavPhysicsProfile sbxNF = jkBotSbx_NavPhysicsProfile(1, 0);
+    assert(near_f(sbxNF.maxWalkDrop, 0.95f, 1e-5f));
+    assert(near_f(sbxNF.maxSafeFall, 3.10f, 1e-5f));
+    assert(near_f(sbxNF.deadEndDrop, 3.10f, 1e-5f));
+    assert(near_f(sbxNF.maxJumpRise, 1.60f, 1e-5f));
+    assert(sbxNF.allowMflipJumpEdge == 0);
+    assert(near_f(sbxNF.manaFloorNearVoid, 0.0f, 1e-5f));
+    printf("PASS test_v166_nav_physics_profile_vanilla_vs_sbx\n");
+}
+
+static void test_v166_void_mana_reserve_and_evasion_guard(void) {
+    /* Near void: block any cast dropping mana below 25.0f */
+    assert(jkBotSbx_VoidManaReserveAllows(40.0f, 20.0f, 1, 25.0f) == 0); /* 40-20 = 20 < 25 */
+    assert(jkBotSbx_VoidManaReserveAllows(45.0f, 20.0f, 1, 25.0f) == 1); /* 45-20 = 25 >= 25 */
+    assert(jkBotSbx_VoidManaReserveAllows(120.0f, 100.0f, 1, 25.0f) == 0); /* Saber Throw 100 -> 20 < 25 */
+    assert(jkBotSbx_VoidManaReserveAllows(125.0f, 100.0f, 1, 25.0f) == 1); /* Saber Throw 100 -> 25 >= 25 */
+    /* Away from void: reserve does not block */
+    assert(jkBotSbx_VoidManaReserveAllows(40.0f, 20.0f, 0, 25.0f) == 1);
+
+    /* Within 1.20u of FALLDEATH: Rolls & Back-Handsprings BLOCKED! */
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_BACK_HANDSPRING, 1) == 0);
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_ROLL_LEFT, 1) == 0);
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_ROLL_RIGHT, 1) == 0);
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_ROLL_DIAG_FL, 1) == 0);
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_ROLL_DIAG_BR, 1) == 0);
+    /* Flying kick & away-from-void ground rolls remain allowed */
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_FLYING_KICK, 1) == 1);
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_BACK_HANDSPRING, 0) == 1);
+    assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_ROLL_RIGHT, 0) == 1);
+    printf("PASS test_v166_void_mana_reserve_and_evasion_guard\n");
+}
+
+static void test_v166_ceiling_aware_under_bridge_void_recovery(void) {
+    /* Solid bridge underside (15c4x47/15c4x50) at ceilH=0.80 < dzToSafe(1.60)+0.25 -> SWING_LATERAL! */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -0.45f, 0.0f, 1.60f,
+                                     0.80f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_SWING_LATERAL);
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  0.30f, 0.0f, 1.60f,
+                                     1.20f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_SWING_LATERAL);
+    /* Emergency MHALTTAP under bridge when vz < -2.65f (prevents -3.0 FALLDEATH instant kill!) */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -2.75f, 0.0f, 1.60f,
+                                     0.80f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MHALTTAP);
+    /* Clear open sky (ceilH=4.0) while descending -> MHALTTAP (+3.0 Z)! */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -0.45f, 0.0f, 1.60f,
+                                     4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MHALTTAP);
+    /* Clear open sky while ascending (dzToSafe=1.60 > 1.45, !doneFlip) -> MFLIP (+2.0 Z)! */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  0.35f, 0.0f, 1.60f,
+                                     4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MFLIP);
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  2.20f, 0.0f, 2.20f,
+                                     5.50f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MFLIP);
+    /* Already flipped (doneFlip == 1) -> NONE while still ascending */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  0.35f, 0.0f, 1.60f,
+                                     4.00f, 0.0f, 0.0f, -1.0f, 1) == JKBSBX_VOIDREC_NONE);
+    /* Shallow climb (dzToSafe=1.00 <= 1.45) with high vz=1.80 -> waits near apex (NONE) */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  1.80f, 0.0f, 1.00f,
+                                     4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_NONE);
+    /* Insufficient mana (< 20) in open sky -> NONE */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 15.0f, 0, 0, 0.0f, 0.0f, -0.45f, 0.0f, 1.60f,
+                                     4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_NONE);
+    printf("PASS test_v166_ceiling_aware_under_bridge_void_recovery\n");
+}
+
+static void test_v166_speed_hysteresis_and_toggle_off(void) {
+    /* Out-of-combat roam activates at >= 60 mana; chase / recovery at >= 45 mana */
+    assert(jkBotSbx_WantSpeedOnEx(60.0f, 100.0f, 0, 0, 0) == 1);
+    assert(jkBotSbx_WantSpeedOnEx(59.0f, 100.0f, 0, 0, 0) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 1, 0, 0) == 1);
+    assert(jkBotSbx_WantSpeedOnEx(44.0f, 100.0f, 1, 0, 0) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 0, 1, 0) == 1);
+    /* Near void: respects 25-mana reserve after 20-mana pulse (>= 45 mana) */
+    assert(jkBotSbx_WantSpeedOnEx(44.0f, 100.0f, 1, 0, 1) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 1, 0, 1) == 1);
+
+    /* Never toggle Speed OFF while chasing target at distance > 0.95f (unless mana < 25 or near void < 45)! */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 30.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 0) == 0);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 24.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 40.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 1) == 1); /* near void < 45 */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 50.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 1) == 0); /* near void >= 45 */
+    /* Close melee (<= 0.95f) or roam turns OFF below 35 mana */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 34.0f, 100.0f, 1, 1, 0.50f, 0, 0, 0, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 36.0f, 100.0f, 1, 1, 0.50f, 0, 0, 0, 0) == 0);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 34.0f, 100.0f, 0, 0, 9.00f, 0, 0, 0, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 36.0f, 100.0f, 0, 0, 9.00f, 0, 0, 0, 0) == 0);
+    printf("PASS test_v166_speed_hysteresis_and_toggle_off\n");
+}
+
+static void test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim(void) {
+    /* Turn-bounded forward probe: runway=1.40, turn node at dn=0.45 turning 90 deg (dot=0.0 < 0.70) -> 0.45+0.32 = 0.77! */
+    assert(near_f(jkBotSbx_TurnBoundedProbeDist(1.40f, 1, 0.45f, 0.0f), 0.77f, 1e-4f));
+    /* Straight outgoing leg (dot=0.95 >= 0.70) -> keeps full runway 1.40! */
+    assert(near_f(jkBotSbx_TurnBoundedProbeDist(1.40f, 1, 0.45f, 0.95f), 1.40f, 1e-4f));
+    /* No turn waypoint -> keeps full runway 1.40! */
+    assert(near_f(jkBotSbx_TurnBoundedProbeDist(1.40f, 0, 0.45f, 0.0f), 1.40f, 1e-4f));
+
+    /* Pit Jump-Out (m4 Sec 45/52 0.275u pit lip): 0.25 < stepRise <= 0.65 onto non-hazard walkable corridor */
+    assert(jkBotSbx_PitJumpOutAllowed(0.275f, 1, 0) == 1);
+    assert(jkBotSbx_PitJumpOutAllowed(0.65f,  1, 0) == 1);
+    assert(jkBotSbx_PitJumpOutAllowed(0.24f,  1, 0) == 0); /* normal step-up */
+    assert(jkBotSbx_PitJumpOutAllowed(0.66f,  1, 0) == 0); /* too tall for plain jump */
+    assert(jkBotSbx_PitJumpOutAllowed(0.275f, 1, 1) == 0); /* target is FALLDEATH/hazard -> NEVER! */
+    assert(jkBotSbx_PitJumpOutAllowed(0.275f, 0, 0) == 0); /* target not walkable */
+
+    /* Slope skim under Force Speed: -2.20 <= vel.z <= 1.10 allowed */
+    assert(jkBotSbx_SpeedSkimAllowed( 1.10f) == 1);
+    assert(jkBotSbx_SpeedSkimAllowed(-1.10f) == 1);
+    assert(jkBotSbx_SpeedSkimAllowed(-2.20f) == 1);
+    assert(jkBotSbx_SpeedSkimAllowed( 1.15f) == 0);
+    assert(jkBotSbx_SpeedSkimAllowed(-2.25f) == 0);
+    printf("PASS test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim\n");
+}
+
 int main(void) {
     test_sbx_fall_damage_exact_curve();
     test_soft_landing_never_pogos_high_in_midair();
@@ -319,7 +423,12 @@ int main(void) {
     test_soft_landing_skips_water_and_falldeath_and_harmless_drops();
     test_ceiling_governor_blocks_flat_and_sloped_arch_splatter();
     test_anti_spam_no_flat_combat_fj_and_no_stair_lift_fj();
-    printf("ALL PURE SBX NAV TESTS PASSED\n");
+    test_v166_nav_physics_profile_vanilla_vs_sbx();
+    test_v166_void_mana_reserve_and_evasion_guard();
+    test_v166_ceiling_aware_under_bridge_void_recovery();
+    test_v166_speed_hysteresis_and_toggle_off();
+    test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim();
+    printf("ALL PURE SBX NAV V166 TESTS PASSED\n");
     return 0;
 }
 """
@@ -332,17 +441,34 @@ VANILLA_GUARD_C_TEMPLATE = r"""
 typedef float flex_t;
 #define BOT_MAX_DROP 1.70f
 #define JKBOT_SBX_ACTIVE 1
+#define JKBOTSBX_PURE 1
+#include "AI/jkBotSbx.h"
 
 static int g_sbxActive = 0;
+static int g_softCap = 1;
 static int Bot_SbxActive(void) { return g_sbxActive; }
+static BotNavPhysicsProfile Bot_SbxNavPhysicsProfile(void) {
+    return jkBotSbx_NavPhysicsProfile(1, g_softCap);
+}
 
+__EXTRACTED_ACTIVE_PROF__
 __EXTRACTED_MAX_DROP__
 
 int main(void) {
     g_sbxActive = 0;
+    BotNavPhysicsProfile pv = Bot_ActiveNavPhysicsProfile();
+    assert(fabsf(pv.maxSafeFall - 1.70f) < 1e-6f);
+    assert(fabsf(pv.deadEndDrop - 2.15f) < 1e-6f);
+    assert(fabsf(pv.maxJumpRise - 1.60f) < 1e-6f);
+    assert(pv.allowMflipJumpEdge == 0);
+    assert(fabsf(pv.manaFloorNearVoid) < 1e-6f);
     assert(fabsf(Bot_MaxDropLimit() - 1.70f) < 1e-6f);
+
     g_sbxActive = 1;
-    assert(fabsf(Bot_MaxDropLimit() - 4.85f) < 1e-6f);
+    g_softCap = 1;
+    assert(fabsf(Bot_MaxDropLimit() - 9.20f) < 1e-6f);
+    g_softCap = 0;
+    assert(fabsf(Bot_MaxDropLimit() - 3.10f) < 1e-6f);
     printf("PASS test_vanilla_invariance_guard_compiled\n");
     return 0;
 }
@@ -375,7 +501,6 @@ def extract_fn(text: str, prefix: str) -> str:
 
 
 def extract_added_file_from_patch(patch_path: Path, rel_path: str) -> str:
-    """Reconstruct a newly added file (`--- /dev/null` or epoch 1969-12-31) from a unified diff."""
     lines = patch_path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
     target_hdr = f"+++ b/{rel_path}"
     out: list[str] = []
@@ -405,7 +530,7 @@ def extract_added_file_from_patch(patch_path: Path, rel_path: str) -> str:
 
 
 def run_pure_c_tests(sbx_h_text: str, label: str) -> str:
-    with tempfile.TemporaryDirectory(prefix="sbx-nav-v165-pure-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="sbx-nav-v166-pure-") as tmp:
         work = Path(tmp)
         ai_dir = work / "src/AI"
         ai_dir.mkdir(parents=True)
@@ -431,15 +556,17 @@ def run_pure_c_tests(sbx_h_text: str, label: str) -> str:
             check=True,
         )
         out = subprocess.check_output([str(exe)], text=True)
-        assert "ALL PURE SBX NAV TESTS PASSED" in out, f"{label}: {out}"
+        assert "ALL PURE SBX NAV V166 TESTS PASSED" in out, f"{label}: {out}"
         return out
 
 
 def run_for_tree(tree: Path) -> None:
     src_dir = tree / "src"
     ai_dir = src_dir / "AI"
-    assert (ai_dir / "jkBotSbx.h").is_file(), f"Missing jkBotSbx.h in {tree}"
-    out = run_pure_c_tests((ai_dir / "jkBotSbx.h").read_text(encoding="utf-8"), tree.name)
+    for req in ("jkBotSbx.h", "jkBotSbx.inc", "jkBotSbxLoco.inc"):
+        assert (ai_dir / req).is_file(), f"Missing {req} in {tree}"
+    sbx_h_text = (ai_dir / "jkBotSbx.h").read_text(encoding="utf-8")
+    out = run_pure_c_tests(sbx_h_text, tree.name)
     print(f"[{tree.name}] pure tests:\n{out.strip()}")
 
     jkbot_c = (ai_dir / "jkBot.c").read_text(encoding="utf-8")
@@ -448,15 +575,25 @@ def run_for_tree(tree: Path) -> None:
     navigation_inc = (ai_dir / "jkBotNavigation.inc").read_text(encoding="utf-8")
     force_inc = (ai_dir / "jkBotForce.inc").read_text(encoding="utf-8")
     sbx_inc = (ai_dir / "jkBotSbx.inc").read_text(encoding="utf-8")
+    loco_inc = (ai_dir / "jkBotSbxLoco.inc").read_text(encoding="utf-8")
 
+    assert '#include "AI/jkBotSbxLoco.inc"' in jkbot_c
+    active_prof_fn = extract_fn(jkbot_c, "static inline BotNavPhysicsProfile Bot_ActiveNavPhysicsProfile(void)")
     max_drop_fn = extract_fn(jkbot_c, "static inline flex_t Bot_MaxDropLimit(void)")
-    with tempfile.TemporaryDirectory(prefix="sbx-nav-v165-vg-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="sbx-nav-v166-vg-") as tmp:
         work = Path(tmp)
+        (work / "src/AI").mkdir(parents=True)
+        (work / "src/AI/jkBotSbx.h").write_text(sbx_h_text, encoding="utf-8")
         vg_c = work / "test_vanilla_guard.c"
         vg_exe = work / "test_vanilla_guard"
-        vg_c.write_text(VANILLA_GUARD_C_TEMPLATE.replace("__EXTRACTED_MAX_DROP__", max_drop_fn), encoding="utf-8")
+        vg_c.write_text(
+            VANILLA_GUARD_C_TEMPLATE
+            .replace("__EXTRACTED_ACTIVE_PROF__", active_prof_fn)
+            .replace("__EXTRACTED_MAX_DROP__", max_drop_fn),
+            encoding="utf-8",
+        )
         subprocess.run(
-            ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", str(vg_c), "-lm", "-o", str(vg_exe)],
+            ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{work / 'src'}", str(vg_c), "-lm", "-o", str(vg_exe)],
             check=True,
         )
         out2 = subprocess.check_output([str(vg_exe)], text=True)
@@ -469,6 +606,7 @@ def run_for_tree(tree: Path) -> None:
     for fn_sig in (
         "static int Bot_GroundCorridor(",
         "static int Bot_RunSafeDrop(",
+        "static flex_t Bot_Runway(",
         "static inline int Bot_DropSafeForHealth(",
         "static int Bot_UnplannedCliffOrWaterDropEx(",
         "static int Bot_NearLethalDropDir(",
@@ -477,60 +615,101 @@ def run_for_tree(tree: Path) -> None:
     ):
         assert "Bot_SbxActive()" in extract_fn(jkbot_c, fn_sig), f"{fn_sig} missing Bot_SbxActive() guard"
     guard_fn = extract_fn(navigate_inc, "static void Bot_GuardGround(")
-    assert "Bot_SbxActive()" in guard_fn and "Bot_SbxGuardShouldBrake" in guard_fn
+    assert "Bot_SbxActive()" in guard_fn and "Bot_SbxGuardGround" in guard_fn
+    speed_fn = extract_fn(force_inc, "static void Bot_TryMovementSpeed(")
+    assert "Bot_SbxActive()" in speed_fn and "Bot_SbxTryMovementSpeed" in speed_fn
     assert "Bot_SbxActive()" in extract_fn(force_inc, "static flex_t Bot_ForceCost(")
     assert "Bot_SbxActive()" in extract_fn(force_inc, "static int Bot_RequestForce(")
-    assert "Bot_MaxDropLimit()" in navigation_inc and "if (Bot_SbxActive())" in navigation_inc
+    assert "Bot_MaxDropLimit()" in navigation_inc and "Bot_SbxSelectObjective" in navigation_inc
+    assert "Bot_SbxPursuitFallbackNode" in navigation_inc
+    assert "Bot_SectorIsRecessedDoorTrack" in navigation_inc
+    assert "Bot_InjectThrustEdges" in navigation_inc
+    assert "Bot_AvoidOverheadLiftCrush" in navigate_inc
+    assert "Bot_AnyLethalTrapDrop" in jkbot_c
+    # Verify 8.5 JKU/s inbound-only mid-shaft lift hop ban (blocks m4 10.0f inbound, keeps outbound Sec 61/75 exit & vanilla jhs 8.0f!)
+    edge_mode_fn = extract_fn(navigation_inc, "static int Bot_EdgeMode(")
+    assert "nav.liftForNode[from] && lift->speed>8.5f" in edge_mode_fn
+    assert "lift->speed>5.0f" not in edge_mode_fn
+    lift_move_fn = extract_fn(navigate_inc, "static int Bot_LiftMove(")
+    assert "(lift->speed>8.5f || fabsf(nav.liftRate)>8.5f)" in lift_move_fn
+    assert "lift->speed>5.0f" not in lift_move_fn
+
     for sbx_sig in (
-        "static int Bot_SbxSoftLandingTick(",
-        "static int Bot_SbxLedgeRecovery(",
         "static void Bot_SbxPostMoveTick(",
-        "static int Bot_SbxNeedsLandingManaReserve(",
         "static int Bot_SbxForceCombat(",
     ):
         assert "!Bot_SbxActive()" in extract_fn(sbx_inc, sbx_sig)[:300]
+    for loco_sig in (
+        "static int Bot_SbxSoftLandingTick(",
+        "static int Bot_SbxLedgeRecovery(",
+        "static int Bot_SbxNeedsLandingManaReserve(",
+        "static void Bot_SbxAerialTick(",
+        "static int Bot_SbxVoidReserveBlocks(",
+        "static int Bot_SbxSelectObjective(",
+    ):
+        assert "!Bot_SbxActive()" in extract_fn(loco_inc, loco_sig)[:350]
     print(f"[{tree.name}] PASS test_vanilla_invariance_guard (source + compiled)")
 
 
-class SbxNavV165Tests(unittest.TestCase):
-    def test_pure_c_physics_soft_landing_ceiling_and_anti_spam_both_patches(self) -> None:
+class SbxNavV166Tests(unittest.TestCase):
+    def test_pure_c_physics_soft_landing_ceiling_and_v166_seams_both_patches(self) -> None:
         w_h = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbx.h")
         n_h = extract_added_file_from_patch(NATIVE_PATCH, "src/AI/jkBotSbx.h")
         self.assertEqual(w_h, n_h, "jkBotSbx.h must be byte-for-byte identical between WASM and Native patches")
-        run_pure_c_tests(w_h, "unified-v165.patch")
+        run_pure_c_tests(w_h, "unified-v166.patch")
 
-    def test_sbx_runtime_parity_and_vanilla_entry_guards(self) -> None:
+    def test_sbx_runtime_and_loco_parity_and_vanilla_entry_guards(self) -> None:
+        for rel in ("src/AI/jkBotSbx.inc", "src/AI/jkBotSbxLoco.inc"):
+            w_f = extract_added_file_from_patch(WASM_PATCH, rel)
+            n_f = extract_added_file_from_patch(NATIVE_PATCH, rel)
+            self.assertEqual(w_f, n_f, f"{rel} must be byte-for-byte identical between WASM and Native patches")
         w_inc = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbx.inc")
-        n_inc = extract_added_file_from_patch(NATIVE_PATCH, "src/AI/jkBotSbx.inc")
-        self.assertEqual(w_inc, n_inc, "jkBotSbx.inc must be byte-for-byte identical between WASM and Native patches")
-        for sbx_sig in (
+        w_loco = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbxLoco.inc")
+        for sbx_sig in ("static void Bot_SbxPostMoveTick(", "static int Bot_SbxForceCombat("):
+            self.assertIn("!Bot_SbxActive()", extract_fn(w_inc, sbx_sig)[:300])
+        for loco_sig in (
             "static int Bot_SbxSoftLandingTick(",
             "static int Bot_SbxLedgeRecovery(",
-            "static void Bot_SbxPostMoveTick(",
             "static int Bot_SbxNeedsLandingManaReserve(",
-            "static int Bot_SbxForceCombat(",
+            "static void Bot_SbxAerialTick(",
+            "static int Bot_SbxVoidReserveBlocks(",
+            "static int Bot_SbxSelectObjective(",
         ):
-            self.assertIn("!Bot_SbxActive()", extract_fn(w_inc, sbx_sig)[:300])
+            self.assertIn("!Bot_SbxActive()", extract_fn(w_loco, loco_sig)[:350])
 
-    def test_compiled_vanilla_max_drop_invariance_from_patch(self) -> None:
+    def test_compiled_vanilla_nav_profile_invariance_from_patch(self) -> None:
+        w_h = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbx.h")
         patch_text = WASM_PATCH.read_text(encoding="utf-8", errors="replace")
-        self.assertIn("+static inline flex_t Bot_MaxDropLimit(void)", patch_text)
-        idx = patch_text.index("+static inline flex_t Bot_MaxDropLimit(void)")
+        self.assertIn("+static inline BotNavPhysicsProfile Bot_ActiveNavPhysicsProfile(void)", patch_text)
+        idx = patch_text.index("+static inline BotNavPhysicsProfile Bot_ActiveNavPhysicsProfile(void)")
         chunk = []
+        braces = 0
+        fns = 0
         for ln in patch_text[idx:].splitlines():
             if not ln.startswith("+"):
                 break
-            chunk.append(ln[1:])
-            if ln.strip() == "+}":
-                break
-        max_drop_fn = "\n".join(chunk)
-        with tempfile.TemporaryDirectory(prefix="sbx-nav-v165-vg-") as tmp:
+            body = ln[1:]
+            chunk.append(body)
+            braces += body.count("{") - body.count("}")
+            if "}" in body and braces == 0:
+                fns += 1
+                if fns == 2:
+                    break
+        extracted = "\n".join(chunk)
+        with tempfile.TemporaryDirectory(prefix="sbx-nav-v166-vg-") as tmp:
             work = Path(tmp)
+            (work / "src/AI").mkdir(parents=True)
+            (work / "src/AI/jkBotSbx.h").write_text(w_h, encoding="utf-8")
             vg_c = work / "test_vanilla_guard.c"
             vg_exe = work / "test_vanilla_guard"
-            vg_c.write_text(VANILLA_GUARD_C_TEMPLATE.replace("__EXTRACTED_MAX_DROP__", max_drop_fn), encoding="utf-8")
+            vg_c.write_text(
+                VANILLA_GUARD_C_TEMPLATE
+                .replace("__EXTRACTED_ACTIVE_PROF__", extracted)
+                .replace("__EXTRACTED_MAX_DROP__", ""),
+                encoding="utf-8",
+            )
             subprocess.run(
-                ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", str(vg_c), "-lm", "-o", str(vg_exe)],
+                ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", f"-I{work / 'src'}", str(vg_c), "-lm", "-o", str(vg_exe)],
                 check=True,
             )
             out = subprocess.check_output([str(vg_exe)], text=True)
@@ -545,7 +724,7 @@ def main() -> int:
         for tree in args.source:
             run_for_tree(tree.resolve())
         return 0
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(SbxNavV165Tests)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(SbxNavV166Tests)
     res = unittest.TextTestRunner(verbosity=2).run(suite)
     return 0 if res.wasSuccessful() else 1
 
