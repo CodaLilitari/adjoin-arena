@@ -140,16 +140,20 @@ static void test_stances_and_combat_planner(void)
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_AUTO, 1, 1, 1, 1) == JKBSBX_STANCE_MAUL_STAFF);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_AUTO, 1, 1, 1, 2) == JKBSBX_STANCE_SARISS_STAFF);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_AUTO, 1, 1, 1, 3) == JKBSBX_STANCE_MAUL_STAFF);
-    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 1, 1, 1, 0) == JKBSBX_STANCE_REVERSE_DUAL);
-    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 1, 1, 1, 1) == JKBSBX_STANCE_BOC_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 1, 1, 1, 0) == JKBSBX_STANCE_BOC_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 1, 1, 1, 1) == JKBSBX_STANCE_ACADEMY_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 1, 1, 1, 2) == JKBSBX_STANCE_REVERSE_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 1, 1, 1, 3) == JKBSBX_STANCE_BOC_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_ACADEMY_DUAL, 1, 1, 1, 0) == JKBSBX_STANCE_ACADEMY_DUAL);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_AUTO, 1, 1, 0, 0) == JKBSBX_STANCE_MAUL_STAFF);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_AUTO, 1, 1, 0, 2) == JKBSBX_STANCE_SARISS_STAFF);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_AUTO, 1, 0, 0, 0) == JKBSBX_STANCE_MAUL_STAFF);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_BOC_DUAL, 1, 1, 1, 0) == JKBSBX_STANCE_BOC_DUAL);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_REVERSE_DUAL, 1, 1, 1, 0) == JKBSBX_STANCE_REVERSE_DUAL);
 
-    /* Classify current Weapon 5, Weapon 10 (Single), and Weapon 9 (Long) stances accurately */
+    /* Classify current Weapon 5 (incl. Academy Dual ky_ja.pup BEFORE hasSecondHilt!), Weapon 10, and Weapon 9 stances */
     assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS | JKBSBX_FLAG_REVERSEGRIP, 1, "ky_rgd.pup") == JKBSBX_STANCE_REVERSE_DUAL);
+    assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS, 1, "ky_ja.pup") == JKBSBX_STANCE_ACADEMY_DUAL);
     assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS, 1, "ky_bo.pup") == JKBSBX_STANCE_BOC_DUAL);
     assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS, 0, "ky_ls2.pup") == JKBSBX_STANCE_SARISS_STAFF);
     assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS, 0, "ky_ls.pup") == JKBSBX_STANCE_MAUL_STAFF);
@@ -214,8 +218,9 @@ static void test_stances_and_combat_planner(void)
             {"long-sariss",     9, 3}, {"long-classic", 9, 4},
             {"staff-maul",      5, 0}, {"staff-sariss", 5, 1},
             {"dual-boc",        5, 2}, {"dual-reverse", 5, 3},
+            {"dual-ja",         5, 4}, {"ja", 5, 4}, {"academy", 5, 4}, {"dual-academy", 5, 4},
             {"lily-staff",      5, 0},
-            {"reverse",         5, 3}, {"boc", 5, 2}, {"dual", 5, 3},
+            {"reverse",         5, 3}, {"boc", 5, 2}, {"dual", 5, 2},
             {"staff",           5, 0}, {"maul", 5, 0}, {"sariss", 5, 1},
             {"single",         10, 0}, {"long", 9, 0},
         };
@@ -273,19 +278,19 @@ static void test_stances_and_combat_planner(void)
         assert(p10.fire == 1 && p10.alternate == 0 && p10.wantSpin == 1);
     }
 
-    /* Reverse Grip Dual Hop-Spin capped <= 12% (swingCount % 8 == 7), suppressed nearHazard, plus rg_highlow/rg_catch! */
+    /* Reverse Grip Dual Hop-Spin (~18%, swingCount % 5 == 4), suppressed nearHazard, plus rg_highlow/rg_catch! */
     jkBotSbxAttackPlan p;
     jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, JKBSBX_STANCE_REVERSE_DUAL, 0.28f, 0.14f, 0.12f,
-                               1, 0, 0, 0, 0, 1, 1, 0, 1, 0.0f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 7, 0, &p);
+                               1, 0, 0, 0, 0, 1, 1, 0, 1, 0.0f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 4, 0, &p);
     assert(p.fire == 1 && p.alternate == 1);
     jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, JKBSBX_STANCE_REVERSE_DUAL, 0.28f, 0.14f, 0.12f,
-                               1, 0, 0, 0, 1, 1, 1, 0, 1, 0.0f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 7, 0, &p);
+                               1, 0, 0, 0, 1, 1, 1, 0, 1, 0.0f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 4, 0, &p);
     assert(p.fire == 1 && p.alternate == 0);
     jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, JKBSBX_STANCE_REVERSE_DUAL, 0.38f, 0.14f, 0.0f,
                                1, 0, 0, 0, 0, 0, 1, 0, 1, 0.0f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 0, 0, &p);
     assert(p.fire == 1 && p.alternate == 0 && p.wantForward == 0.0f && p.wantSlide == 0.0f); /* rg_highlow 0.410 c2c */
     jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, JKBSBX_STANCE_REVERSE_DUAL, 0.28f, 0.14f, 0.0f,
-                               1, 0, 0, 0, 0, 0, 1, 0, 1, 0.45f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 0, 0, &p);
+                               1, 0, 0, 0, 0, 0, 1, 0, 1, 0.45f, 0.96f, 0.80f, 100.0f, 100.0f, 10, 1, 0, &p);
     assert(p.fire == 1 && p.alternate == 0 && p.wantForward == -1.0f && p.wantSlide == 0.0f); /* rg_catch 0.373 c2c */
 
     /* Cyclone Spin (|rotVel.y| > 200 + standing + FIRE1) when surrounded by >=2 foes */
@@ -314,35 +319,48 @@ static void test_stances_and_combat_planner(void)
         }
     }
 
-    /* 4. test_boc_dual_bans_slow_animations: Boc (stance 2) NEVER outputs FIRE2 (sbxd_heavy),
-       straight-back (sbxd_back), or neutral standing (rt_bochop)! */
-    for (int i = 0; i < 25; i++) {
-        float d = 0.14f + i * 0.015f;
-        for (int g = 0; g <= 1; g++) {
-            for (int imm = 0; imm <= 1; imm++) {
-                for (int cs = -1; cs <= 1; cs++) {
-                    for (int n = 1; n <= 2; n++) {
-                        jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, JKBSBX_STANCE_BOC_DUAL, d, 0.14f, 0.0f,
-                                                   1, 0, g, imm, 0, 1, n, 1, 1, cs * 0.45f, 0.96f, 0.85f,
-                                                   100.0f, 100.0f, 10, i, 0, &p);
-                        if (p.fire) {
-                            assert(p.alternate == 0); /* No sbxd_heavy (1.20s)! */
-                            assert(!(p.wantForward < 0.0f && p.wantSlide == 0.0f)); /* No sbxd_back (1.125s)! */
-                            assert(!(p.wantForward == 0.0f && p.wantSlide == 0.0f)); /* No rt_bochop (1.182s)! */
-                        }
+    /* 4. test_dual_saber_attack_variety (v167): Boc, Academy Dual, and Reverse-Grip each emit >= 5 distinct attack patterns! */
+    {
+        static const int dualStances[3] = {
+            JKBSBX_STANCE_BOC_DUAL, JKBSBX_STANCE_ACADEMY_DUAL, JKBSBX_STANCE_REVERSE_DUAL
+        };
+        for (int si = 0; si < 3; si++) {
+            unsigned mask = 0;
+            for (int sc = 0; sc < 20; sc++) {
+                static const float dists[3] = { 0.22f, 0.28f, 0.34f };
+                static const float closes[3] = { -0.15f, 0.10f, 0.45f };
+                for (int di = 0; di < 3; di++) {
+                    for (int ci = 0; ci < 3; ci++) {
+                        jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, dualStances[si], dists[di], 0.14f, 0.0f,
+                                                   1, 0, (sc % 3 == 0), (sc == 19), 0, 1, (sc == 18 ? 2 : 1), 1, 1,
+                                                   closes[ci], 0.96f, 0.85f, 100.0f, 100.0f, 10, sc, 0, &p);
+                        if (!p.fire) continue;
+                        int b = p.alternate ? 1
+                              : p.wantSlide > 0.1f ? 2
+                              : p.wantSlide < -0.1f ? 3
+                              : p.wantForward < -0.1f ? 4
+                              : p.wantForward > 0.1f ? 5
+                              : p.wantSpin != 0 ? 6 : 7;
+                        mask |= (1u << b);
                     }
                 }
             }
+            int distinct = 0;
+            for (int b = 1; b <= 7; b++) if (mask & (1u << b)) distinct++;
+            assert(distinct >= 6);
         }
     }
 
-    /* 5. test_hook_kick_gates_and_3rd_party_veto */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.19f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 1);
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.19f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 0); /* 3rd party veto */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.30f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 0); /* too far */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.19f, 0.0f, 0.95f, 0.0f, 0.20f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 0); /* open backstab */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.19f, 0.0f, 0.95f, 0.0f, 0.85f, 1, 0, 100.0f, 90.0f, 0.0f, 0.1f, 1, 0, 0.0f) == 2); /* 0-mana ledge ringout */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.19f, 0.0f, 0.95f, 0.0f, 0.85f, 1, 0, 100.0f, 90.0f, 200.0f, 0.1f, 0, 0, 0.60f) == 3); /* stalemate guard break */
+    /* 5. test_hook_kick_gates_and_3rd_party_veto (v167 relaxed envelope & 5 triggers) */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.19f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 40.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 1); /* finisher <= 45 HP */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.55f, 0.19f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 0); /* 3rd party <=0.60 veto */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.28f, 0.0f, 0.85f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 1); /* 3rd party at 0.90u allowed! */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.32f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 0); /* too far (>0.30) */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.19f, 0.16f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 200.0f, 0.2f, 0, 0, 0.0f) == 0); /* dz > 0.14 veto */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.28f, 0.0f, 0.85f, 0.0f, 0.85f, 1, 0, 100.0f, 90.0f, 0.0f, 0.1f, 1, 0, 0.0f) == 2); /* 0-mana ledge ringout */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.25f, 0.0f, 0.85f, 0.0f, 0.70f, 1, 0, 100.0f, 90.0f, 200.0f, 0.1f, 0, 0, 0.0f) == 3); /* immediate guard break */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.25f, 0.0f, 0.85f, 0.0f, 0.20f, 0, 1, 100.0f, 90.0f, 200.0f, 0.0f, 0, 0, 0.0f) == 4); /* immobile punish */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 5.0f, 0.24f, 0.0f, 0.85f, 0.0f, 0.20f, 0, 0, 40.0f, 90.0f, 200.0f, 0.0f, 0, 0, 0.0f) == 5); /* close low-HP peel */
 
     /* 6. test_flying_kick_lead_and_foot_offset */
     /* P_self(0.16).z - P_target(0.16).z == +0.13f and horizDist(0.16) == 0.18f -> FIRE! */
@@ -1205,7 +1223,7 @@ int main(void)
     memset(bot.keys, 0, sizeof(bot.keys));
     memset(bot.previous, 0, sizeof(bot.previous));
     sbx.axisLock = 0;
-    sbx.swingCount = 7; /* swingCount % 8 == 7 -> allowed <=12% RG Hop-Spin */
+    sbx.swingCount = 4; /* swingCount % 5 == 4 -> allowed ~18% RG Hop-Spin */
     enemy.position = (rdVector3){0.0f, 0.25f, 0.12f};
     bot.now += 2.0f;
     assert(Bot_SbxFireSaber(&self, &enemy, 5, 4.0f, 0.27f) == 1);
@@ -1857,7 +1875,92 @@ int main(void)
         }
         bot.nNodes = 0;
     }
-    printf("PASS [2/2] Runtime SBX detection, Wep 5/9/10 stance+color maintenance, 5-life Lily rotation, Bin 49 safety, Saber Throw, 5x Toggles, Hop-Spin, Staff tick-2 & Ocean guard\n");
+    /* 12. v167 runtime tests: pitch leveling, close-overlap pitch clamp, Academy Dual stepping + v1 fallback, relaxed Hook Kick */
+    {
+        /* (a) Bot_SbxLevelPitch smooths stuck -80 deg back to 0 when roaming dry ground with no target/routeAim/pitch input */
+        self.sector = &sec0;
+        sec0.flags = 0;
+        self.actorParams.headPYR.x = -80.0f;
+        bot.routeAim = 0;
+        bot.rawPitch = 0.0f;
+        bot.axes[INPUT_FUNC_PITCH] = 0.0f;
+        bot.frameDt = 0.05f;
+        Bot_SbxPostMoveTick(&self, NULL);
+        assert(fabsf(bot.rawPitch - 12.0f) < 0.05f); /* 240 * 0.05 = +12 deg upward */
+        /* Skips underwater! */
+        sec0.flags = SITH_SECTOR_UNDERWATER;
+        bot.rawPitch = 0.0f;
+        Bot_SbxLevelPitch(&self, NULL);
+        assert(fabsf(bot.rawPitch) < 0.001f);
+        sec0.flags = 0;
+        /* (b) Bot_SbxCombatAim clamps close overlap (horiz=0.005, dz=-0.30) into [-42, +55] deg instead of -80! */
+        self.position = (rdVector3){0.0f, 0.0f, 0.30f};
+        self.actorParams.headPYR.x = 0.0f;
+        enemy.position = (rdVector3){0.0f, 0.005f, 0.0f};
+        bot.rawPitch = 0.0f;
+        bot.frameDt = 0.25f;
+        Bot_SbxCombatAim(&self, &enemy);
+        assert(bot.rawPitch >= -42.05f && bot.rawPitch <= -41.95f);
+        self.position = (rdVector3){0.0f, 0.0f, 0.0f};
+        /* (c) Academy Dual stepping via ACTIVATE20 -> Boc -> ACTIVATE19 -> Academy (<=2 taps from Staff!) + v1 fallback */
+        sbx.stylePref = JKBSBX_STYLE_ACADEMY_DUAL;
+        sbx.academyDualMissing = 0;
+        sbx.dualRetargetLive = 1;
+        sbx.hasDualAddon = 1;
+        sbx.stanceSteps = 0;
+        sbx.stanceLogged = 0;
+        sbx.nextStanceAt = 0.0f;
+        pinfo.curWeaponID = JKBSBX_WEAP_SITH;
+        self.jkFlags = JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS;
+        strcpy(weapMesh.filename, "ls_sabg-r.3do");
+        strcpy(pup.name, "ky_ls.pup");
+        pup.aJoints[JOINTTYPE_SECONDARYWEAP] = 3;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 1.0f;
+        Bot_SbxMaintainLoadout(&self);
+        assert(bot.keys[Bot_PowerKey(JKBSBX_BIN_DUALSABERS)] == 1); /* Tap 1: ACTIVATE20 split to Boc! */
+        strcpy(pup.name, "ky_bo.pup");
+        pup.aJoints[JOINTTYPE_SECONDARYWEAP] = 4;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.5f;
+        Bot_SbxMaintainLoadout(&self);
+        assert(bot.keys[Bot_PowerKey(JKBSBX_BIN_SABERSTANCE)] == 1); /* Tap 2: ACTIVATE19 to Academy Dual! */
+        strcpy(pup.name, "ky_ja.pup");
+        assert(Bot_SbxCurrentStance(&self) == JKBSBX_STANCE_ACADEMY_DUAL);
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.5f;
+        Bot_SbxMaintainLoadout(&self);
+        assert(sbx.stanceLogged == 1 && sbx.stanceSteps == 0);
+        /* Dual v1 fallback: when ky_ja.pup never appears after 4 taps -> sets academyDualMissing=1 without looping! */
+        sbx.stanceLogged = 0;
+        sbx.stanceSteps = 4;
+        strcpy(pup.name, "ky_bo.pup");
+        bot.now += 0.5f;
+        Bot_SbxMaintainLoadout(&self);
+        assert(sbx.academyDualMissing == 1 && sbx.stanceSteps == 0);
+        /* (d) Relaxed Standing Hook Kick fires at dist=0.28f with 2.20s cooldown! */
+        self.attach_flags = SITH_ATTACH_SURFACE;
+        self.position = (rdVector3){0.0f, 0.0f, 0.0f};
+        self.orient.lvec = (rdVector3){0.0f, 1.0f, 0.0f};
+        enemy.position = (rdVector3){0.0f, 0.28f, 0.0f};
+        enemy.orient.lvec = (rdVector3){0.0f, -1.0f, 0.0f};
+        enemy.actorParams.health = 40.0f;
+        jkPlayer_playerInfos[1].pLocalPlayer = &enemy;
+        sbx.nextHookKickAt = 0.0f;
+        sbx.nextEvadeAt = 0.0f;
+        sbx.saberThrowUntil = 0.0f;
+        bot.forceBin = -1;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 1.0f;
+        assert(Bot_SbxEvasionTick(&self, &enemy) == 1);
+        assert(bot.keys[Bot_PowerKey(JKBSBX_BIN_EVASION)] == 1);
+        assert(fabsf(sbx.nextHookKickAt - (bot.now + 2.20f)) < 0.01f);
+    }
+    printf("PASS [2/2] Runtime SBX detection, Wep 5/9/10 stance+color maintenance, Academy Dual + v1 fallback, pitch leveling, Hook Kick, Saber Throw, 5x Toggles & Ocean guard\n");
     return 0;
 }
 """

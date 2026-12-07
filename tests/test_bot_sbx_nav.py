@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Self-contained unit tests for v166 SBX locomotion, 4-seam architecture,
+"""Self-contained unit tests for v167 SBX locomotion, 4-seam architecture,
 3D ceiling safety, anti-jump-spam, physics-exact soft-landing Force Jump tap,
 ceiling-aware under-bridge void recovery, 25-mana void reserve, turn-bounded
-runway, pit jump-out, Speed hysteresis, and strict !Bot_SbxActive() vanilla invariance.
+runway, pit jump-out, Speed hysteresis, v167 pitch-leveling, Academy Dual,
+Dual Saber attack variety, situational Standing Hook Kicks, and strict
+!Bot_SbxActive() vanilla invariance.
 
 Supports both patch-mode (extracting jkBotSbx.h, jkBotSbx.inc, jkBotSbxLoco.inc
-from web_bots/candidate/unified-v166.patch & native/candidate/bot-competitive-v166.patch) and `--source PATH`
+from web_bots/candidate/unified-v167.patch & native/candidate/bot-competitive-v167.patch) and `--source PATH`
 against checked-out OpenJKDF2 source trees.
 """
 from __future__ import annotations
@@ -17,8 +19,8 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
-WASM_PATCH = REPO / "web_bots/candidate/unified-v166.patch"
-NATIVE_PATCH = REPO / "native/candidate/bot-competitive-v166.patch"
+WASM_PATCH = REPO / "web_bots/candidate/unified-v167.patch"
+NATIVE_PATCH = REPO / "native/candidate/bot-competitive-v167.patch"
 
 C_HARNESS = r"""
 #include <assert.h>
@@ -415,6 +417,88 @@ static void test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim(void) {
     printf("PASS test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim\n");
 }
 
+static int classify_dual_move_bucket(const jkBotSbxAttackPlan *p) {
+    if (!p->fire) return 0;
+    if (p->alternate) return 1;                      /* FIRE2 heavy / hopspin */
+    if (p->wantSlide > 0.1f) return 2;               /* right sweep */
+    if (p->wantSlide < -0.1f) return 3;              /* left sweep */
+    if (p->wantForward < -0.1f) return 4;            /* back slash */
+    if (p->wantForward > 0.1f) return 5;             /* fwd slash */
+    if (p->wantSpin != 0) return 6;                  /* 360 cyclone spin */
+    return 7;                                        /* standing combo */
+}
+
+static void test_v167_pitch_leveling_academy_dual_variety_and_hook_kick(void) {
+    /* 1. Pitch leveling: -80 deg stuck on dry ground levels smoothly toward 0 deg at 240 deg/s! */
+    float dp = jkBotSbx_ComputeLevelPitch(0, 0, 0, 0.0f, 0.0f, -80.0f, 0.05f);
+    assert(near_f(dp, 12.0f, 1e-4f)); /* 240 * 0.05 = +12 deg upward */
+    float dpUp = jkBotSbx_ComputeLevelPitch(0, 0, 0, 0.0f, 0.0f, 45.0f, 0.05f);
+    assert(near_f(dpUp, -12.0f, 1e-4f)); /* downward toward 0 */
+    float dpSmall = jkBotSbx_ComputeLevelPitch(0, 0, 0, 0.0f, 0.0f, -5.0f, 0.05f);
+    assert(near_f(dpSmall, 5.0f, 1e-4f)); /* exact snap to 0 without overshoot */
+    /* Deadband <= 3 deg, active target, routeAim, underwater, or existing pitch input -> 0 */
+    assert(jkBotSbx_ComputeLevelPitch(0, 0, 0, 0.0f, 0.0f, -2.5f, 0.05f) == 0.0f);
+    assert(jkBotSbx_ComputeLevelPitch(1, 0, 0, 0.0f, 0.0f, -80.0f, 0.05f) == 0.0f);
+    assert(jkBotSbx_ComputeLevelPitch(0, 1, 0, 0.0f, 0.0f, -80.0f, 0.05f) == 0.0f);
+    assert(jkBotSbx_ComputeLevelPitch(0, 0, 1, 0.0f, 0.0f, -80.0f, 0.05f) == 0.0f);
+    assert(jkBotSbx_ComputeLevelPitch(0, 0, 0, 2.0f, 0.0f, -80.0f, 0.05f) == 0.0f);
+    assert(jkBotSbx_ComputeLevelPitch(0, 0, 0, 0.0f, 0.2f, -80.0f, 0.05f) == 0.0f);
+    /* Close overlap combat pitch clamp [-42, +55] with effHoriz >= 0.15f */
+    assert(jkBotSbx_CombatTargetPitch(-0.30f, 0.01f) >= -42.01f);
+    assert(near_f(jkBotSbx_CombatTargetPitch(-0.30f, 0.01f), -42.0f, 0.05f));
+    assert(near_f(jkBotSbx_CombatTargetPitch(0.50f, 0.01f), 55.0f, 0.05f));
+    assert(near_f(jkBotSbx_CombatTargetPitch(0.0f, 0.02f), 0.0f, 0.05f));
+
+    /* 2. Academy Dual (ky_ja.pup) detection BEFORE hasSecondHilt + 3-stance Dual rotation */
+    assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS, 1, "ky_ja.pup") == JKBSBX_STANCE_ACADEMY_DUAL);
+    assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS, 1, "ky_bo.pup") == JKBSBX_STANCE_BOC_DUAL);
+    assert(jkBotSbx_ClassifySithStance(5, JKBSBX_FLAG_SABERON | JKBSBX_FLAG_DUALSABERS | JKBSBX_FLAG_REVERSEGRIP, 1, "ky_rg.pup") == JKBSBX_STANCE_REVERSE_DUAL);
+    assert(jkBotSbx_ParseStyle("dual-ja") == JKBSBX_STYLE_ACADEMY_DUAL);
+    assert(jkBotSbx_ParseStyle("ja") == JKBSBX_STYLE_ACADEMY_DUAL);
+    assert(jkBotSbx_ParseStyle("academy") == JKBSBX_STYLE_ACADEMY_DUAL);
+    assert(jkBotSbx_ParseStyle("dual-academy") == JKBSBX_STYLE_ACADEMY_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 0, 1, 1, 0) == JKBSBX_STANCE_BOC_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 0, 1, 1, 1) == JKBSBX_STANCE_ACADEMY_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 0, 1, 1, 2) == JKBSBX_STANCE_REVERSE_DUAL);
+    assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 0, 1, 1, 3) == JKBSBX_STANCE_BOC_DUAL);
+
+    /* 3. Dual Saber Attack Variety: Boc, Academy Dual, and Reverse-Grip each emit >= 5 distinct moves! */
+    static const int dualStances[3] = {
+        JKBSBX_STANCE_BOC_DUAL, JKBSBX_STANCE_ACADEMY_DUAL, JKBSBX_STANCE_REVERSE_DUAL
+    };
+    for (int si = 0; si < 3; si++) {
+        unsigned mask = 0;
+        for (int sc = 0; sc < 20; sc++) {
+            static const float dists[3] = { 0.22f, 0.28f, 0.34f };
+            static const float closes[3] = { -0.15f, 0.10f, 0.45f };
+            for (int di = 0; di < 3; di++) {
+                for (int ci = 0; ci < 3; ci++) {
+                    jkBotSbxAttackPlan ap;
+                    jkBotSbx_PlanSaberAttackEx(JKBSBX_WEAP_SITH, dualStances[si], dists[di], 0.12f, 0.0f,
+                                               1, 0, (sc % 3 == 0), (sc == 19), 0, 1, (sc == 18 ? 2 : 1), 1, 1,
+                                               closes[ci], 0.96f, 0.85f, 100.0f, 100.0f, 5, sc, 0, &ap);
+                    int b = classify_dual_move_bucket(&ap);
+                    if (b > 0) mask |= (1u << b);
+                }
+            }
+        }
+        int distinct = 0;
+        for (int b = 1; b <= 7; b++) if (mask & (1u << b)) distinct++;
+        assert(distinct >= 6); /* All 3 Dual stances use >= 6 distinct attack patterns! */
+    }
+
+    /* 4. Relaxed Standing Hook Kick: 3rd-party veto <=0.60, dist 0.10..0.30, dz<=0.14, all 5 triggers! */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.55f, 0.20f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 35.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 0); /* 3rd party <=0.60 veto */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.28f, 0.12f, 0.82f, 0.40f, 0.20f, 0, 0, 100.0f, 45.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 1); /* finisher <=45 HP at 0.28u */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.29f, 0.0f, 0.85f, 0.0f, 0.30f, 0, 0, 100.0f, 100.0f, 0.0f, 0.0f, 1, 0, 0.0f) == 2); /* ledge ringout */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.26f, 0.0f, 0.85f, 0.0f, 0.70f, 1, 0, 100.0f, 100.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 3); /* immediate guard break */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.10f, 0, 1, 100.0f, 100.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 4); /* immobile punish */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.40f, 0, 0, 40.0f, 100.0f, 200.0f, 0.0f, 0, 0, 0.0f) == 5); /* close low-HP peel */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.40f, 0, 0, 100.0f, 100.0f, 200.0f, 0.35f, 0, 0, 0.0f) == 5); /* close rush peel */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.32f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 0); /* > 0.30u veto */
+    printf("PASS test_v167_pitch_leveling_academy_dual_variety_and_hook_kick\n");
+}
+
 int main(void) {
     test_sbx_fall_damage_exact_curve();
     test_soft_landing_never_pogos_high_in_midair();
@@ -428,7 +512,8 @@ int main(void) {
     test_v166_ceiling_aware_under_bridge_void_recovery();
     test_v166_speed_hysteresis_and_toggle_off();
     test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim();
-    printf("ALL PURE SBX NAV V166 TESTS PASSED\n");
+    test_v167_pitch_leveling_academy_dual_variety_and_hook_kick();
+    printf("ALL PURE SBX NAV V167 TESTS PASSED\n");
     return 0;
 }
 """
@@ -556,7 +641,7 @@ def run_pure_c_tests(sbx_h_text: str, label: str) -> str:
             check=True,
         )
         out = subprocess.check_output([str(exe)], text=True)
-        assert "ALL PURE SBX NAV V166 TESTS PASSED" in out, f"{label}: {out}"
+        assert "ALL PURE SBX NAV V167 TESTS PASSED" in out, f"{label}: {out}"
         return out
 
 
@@ -646,17 +731,18 @@ def run_for_tree(tree: Path) -> None:
         "static void Bot_SbxAerialTick(",
         "static int Bot_SbxVoidReserveBlocks(",
         "static int Bot_SbxSelectObjective(",
+        "static void Bot_SbxLevelPitch(",
     ):
         assert "!Bot_SbxActive()" in extract_fn(loco_inc, loco_sig)[:350]
     print(f"[{tree.name}] PASS test_vanilla_invariance_guard (source + compiled)")
 
 
-class SbxNavV166Tests(unittest.TestCase):
-    def test_pure_c_physics_soft_landing_ceiling_and_v166_seams_both_patches(self) -> None:
+class SbxNavV167Tests(unittest.TestCase):
+    def test_pure_c_physics_soft_landing_ceiling_and_v167_seams_both_patches(self) -> None:
         w_h = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbx.h")
         n_h = extract_added_file_from_patch(NATIVE_PATCH, "src/AI/jkBotSbx.h")
         self.assertEqual(w_h, n_h, "jkBotSbx.h must be byte-for-byte identical between WASM and Native patches")
-        run_pure_c_tests(w_h, "unified-v166.patch")
+        run_pure_c_tests(w_h, "unified-v167.patch")
 
     def test_sbx_runtime_and_loco_parity_and_vanilla_entry_guards(self) -> None:
         for rel in ("src/AI/jkBotSbx.inc", "src/AI/jkBotSbxLoco.inc"):
@@ -674,6 +760,7 @@ class SbxNavV166Tests(unittest.TestCase):
             "static void Bot_SbxAerialTick(",
             "static int Bot_SbxVoidReserveBlocks(",
             "static int Bot_SbxSelectObjective(",
+            "static void Bot_SbxLevelPitch(",
         ):
             self.assertIn("!Bot_SbxActive()", extract_fn(w_loco, loco_sig)[:350])
 
@@ -724,7 +811,7 @@ def main() -> int:
         for tree in args.source:
             run_for_tree(tree.resolve())
         return 0
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(SbxNavV166Tests)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(SbxNavV167Tests)
     res = unittest.TextTestRunner(verbosity=2).run(suite)
     return 0 if res.wasSuccessful() else 1
 

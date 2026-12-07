@@ -1,5 +1,16 @@
 # Changes
 
+## Unreleased — Candidate v167: SBX Pitch Leveling, Full Dual Saber Variety & Academy Dual (`ky_ja.pup`) Support, Situational Standing Hook Kicks
+
+- Promote **Candidate v167** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, bit-exact Emscripten `6.0.12` on exact `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v166) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), strictly scoped to `src/AI/jkBotSbx.{h,inc}` and `src/AI/jkBotSbxLoco.inc` (**100% mathematical `!Bot_SbxActive()` vanilla invariance**).
+- **SBX Pitch Leveling & Close-Overlap Clamp (`Bot_SbxLevelPitch`, `jkBotSbx_CombatTargetPitch`)**:
+  - Smoothly returns `headPYR.x` to horizontal (`0°` at `240 deg/s`) during dry-ground roaming (`!target && !bot.routeAim && !underwater`) when no pitch input is active, eliminating lingering `-80°` ground stares after drops, traps, or floor objectives, and clamps close-overlap combat pitch to `[-42°, +55°]`.
+- **Full Dual Saber Repertoire & Jedi Academy Dual Stance (`ky_ja.pup`) Support**:
+  - Adds `JKBSBX_STANCE_ACADEMY_DUAL` (`ky_ja.pup`), `JKBSBX_STYLE_ACADEMY_DUAL` (`dual-ja` / `academy` / `jarkai`), 3-stance rotation (`Boc -> Academy Dual -> Reverse-Grip`) under `JKBSBX_STYLE_DUAL_ANY` (`dual`, with automatic `academyDualMissing` fallback for older Dual v1 packs), and `ACTIVATE20` direct split stepping (`second_hilt=1` verified across all 3 Dual stances).
+  - Replaces single-move spam in `jkBotSbx_PlanSaberAttackEx` with `>= 6` varied attacks per Dual stance (standing combos, advancing cross-cuts, retreating counters, alternating left/right sweeps, `FIRE2` heavies, and zero-thrust 360° cyclones).
+- **Situational Standing Hook Kicks (`jkBotSbx_EvalHookKick`)**:
+  - Relaxes overly restrictive FFA vetoes (`thirdPartyDist <= 0.60f`, `dist in [0.10, 0.30]`, `|dz| <= 0.14`, `facingDot >= 0.80`) with 5 clean high-EV triggers (finishers `<= 45 HP`, ledge ringouts, immediate guard-breaks, immobile punishes, close peel) and a `2.20s` cooldown.
+
 ## Unreleased — Candidate v166: Dedicated `jkBotSbxLoco.inc` Architecture & Shared Geometry Fixes
 
 - Promote **Candidate v166** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, `web_bots/candidate/unified-v166.patch` + `build_unified_v166.py`, bit-exact Emscripten `6.0.12` on `2bc6a33b` kit 265) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, `native/candidate/bot-competitive-v166.patch` + `native/competitive-relink-linux-x86_64.tar.gz`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), with **100% strict `!Bot_SbxActive()` vanilla invariance** across JK1, MotS, and JHS (verified `0` nav-graph node/edge diff on `m10.jkl`, `m_boss15.jkl`, and `jhs.jkl`).
