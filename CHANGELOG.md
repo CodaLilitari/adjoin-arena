@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased — Candidate v168: SBX Void-Recovery Force Jump Chaining & Dark Side Force Destruction
+
+- Promote **Candidate v168** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, bit-exact Emscripten `6.0.12` on exact `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v167) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), strictly scoped to `src/AI/jkBot.{c}` + `src/AI/jkBotForce.inc` + `src/AI/jkBotSbx.{h,inc}` + `src/AI/jkBotSbxLoco.inc` (**100% mathematical `!Bot_SbxActive()` vanilla invariance**).
+- **SBX Void-Recovery Force Jump Chaining & Mana Preservation (`Bot_SbxLedgeRecovery`, `jkBotSbx_PlanVoidRecoveryEx`, `jkBotSbx_ShouldToggleOffPowerEx`)**:
+  - Eliminates Force Speed mana starvation over `SITH_SECTOR_FALLDEATH` voids: adds Step 2b immediate toggle-off of active mana drains (`Speed`, `Deadly Sight`, `Persuasion`, `Seeing`, `Absorb`) inside `Bot_SbxLedgeRecovery` when mana `< 140`, prevents enabling `Force Speed` over void below `140` mana, and raises near-void mana reserves (`80` for Speed/Seeing/Persuasion, `100` for Absorb, `140` for Deadly Sight).
+  - Closes the `vz in [-0.10, +0.05]` recovery dead zone, unlocks ballistic `mflip` chaining up to `2.95f` (`0.10s` cadence) right after `mhalt` hover-halts, lowers ceiling-safe hover-halt triggers (`-1.15f` / `-1.85f` well above `sithPlayer.c`'s `-3.0` instant `FALLDEATH` kill velocity), adds dual `{0.20s, 0.42s}` push-off lookahead, and hardens `lastSafePos` recording inboard from cliff lips (`+0.45u` recovery nudge).
+- **Blast-Safe Dark Side Force Destruction (`Bot_SbxTryForceDestruction`, `Bot_SbxDestructionTemplateInfo`, `jkBotSbx_DestructionAllowed`)**:
+  - Unblocks `SITHBIN_F_DESTRUCTION` (Bin 33) under `Bot_SbxActive()` for Dark Side bots with live `+force_dest1..4` template inspection (`range` and `0x40` `SITHEXPLOSION_FLAG_NO_DAMAGE_TO_SHOOTER` immunity detection at runtime), muzzle/eye-height (`0.03u` radius) forward and `±10°` auto-aim cone raycasts that ignore open-sky `FALLDEATH` chasms, ally/self blast-sphere guards, Absorb veto, and `nearVoid` `330` mana floor (`>= 80` reserve left after `250` cost).
+- Updates `tests/test_bot_sbx_nav.py` and `native/tests/run_sbx_unit_tests.py` with full void-recovery, drain-shutoff, and Force Destruction muzzle-raycast regression coverage.
+
 ## Unreleased — Candidate v167: SBX Pitch Leveling, Full Dual Saber Variety & Academy Dual (`ky_ja.pup`) Support, Situational Standing Hook Kicks
 
 - Promote **Candidate v167** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, bit-exact Emscripten `6.0.12` on exact `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v166) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), strictly scoped to `src/AI/jkBotSbx.{h,inc}` and `src/AI/jkBotSbxLoco.inc` (**100% mathematical `!Bot_SbxActive()` vanilla invariance**).

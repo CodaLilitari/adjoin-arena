@@ -450,15 +450,15 @@ static void test_saberthrow_push_and_evasion(void)
     assert(jkBotSbx_PushAllowed(4, 0, 1, 150.0f, 8, 0, 0.45f, 10.0f, 1, 0, 0, 80.0f, 0) == 1);
     assert(jkBotSbx_PushAllowed(4, 0, 1, 80.0f,  8, 0, 0.65f, 10.0f, 1, 0, 0, 30.0f, 0) == 1);
 
-    /* v166 Force Speed ON/OFF hysteresis (60 roam, 45 chase/recovery, 25 void reserve, stay ON while dist > 0.95f) */
+    /* v168 Force Speed ON/OFF hysteresis (60 roam, 45 chase, 100/80 nearVoid, 140/100 inLedgeRecovery) */
     assert(jkBotSbx_WantSpeedOn(45.0f, 100.0f, 1, 0) == 1);
     assert(jkBotSbx_WantSpeedOn(44.0f, 100.0f, 1, 0) == 0);
     assert(jkBotSbx_WantSpeedOn(60.0f, 100.0f, 0, 0) == 1);
     assert(jkBotSbx_WantSpeedOn(59.0f, 100.0f, 0, 0) == 0);
-    assert(jkBotSbx_WantSpeedOn(45.0f, 100.0f, 0, 1) == 1);
-    assert(jkBotSbx_WantSpeedOn(40.0f, 100.0f, 0, 1) == 0);
-    assert(jkBotSbx_WantSpeedOnEx(44.0f, 100.0f, 1, 0, 1) == 0); /* near void needs >=45 */
-    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 1, 0, 1) == 1);
+    assert(jkBotSbx_WantSpeedOn(140.0f, 100.0f, 0, 1) == 1);
+    assert(jkBotSbx_WantSpeedOn(139.0f, 100.0f, 0, 1) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(99.0f,  100.0f, 1, 0, 1) == 0); /* near void needs >=100 */
+    assert(jkBotSbx_WantSpeedOnEx(100.0f, 100.0f, 1, 0, 1) == 1);
 
     /* All 5 SBX toggleable Force mana drains (22, 23, 26, 28, 34) shut off cleanly */
     assert(jkBotSbx_ShouldToggleOffPower(22, 30.0f,  100.0f, 1, 1, 1.5f, 0, 0, 0) == 0); /* chase >0.95u keeps Speed ON >=25 */
@@ -466,7 +466,15 @@ static void test_saberthrow_push_and_evasion(void)
     assert(jkBotSbx_ShouldToggleOffPower(22, 34.0f,  100.0f, 1, 1, 0.5f, 0, 0, 0) == 1); /* close melee <35 drops */
     assert(jkBotSbx_ShouldToggleOffPower(22, 34.0f,  100.0f, 0, 0, 9.0f, 0, 0, 0) == 1); /* roam <35 drops */
     assert(jkBotSbx_ShouldToggleOffPower(22, 40.0f,  100.0f, 0, 0, 9.0f, 0, 0, 0) == 0); /* roam >=35 stays ON */
-    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 40.0f, 100.0f, 1, 1, 1.5f, 0, 0, 0, 1) == 1); /* near void <45 drops */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 79.0f, 100.0f, 1, 1, 1.5f, 0, 0, 0, 1) == 1); /* near void <80 drops */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 80.0f, 100.0f, 1, 1, 1.5f, 0, 0, 0, 1) == 0); /* near void >=80 stays */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(34, 300.0f, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(23, 300.0f, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(26, 300.0f, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(22, 99.0f, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(22, 100.0f, 0) == 0);
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(28, 139.0f, 0) == 1);
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(28, 40.0f, 1) == 0);
     assert(jkBotSbx_ShouldToggleOffPower(28, 200.0f, 100.0f, 1, 1, 1.0f, 0, 0, 0) == 1); /* threat ended */
     assert(jkBotSbx_ShouldToggleOffPower(28, 150.0f, 100.0f, 1, 1, 1.0f, 1, 0, 0) == 0); /* threat active */
     assert(jkBotSbx_ShouldToggleOffPower(28, 60.0f,  100.0f, 1, 1, 1.0f, 1, 0, 0) == 1); /* low mana */
@@ -617,6 +625,7 @@ typedef struct { rdThing rd_thing; } jkPlayerInfo;
 typedef struct {
     flex_t health, maxThrust, extraSpeed;
     uint32_t flags;
+    rdVector3 eyeOffset;
     rdVector3 headPYR;
     rdVector3 saberBladePos;
     SithPlayerInfo *pPlayer;
@@ -793,6 +802,9 @@ static int mockClear = 1;
 static flex_t mockCeilH = 2.0f;
 static int mockNeedsSeeing = 0;
 static int mockReqForceBin = -1;
+static flex_t mockDestBlast = 0.70f;
+static int mockDestImmune = 0;
+static flex_t mockFwdRayHit = -1.0f;
 enum { JKPLAYER_NUM_INFOS = 4 };
 static unsigned jkPlayer_maxPlayers = 2;
 static struct { SithThing *pLocalPlayer; } jkPlayer_playerInfos[JKPLAYER_NUM_INFOS];
@@ -848,7 +860,32 @@ static void sithCollision_SearchForCollisions(SithSector *sec, SithThing *self, 
 {
     (void)self; (void)radius; (void)flags;
     mockCollPending = 0;
-    if (!dir || dir->z >= 0.0f) return; /* upward probes handled by Bot_ProbeCeilingUp */
+    if (!dir) return;
+    if (dir->z >= -0.5f) {
+        /* Horizontal / +-10 deg cone forward rays (Bot_SbxRayClearDistance).
+         * Explicitly simulate real flat-floor intersection at z == mockFloorZ so a
+         * -10 deg floor-stabbing ray regression would ALWAYS be caught! */
+        flex_t hitD = -1.0f;
+        if (mockHasDryFloor && from && dir->z < -0.01f) {
+            flex_t dzAbove = (from->z - radius) - mockFloorZ;
+            flex_t dFloorHit = dzAbove > 0.0f ? (dzAbove / (-dir->z)) : 0.0f;
+            if (dFloorHit <= maxDist) hitD = dFloorHit;
+        }
+        if (mockFwdRayHit >= 0.0f && mockFwdRayHit <= maxDist && (hitD < 0.0f || mockFwdRayHit < hitD))
+            hitD = mockFwdRayHit;
+        if (hitD >= 0.0f) {
+            memset(&mockCollHit, 0, sizeof(mockCollHit));
+            memset(&mockCollSurf, 0, sizeof(mockCollSurf));
+            mockCollSurf.pSector = sec;
+            mockCollSurf.surfaceInfo.face.normal = (rdVector3){0, -1, 0};
+            mockCollHit.type = SITHCOLLISION_WORLD;
+            mockCollHit.distance = hitD;
+            mockCollHit.hitNorm = (rdVector3){0, -1, 0};
+            mockCollHit.surface = &mockCollSurf;
+            mockCollPending = 1;
+        }
+        return;
+    }
     if (!mockHasDryFloor || (sec && (sec->flags & SITH_SECTOR_FALLDEATH))) return;
     if (mockDropLethal == 1) return; /* simulate void / lethal drop */
     if (mockDropLethal == 2 && from && from->x > 0.25f && from->y <= 1.10f) return;
@@ -889,7 +926,7 @@ static int Bot_StandingFloor(rdVector3 p, SithSector *h, flex_t d, rdVector3 *o,
 static int Bot_Floor(rdVector3 p, SithSector *h, flex_t d, rdVector3 *o, SithSector **s)
 { (void)d; if (!mockHasDryFloor) return 0; if (o) { *o = p; o->z = mockFloorZ; } if (s) *s = h; return 1; }
 static int Bot_Clear(SithThing *self, SithSector *s, rdVector3 a, rdVector3 b, flex_t r, int st)
-{ (void)self; (void)s; (void)a; (void)b; (void)r; (void)st; return mockClear; }
+{ (void)self; (void)s; (void)r; (void)st; if (mockFwdRayHit >= 0.0f && Bot_Distance(a, b) > mockFwdRayHit) return 0; return mockClear; }
 static int Bot_DropIsLethal(rdVector3 p, SithSector *h)
 {
     if (h && (h->flags & SITH_SECTOR_FALLDEATH) != 0) return 1;
@@ -915,7 +952,7 @@ static int Bot_AddNode(rdVector3 p, SithSector *s, int i, flex_t d) { (void)p; (
 static int Bot_SaberAllyHazard(SithThing *s, rdVector3 *o) { (void)s; (void)o; return 0; }
 static int Bot_ActuallyOnWaterSurface(SithThing *s) { (void)s; return mockOnWaterSurf; }
 static int Bot_EnemySaberGuarding(const SithThing *s, const SithThing *t) { (void)s; (void)t; return mockEnemyGuard; }
-static int Bot_NearLethalDrop(SithThing *s, rdVector3 p, SithSector *h, flex_t r) { (void)s; (void)p; (void)h; (void)r; return mockNearHazard; }
+static int Bot_NearLethalDrop(SithThing *s, rdVector3 p, SithSector *h, flex_t r) { (void)s; (void)h; if (mockDropLethal == 2) return (p.x + r > 0.25f) && (p.y <= 1.10f); return mockNearHazard; }
 __attribute__((unused)) static int Bot_NearLethalDropDir(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t r) { (void)s; (void)p; (void)h; (void)d; (void)r; return !mockDirSafe; }
 __attribute__((unused)) static int Bot_UnplannedCliffOrWaterDropEx(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t r, int a, flex_t b)
 { (void)s; (void)p; (void)h; (void)d; (void)r; (void)a; (void)b; return mockNearHazard || !mockDirSafe; }
@@ -926,8 +963,15 @@ static flex_t Bot_Aim(SithThing *s, rdVector3 at, int c) { (void)s; (void)at; (v
 static int Bot_PeacefulNear(SithThing *s, rdVector3 p, flex_t r) { (void)s; (void)p; (void)r; return 0; }
 static int Bot_EnemyAbsorbing(const SithThing *t) { (void)t; return mockEnemyAbs; }
 static int Bot_AbsorbDown(SithThing *s) { (void)s; return mockSelfAbsDown; }
+static void Bot_SbxOnForceRequested(int bin);
+static flex_t Bot_SbxDestructionTemplateInfo(int rank, int *shooterImmuneOut)
+{
+    (void)rank;
+    if (shooterImmuneOut) *shooterImmuneOut = mockDestImmune;
+    return mockDestBlast;
+}
 static int Bot_HostileForceSafe(SithThing *s, SithThing *t, int b) { (void)s; (void)t; (void)b; return 1; }
-static int Bot_RequestForce(SithThing *s, int b, flex_t h, int slot) { (void)s; (void)h; (void)slot; mockReqForceBin = b; return 1; }
+static int Bot_RequestForce(SithThing *s, int b, flex_t h, int slot) { (void)s; (void)h; (void)slot; mockReqForceBin = b; Bot_SbxOnForceRequested(b); return 1; }
 
 static int Bot_PowerKey(int bin)
 {
@@ -937,6 +981,7 @@ static int Bot_PowerKey(int bin)
         case SITHBIN_F_SEEING: return INPUT_FUNC_ACTIVATE0 + 2;
         case SITHBIN_F_PERSUASION: return INPUT_FUNC_ACTIVATE0 + 5;
         case SITHBIN_F_ABSORB: return INPUT_FUNC_ACTIVATE0 + 7;
+        case SITHBIN_F_DESTRUCTION: return INPUT_FUNC_ACTIVATE0 + 12;
         case SITHBIN_F_DEADLYSIGHT: return INPUT_FUNC_ACTIVATE0 + 13;
         case 37: return INPUT_FUNC_ACTIVATE0 + 14;
         case 38: return INPUT_FUNC_ACTIVATE0 + 15;
@@ -963,7 +1008,7 @@ static int Bot_InUpwardThrustColumn(const SithThing *s, SithSector **out) { (voi
 static int Bot_SectorIsSealedThrustCap(const SithSector *s, rdVector3 *o) { (void)s; (void)o; return 0; }
 static int Bot_IsChuteMouthNode(int n) { (void)n; return 0; }
 static int Bot_BridgeRunAligned(SithThing *s, rdVector3 p, SithSector *h, rdVector3 d, flex_t dist, int diag) { (void)s; (void)p; (void)h; (void)d; (void)dist; (void)diag; return 0; }
-static flex_t Bot_ForceCost(SithThing *s, int bin) { (void)s; return bin == SITHBIN_F_SPEED ? 60.0f : 20.0f; }
+static flex_t Bot_ForceCost(SithThing *s, int bin) { (void)s; return bin == SITHBIN_F_DESTRUCTION ? 250.0f : (bin == SITHBIN_F_SPEED ? 60.0f : 20.0f); }
 static int Bot_ForceReady(SithThing *s, int bin, flex_t mana) { return sithInventory_IsInventoryAvailable(s, bin) && sithInventory_GetInventory(s, SITHBIN_FORCEMANA) >= mana; }
 static int Bot_NavigationWaiting(SithThing *s) { (void)s; return 0; }
 static int Bot_RunSafe(SithThing *s, rdVector3 d, int diag) { (void)s; (void)d; (void)diag; return 1; }
@@ -1004,6 +1049,9 @@ static void reset_mocks(void)
     mockCeilH = 2.0f;
     bot.goal = -1; bot.targetSlot = -1;
     mockReqForceBin = -1;
+    mockDestBlast = 0.70f;
+    mockDestImmune = 0;
+    mockFwdRayHit = -1.0f;
     memset(jkPlayer_playerInfos, 0, sizeof(jkPlayer_playerInfos));
 }
 
@@ -1410,7 +1458,7 @@ int main(void)
     self.attach_flags = 0;
     self.position = (rdVector3){0.0f, 1.5f, 0.4f};
     self.physicsParams.vel = (rdVector3){0.0f, 0.5f, -0.35f};
-    mockInv[SITHBIN_FORCEMANA] = 60.0f;
+    mockInv[SITHBIN_FORCEMANA] = 160.0f; /* >=140 inLedgeRecovery Speed budget */
     mockAct[SITHBIN_F_SPEED] = 0;
     mockAct[SITHBIN_F_JUMP] = 0;
     sbx.nextMidairAt = 0.0f;
@@ -1419,10 +1467,10 @@ int main(void)
     memset(bot.keys, 0, sizeof(bot.keys));
     memset(bot.previous, 0, sizeof(bot.previous));
     bot.now += 1.0f;
-    /* v165 curPower==21 fix: Force Jump and Force Speed NEVER share the same tick!
+    /* v165/v168 curPower==21 fix: Force Jump and Force Speed NEVER share the same tick!
        Tick 1: Force Jump Halt fires (and suppresses Speed so curPower stays 21).
        Tick 2: fjTapPhase==1 releases Force Jump cleanly while airborne.
-       Tick 3: Emergency Force Speed ON + 0-mana Midair Roll with |slide| == 1.0f! */
+       Tick 3: Emergency Force Speed ON (at >=140 mana) + 0-mana Midair Roll with |slide| == 1.0f! */
     assert(Bot_SbxLedgeRecovery(&self) == 1);
     assert(sbx.teleLedgeRec == 1);
     assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1);  /* Midair Force Halt (+3.0 Z)! */
@@ -1436,7 +1484,7 @@ int main(void)
     Bot_SbxSoftLandingTick(&self);
     assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 0);
     assert(sbx.fjTapPhase == 0);
-    /* Tick 3 (Force Jump cooldown active): Emergency Force Speed ON + 0-mana Midair Roll with |slide| == 1.0f! */
+    /* Tick 3 (Force Jump cooldown active): Emergency Force Speed ON (>=140 mana) + 0-mana Midair Roll with |slide| == 1.0f! */
     memset(bot.keys, 0, sizeof(bot.keys));
     memset(bot.previous, 0, sizeof(bot.previous));
     bot.now += 0.02f;
@@ -1794,12 +1842,16 @@ int main(void)
         assert(Bot_SbxDropSafeForHealth(&self, 8.90f) == 1);
         assert(Bot_SbxDropSafeForHealth(&self, 9.20f) == 1);
         assert(Bot_SbxDropSafeForHealth(&self, 9.50f) == 0);
-        /* Void-edge 25-mana reserve blocks 20-mana Speed pulse at 40 mana when near void! */
+        /* v168: Void-edge 80-mana reserve blocks 20-mana Speed at 95 mana (allows 100) and 250-mana Destruction at 310 (allows 330)! */
         mockNearHazard = 1;
-        mockInv[SITHBIN_FORCEMANA] = 40.0f;
+        mockInv[SITHBIN_FORCEMANA] = 95.0f;
         assert(Bot_SbxVoidReserveBlocks(&self, SITHBIN_F_SPEED) == 1);
-        mockInv[SITHBIN_FORCEMANA] = 45.0f;
+        mockInv[SITHBIN_FORCEMANA] = 100.0f;
         assert(Bot_SbxVoidReserveBlocks(&self, SITHBIN_F_SPEED) == 0);
+        mockInv[SITHBIN_FORCEMANA] = 310.0f;
+        assert(Bot_SbxVoidReserveBlocks(&self, SITHBIN_F_DESTRUCTION) == 1);
+        mockInv[SITHBIN_FORCEMANA] = 330.0f;
+        assert(Bot_SbxVoidReserveBlocks(&self, SITHBIN_F_DESTRUCTION) == 0);
         mockNearHazard = 0;
         /* Ceiling-aware under-bridge void recovery: solid underside (ceilH=0.80) swings laterally instead of burning FJ! */
         self.attach_flags = 0;
@@ -1960,7 +2012,196 @@ int main(void)
         assert(bot.keys[Bot_PowerKey(JKBSBX_BIN_EVASION)] == 1);
         assert(fabsf(sbx.nextHookKickAt - (bot.now + 2.20f)) < 0.01f);
     }
-    printf("PASS [2/2] Runtime SBX detection, Wep 5/9/10 stance+color maintenance, Academy Dual + v1 fallback, pitch leveling, Hook Kick, Saber Throw, 5x Toggles & Ocean guard\n");
+    /* 13. v168 runtime tests: active void drain shutoff, 0.10s mhalt->mflip chain, inboard anchor protection, and SBX Dark Side Force Destruction */
+    {
+        /* (a) Inboard anchor protection in Bot_SbxTrackSafePos: moving onto cliff lip preserves prior inboard anchor!
+         *     mockDropLethal=2 places a real void cliff at x > 0.25f (y <= 1.10f):
+         *       - x = -2.0f is safely inboard (all 0.45u radial probes safe -> curInboard=1)
+         *       - x =  0.0f is on the cliff lip (+0.45u probe hits x=0.45 > 0.25 -> curInboard=0) */
+        self.sector = &sec0;
+        sec0.flags = 0;
+        self.attach_flags = SITH_ATTACH_SURFACE;
+        self.position = (rdVector3){-2.0f, 0.0f, 1.0f};
+        mockHasDryFloor = 1;
+        mockDropLethal = 2;
+        mockNearHazard = 0;
+        sbx.hasLastSafe = 0;
+        sbx.lastSafeSec = NULL;
+        Bot_SbxTrackSafePos(&self);
+        assert(sbx.hasLastSafe == 1 && fabsf(sbx.lastSafePos.x - (-2.0f)) < 1e-4f);
+        /* Step onto cliff lip (x=0.0f, 0.25u from void): inboard lastSafePos (-2.0f) MUST NOT be overwritten! */
+        self.position = (rdVector3){0.0f, 0.0f, 1.0f};
+        Bot_SbxTrackSafePos(&self);
+        assert(fabsf(sbx.lastSafePos.x - (-2.0f)) < 1e-4f);
+
+        /* (b) Bot_SbxLedgeRecovery at mana=76 with DeadlySight(34)+Seeing(23)+Speed(22) active:
+         *     Tick 1 fires FJ mhalt (and suppresses drain shutoff so curPower==21!).
+         *     Tick 2 releases FJ cleanly.
+         *     Tick 3 shuts off Deadly Sight (34), then Seeing (23), then Speed (22), NEVER toggling Speed ON!
+         *     0.10s later while climbing fast (vel.z = +2.40) immediately chains MFLIP! */
+        self.attach_flags = 0;
+        self.position = (rdVector3){0.0f, 1.5f, 0.2f};
+        self.physicsParams.vel = (rdVector3){0.0f, 0.4f, -0.08f}; /* inside old [-0.10, +0.05] dead zone! */
+        mockDropLethal = 1;
+        mockHasDryFloor = 0;
+        mockCeilH = 5.0f;
+        mockInv[SITHBIN_JEDI_RANK] = 8.0f;
+        mockAvail[SITHBIN_F_JUMP] = 1; mockInv[SITHBIN_F_JUMP] = 4.0f; mockAct[SITHBIN_F_JUMP] = 0;
+        mockAvail[SITHBIN_F_SPEED] = 1; mockInv[SITHBIN_F_SPEED] = 4.0f; mockAct[SITHBIN_F_SPEED] = 1;
+        mockAvail[SITHBIN_F_SEEING] = 1; mockInv[SITHBIN_F_SEEING] = 4.0f; mockAct[SITHBIN_F_SEEING] = 1;
+        mockAvail[SITHBIN_F_DEADLYSIGHT] = 1; mockInv[SITHBIN_F_DEADLYSIGHT] = 4.0f; mockAct[SITHBIN_F_DEADLYSIGHT] = 1;
+        mockInv[SITHBIN_FORCEMANA] = 76.0f;
+        sbx.inLedgeRec = 0;
+        sbx.fjTapPhase = 0;
+        sbx.doneMidairFlip = 0;
+        sbx.nextMidairAt = 0.0f;
+        sbx.nextMidairFjAt = 0.0f;
+        sbx.nextToggleOffAt = 0.0f;
+        sbx.nextSpeedOnAt = 0.0f;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 1.0f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1); /* Immediate MHALTTAP at vz = -0.08! */
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_DEADLYSIGHT)] == 0); /* Suppressed on FJ tick */
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_SPEED)] == 0);
+        /* Tick 2: clean airborne release */
+        memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+        memset(bot.keys, 0, sizeof(bot.keys));
+        bot.now += 0.02f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        Bot_SbxSoftLandingTick(&self);
+        assert(sbx.fjTapPhase == 0);
+        /* Tick 3 (non-FJ tick during 0.10s cadence): Step 2b kills Deadly Sight (34) first! */
+        self.physicsParams.vel.z = 2.40f; /* Post-halt ascent */
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.02f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_DEADLYSIGHT)] == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 0);
+        mockAct[SITHBIN_F_DEADLYSIGHT] = 0;
+        /* Tick 4 (0.10s cadence elapsed while still climbing fast at vel.z = +2.40): immediate MFLIP! */
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.10f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_JUMP)] == 1 && sbx.doneMidairFlip == 1);
+        /* Release FJ, then drain shutoff kills Speed (22, 20/s) before Seeing (23, 15/s) on subsequent non-FJ ticks! */
+        memcpy(bot.previous, bot.keys, sizeof(bot.previous));
+        memset(bot.keys, 0, sizeof(bot.keys));
+        bot.now += 0.02f;
+        Bot_SbxSoftLandingTick(&self);
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.14f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_SPEED)] == 1); /* Speed (20/s) toggled OFF first (<100)! */
+        mockAct[SITHBIN_F_SPEED] = 0;
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.14f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_SEEING)] == 1); /* Seeing (15/s) toggled OFF next! */
+        mockAct[SITHBIN_F_SEEING] = 0;
+        /* Once Speed is OFF at mana=76 (<140), Step 3 MUST NOT turn Speed back ON! */
+        memset(bot.keys, 0, sizeof(bot.keys));
+        memset(bot.previous, 0, sizeof(bot.previous));
+        bot.now += 0.14f;
+        assert(Bot_SbxLedgeRecovery(&self) == 1);
+        assert(bot.keys[Bot_PowerKey(SITHBIN_F_SPEED)] == 0);
+
+        /* (c) Dark Side Force Destruction (Bin 33) runtime checks in Bot_SbxForceCombat */
+        mockDropLethal = 0;
+        mockHasDryFloor = 1;
+        mockNearHazard = 0;
+        mockEnemyAbs = 0;
+        mockFwdRayHit = -1.0f;
+        mockDestBlast = 0.70f;
+        mockDestImmune = 0;
+        self.attach_flags = SITH_ATTACH_SURFACE;
+        self.position = (rdVector3){0.0f, 0.0f, 0.097f}; /* exact Kyle standing height above floor z=0 */
+        self.actorParams.eyeOffset = (rdVector3){0.0f, 0.0f, 0.064f};
+        self.actorParams.headPYR = (rdVector3){0.0f, 0.0f, 0.0f};
+        self.orient.lvec = (rdVector3){0.0f, 1.0f, 0.0f};
+        self.orient.rvec = (rdVector3){1.0f, 0.0f, 0.0f};
+        self.orient.uvec = (rdVector3){0.0f, 0.0f, 1.0f};
+        self.physicsParams.vel = (rdVector3){0.0f, 0.0f, 0.0f};
+        self.actorParams.health = 100.0f;
+        enemy.position = (rdVector3){0.0f, 3.40f, 0.097f};
+        enemy.physicsParams.vel = (rdVector3){0.0f, 0.0f, 0.0f};
+        enemy.actorParams.health = 100.0f;
+        mockFloorZ = 0.0f;
+        mockAvail[SITHBIN_F_DESTRUCTION] = 1;
+        mockInv[SITHBIN_F_DESTRUCTION] = 4.0f;
+        mockAct[SITHBIN_F_DESTRUCTION] = 0;
+        pinfo.aItems[SITHBIN_F_DESTRUCTION].binWait = 0.0f;
+        mockInv[SITHBIN_FORCEMANA] = 280.0f;
+        sbx.inLedgeRec = 0;
+        sbx.navJumpActive = 0;
+        sbx.inFormalDuel = 0;
+        sbx.nextDestructionAt = 0.0f;
+        sbx.teleDestruction = 0;
+        bot.forceBin = -1;
+        mockReqForceBin = -1;
+        bot.now += 2.0f;
+        sithTime_g_secGameTime = bot.now;
+        assert(Bot_SbxForceCombat(&self, &enemy, 3.0f) == 1);
+        assert(mockReqForceBin == SITHBIN_F_DESTRUCTION);
+        assert(sbx.teleDestruction == 1);
+        assert(fabsf(sbx.nextDestructionAt - (bot.now + 2.80f)) < 0.01f);
+
+        /* Shooter-immune (0x40 stock JK1MP/Bespin/JHS) fires crisply at dist=1.80u, mana=275! */
+        mockDestBlast = 2.00f;
+        mockDestImmune = 1;
+        enemy.position = (rdVector3){0.0f, 1.80f, 0.097f};
+        mockInv[SITHBIN_FORCEMANA] = 275.0f;
+        mockReqForceBin = -1;
+        sbx.nextDestructionAt = 0.0f;
+        bot.now += 3.0f;
+        sithTime_g_secGameTime = bot.now;
+        assert(Bot_SbxForceCombat(&self, &enemy, 3.0f) == 1);
+        assert(mockReqForceBin == SITHBIN_F_DESTRUCTION && sbx.teleDestruction == 2);
+        mockDestBlast = 0.70f;
+        mockDestImmune = 0;
+        enemy.position = (rdVector3){0.0f, 3.40f, 0.097f};
+        mockInv[SITHBIN_FORCEMANA] = 300.0f;
+
+        /* Blocked when enemy is Absorbing */
+        mockEnemyAbs = 1;
+        mockReqForceBin = -1;
+        sbx.nextDestructionAt = 0.0f;
+        bot.now += 3.0f;
+        sithTime_g_secGameTime = bot.now;
+        assert(Bot_SbxForceCombat(&self, &enemy, 3.0f) == 0);
+        assert(mockReqForceBin == -1);
+        mockEnemyAbs = 0;
+
+        /* Blocked when forward / +-10 deg cone hits wall at 1.50u (< 1.75u) */
+        mockFwdRayHit = 1.50f;
+        mockReqForceBin = -1;
+        sbx.nextDestructionAt = 0.0f;
+        bot.now += 3.0f;
+        sithTime_g_secGameTime = bot.now;
+        assert(Bot_SbxForceCombat(&self, &enemy, 3.0f) == 0);
+        assert(mockReqForceBin == -1);
+        mockFwdRayHit = -1.0f;
+
+        /* Blocked near void at mana=310 (<330), ALLOWED near void at mana=330! */
+        mockNearHazard = 1;
+        mockInv[SITHBIN_FORCEMANA] = 310.0f;
+        mockReqForceBin = -1;
+        sbx.nextDestructionAt = 0.0f;
+        bot.now += 3.0f;
+        sithTime_g_secGameTime = bot.now;
+        assert(Bot_SbxForceCombat(&self, &enemy, 3.0f) == 0);
+        assert(mockReqForceBin == -1);
+        mockInv[SITHBIN_FORCEMANA] = 330.0f;
+        assert(Bot_SbxForceCombat(&self, &enemy, 3.0f) == 1);
+        assert(mockReqForceBin == SITHBIN_F_DESTRUCTION && sbx.teleDestruction == 3);
+        mockNearHazard = 0;
+    }
+    printf("PASS [2/2] Runtime SBX detection, Wep 5/9/10 stance+color maintenance, Academy Dual + v1 fallback, pitch leveling, Hook Kick, Saber Throw, 5x Toggles, v168 Void FJ Chain & Destruction\n");
     return 0;
 }
 """
@@ -2000,6 +2241,10 @@ def check_source_invariants(src_root: Path) -> None:
     assert "jkBotSbx_ForceReplacedBySaberThrow" in force_inc
     assert "Bot_SbxForceCombat(self,target,aimError)" in force_inc
     assert "!(Bot_SbxActive() && (bin==JKBSBX_F_PUSH || bin==SITHBIN_F_SPEED))" in force_inc
+    assert "Bot_SbxDestructionTemplateInfo(" in force_inc
+    assert "!Bot_SbxActive()" in force_inc
+    sbx_inc = (src_root / "src/AI/jkBotSbx.inc").read_text()
+    assert "Bot_SbxTryForceDestruction(" in sbx_inc
 
     nav_inc = (src_root / "src/AI/jkBotNavigation.inc").read_text()
     assert "Bot_SbxSeedTerrainNodes()" in nav_inc
@@ -2110,6 +2355,14 @@ int main(void) {
     mockInv[SITHBIN_FORCEMANA] = 45.0f;
     assert(Bot_ForceReady(&self, SITHBIN_F_SPEED, Bot_ForceCost(&self, SITHBIN_F_SPEED)) == 1);
     bot.targetSlot = -1;
+    /* v168: SBX Force Destruction (Bin 33, cost 250) is allowed by Bot_ForceReady at >=250 mana for Dark Jedi! */
+    mockAvail[SITHBIN_F_ABSORB] = 0; mockInv[SITHBIN_F_ABSORB] = 0.0f;
+    mockAvail[SITHBIN_F_DESTRUCTION] = 1; mockInv[SITHBIN_F_DESTRUCTION] = 4.0f; mockAct[SITHBIN_F_DESTRUCTION] = 0;
+    mockInv[SITHBIN_FORCEMANA] = 250.0f;
+    assert(Bot_ForceReady(&self, SITHBIN_F_DESTRUCTION, Bot_ForceCost(&self, SITHBIN_F_DESTRUCTION)) == 1);
+    mockInv[SITHBIN_FORCEMANA] = 249.0f;
+    assert(Bot_ForceReady(&self, SITHBIN_F_DESTRUCTION, Bot_ForceCost(&self, SITHBIN_F_DESTRUCTION)) == 0);
+    mockAvail[SITHBIN_F_ABSORB] = 1; mockInv[SITHBIN_F_ABSORB] = 4.0f;
     /* Optional SBX Seeing STILL keeps +110 Absorb reserve (100 + 110 = 210)! */
     mockInv[SITHBIN_FORCEMANA] = 150.0f;
     assert(Bot_ForceReady(&self, SITHBIN_F_SEEING, Bot_ForceCost(&self, SITHBIN_F_SEEING)) == 0);

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Self-contained unit tests for v167 SBX locomotion, 4-seam architecture,
+"""Self-contained unit tests for v168 SBX locomotion, 4-seam architecture,
 3D ceiling safety, anti-jump-spam, physics-exact soft-landing Force Jump tap,
-ceiling-aware under-bridge void recovery, 25-mana void reserve, turn-bounded
-runway, pit jump-out, Speed hysteresis, v167 pitch-leveling, Academy Dual,
-Dual Saber attack variety, situational Standing Hook Kicks, and strict
-!Bot_SbxActive() vanilla invariance.
+ceiling-aware under-bridge void recovery, 80-mana void reserve, immediate
+MHALTTAP -> MFLIP void chaining, active void drain shutoff, blast-safe Dark Side
+Force Destruction (Bin 33), turn-bounded runway, pit jump-out, Speed hysteresis,
+v167 pitch-leveling, Academy Dual, Dual Saber attack variety, situational
+Standing Hook Kicks, and strict !Bot_SbxActive() vanilla invariance.
 
 Supports both patch-mode (extracting jkBotSbx.h, jkBotSbx.inc, jkBotSbxLoco.inc
-from web_bots/candidate/unified-v167.patch & native/candidate/bot-competitive-v167.patch) and `--source PATH`
-against checked-out OpenJKDF2 source trees.
+from web_bots/candidate/unified-v168.patch & native/candidate/bot-competitive-v168.patch)
+and `--source PATH` against checked-out OpenJKDF2 source trees.
 """
 from __future__ import annotations
 
@@ -19,8 +20,8 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
-WASM_PATCH = REPO / "web_bots/candidate/unified-v167.patch"
-NATIVE_PATCH = REPO / "native/candidate/bot-competitive-v167.patch"
+WASM_PATCH = REPO / "web_bots/candidate/unified-v168.patch"
+NATIVE_PATCH = REPO / "native/candidate/bot-competitive-v168.patch"
 
 C_HARNESS = r"""
 #include <assert.h>
@@ -305,7 +306,7 @@ static void test_v166_nav_physics_profile_vanilla_vs_sbx(void) {
     assert(near_f(sbxFF.deadEndDrop, 9.20f, 1e-5f));
     assert(near_f(sbxFF.maxJumpRise, 2.95f, 1e-5f));
     assert(sbxFF.allowMflipJumpEdge == 1);
-    assert(near_f(sbxFF.manaFloorNearVoid, 25.0f, 1e-5f));
+    assert(near_f(sbxFF.manaFloorNearVoid, 80.0f, 1e-5f));
 
     BotNavPhysicsProfile sbxNF = jkBotSbx_NavPhysicsProfile(1, 0);
     assert(near_f(sbxNF.maxWalkDrop, 0.95f, 1e-5f));
@@ -318,13 +319,15 @@ static void test_v166_nav_physics_profile_vanilla_vs_sbx(void) {
 }
 
 static void test_v166_void_mana_reserve_and_evasion_guard(void) {
-    /* Near void: block any cast dropping mana below 25.0f */
-    assert(jkBotSbx_VoidManaReserveAllows(40.0f, 20.0f, 1, 25.0f) == 0); /* 40-20 = 20 < 25 */
-    assert(jkBotSbx_VoidManaReserveAllows(45.0f, 20.0f, 1, 25.0f) == 1); /* 45-20 = 25 >= 25 */
-    assert(jkBotSbx_VoidManaReserveAllows(120.0f, 100.0f, 1, 25.0f) == 0); /* Saber Throw 100 -> 20 < 25 */
-    assert(jkBotSbx_VoidManaReserveAllows(125.0f, 100.0f, 1, 25.0f) == 1); /* Saber Throw 100 -> 25 >= 25 */
+    /* v168: Near void blocks any cast dropping mana below 80.0f (4 consecutive FJ taps!) */
+    assert(jkBotSbx_VoidManaReserveAllows(95.0f,  20.0f, 1, 80.0f) == 0); /* 95-20 = 75 < 80 */
+    assert(jkBotSbx_VoidManaReserveAllows(100.0f, 20.0f, 1, 80.0f) == 1); /* 100-20 = 80 >= 80 */
+    assert(jkBotSbx_VoidManaReserveAllows(175.0f, 100.0f, 1, 80.0f) == 0); /* Saber Throw 100 -> 75 < 80 */
+    assert(jkBotSbx_VoidManaReserveAllows(180.0f, 100.0f, 1, 80.0f) == 1); /* Saber Throw 100 -> 80 >= 80 */
+    assert(jkBotSbx_VoidManaReserveAllows(310.0f, 250.0f, 1, 80.0f) == 0); /* Destruction 250 -> 60 < 80 */
+    assert(jkBotSbx_VoidManaReserveAllows(330.0f, 250.0f, 1, 80.0f) == 1); /* Destruction 250 -> 80 >= 80 */
     /* Away from void: reserve does not block */
-    assert(jkBotSbx_VoidManaReserveAllows(40.0f, 20.0f, 0, 25.0f) == 1);
+    assert(jkBotSbx_VoidManaReserveAllows(40.0f, 20.0f, 0, 80.0f) == 1);
 
     /* Within 1.20u of FALLDEATH: Rolls & Back-Handsprings BLOCKED! */
     assert(jkBotSbx_EvasionAllowedNearVoid(JKBSBX_EVADE_BACK_HANDSPRING, 1) == 0);
@@ -345,13 +348,16 @@ static void test_v166_ceiling_aware_under_bridge_void_recovery(void) {
                                      0.80f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_SWING_LATERAL);
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  0.30f, 0.0f, 1.60f,
                                      1.20f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_SWING_LATERAL);
-    /* Emergency MHALTTAP under bridge when vz < -2.65f (prevents -3.0 FALLDEATH instant kill!) */
-    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -2.75f, 0.0f, 1.60f,
+    /* Early ceiling-safe hover-halt under bridge (vz=-1.35 -> vzPost=+1.65, apex=0.56 < 0.80 -> safe!) */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -1.35f, 0.0f, 1.60f,
                                      0.80f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MHALTTAP);
+    /* Emergency MHALTTAP under bridge when vz <= -1.85f (prevents -3.0 FALLDEATH instant kill!) */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -1.90f, 0.0f, 1.60f,
+                                     0.40f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MHALTTAP);
     /* Clear open sky (ceilH=4.0) while descending -> MHALTTAP (+3.0 Z)! */
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f, -0.45f, 0.0f, 1.60f,
                                      4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MHALTTAP);
-    /* Clear open sky while ascending (dzToSafe=1.60 > 1.45, !doneFlip) -> MFLIP (+2.0 Z)! */
+    /* Clear open sky while ascending (dzToSafe=1.60, !doneFlip) -> MFLIP (+2.0 Z)! */
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  0.35f, 0.0f, 1.60f,
                                      4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MFLIP);
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  2.20f, 0.0f, 2.20f,
@@ -359,8 +365,11 @@ static void test_v166_ceiling_aware_under_bridge_void_recovery(void) {
     /* Already flipped (doneFlip == 1) -> NONE while still ascending */
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  0.35f, 0.0f, 1.60f,
                                      4.00f, 0.0f, 0.0f, -1.0f, 1) == JKBSBX_VOIDREC_NONE);
-    /* Shallow climb (dzToSafe=1.00 <= 1.45) with high vz=1.80 -> waits near apex (NONE) */
+    /* v168 ballistic MFLIP: dzToSafe=1.00 with vz=1.80 has predApexZ=0.368 < needZ=1.4725 -> immediate MFLIP! */
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  1.80f, 0.0f, 1.00f,
+                                     4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_MFLIP);
+    /* Already clearing recoverZ + margin (selfZ=1.20, recoverZ=1.00, vz=2.00 -> predApexZ=1.655 >= 1.4725) -> saves mana (NONE)! */
+    assert(jkBotSbx_PlanVoidRecovery(1, 4, 80.0f, 0, 0, 0.0f, 0.0f,  2.00f, 1.20f, 1.00f,
                                      4.00f, 0.0f, 0.0f, -1.0f, 0) == JKBSBX_VOIDREC_NONE);
     /* Insufficient mana (< 20) in open sky -> NONE */
     assert(jkBotSbx_PlanVoidRecovery(1, 4, 15.0f, 0, 0, 0.0f, 0.0f, -0.45f, 0.0f, 1.60f,
@@ -369,21 +378,22 @@ static void test_v166_ceiling_aware_under_bridge_void_recovery(void) {
 }
 
 static void test_v166_speed_hysteresis_and_toggle_off(void) {
-    /* Out-of-combat roam activates at >= 60 mana; chase / recovery at >= 45 mana */
-    assert(jkBotSbx_WantSpeedOnEx(60.0f, 100.0f, 0, 0, 0) == 1);
-    assert(jkBotSbx_WantSpeedOnEx(59.0f, 100.0f, 0, 0, 0) == 0);
-    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 1, 0, 0) == 1);
-    assert(jkBotSbx_WantSpeedOnEx(44.0f, 100.0f, 1, 0, 0) == 0);
-    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 0, 1, 0) == 1);
-    /* Near void: respects 25-mana reserve after 20-mana pulse (>= 45 mana) */
-    assert(jkBotSbx_WantSpeedOnEx(44.0f, 100.0f, 1, 0, 1) == 0);
-    assert(jkBotSbx_WantSpeedOnEx(45.0f, 100.0f, 1, 0, 1) == 1);
+    /* Out-of-combat roam activates at >= 60 mana; chase at >= 45 mana; ledge recovery at >= 140; nearVoid >= 100 */
+    assert(jkBotSbx_WantSpeedOnEx(60.0f,  100.0f, 0, 0, 0) == 1);
+    assert(jkBotSbx_WantSpeedOnEx(59.0f,  100.0f, 0, 0, 0) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(45.0f,  100.0f, 1, 0, 0) == 1);
+    assert(jkBotSbx_WantSpeedOnEx(44.0f,  100.0f, 1, 0, 0) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(139.0f, 100.0f, 0, 1, 0) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(140.0f, 100.0f, 0, 1, 0) == 1);
+    /* Near void: respects 80-mana reserve after 20-mana pulse (>= 100 mana) */
+    assert(jkBotSbx_WantSpeedOnEx(99.0f,  100.0f, 1, 0, 1) == 0);
+    assert(jkBotSbx_WantSpeedOnEx(100.0f, 100.0f, 1, 0, 1) == 1);
 
-    /* Never toggle Speed OFF while chasing target at distance > 0.95f (unless mana < 25 or near void < 45)! */
+    /* Never toggle Speed OFF while chasing target at distance > 0.95f (unless mana < 25 or near void < 80)! */
     assert(jkBotSbx_ShouldToggleOffPowerEx(22, 30.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 0) == 0);
     assert(jkBotSbx_ShouldToggleOffPowerEx(22, 24.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 0) == 1);
-    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 40.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 1) == 1); /* near void < 45 */
-    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 50.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 1) == 0); /* near void >= 45 */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 79.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 1) == 1); /* near void < 80 */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(22, 80.0f, 100.0f, 1, 1, 1.50f, 0, 0, 0, 1) == 0); /* near void >= 80 */
     /* Close melee (<= 0.95f) or roam turns OFF below 35 mana */
     assert(jkBotSbx_ShouldToggleOffPowerEx(22, 34.0f, 100.0f, 1, 1, 0.50f, 0, 0, 0, 0) == 1);
     assert(jkBotSbx_ShouldToggleOffPowerEx(22, 36.0f, 100.0f, 1, 1, 0.50f, 0, 0, 0, 0) == 0);
@@ -462,7 +472,7 @@ static void test_v167_pitch_leveling_academy_dual_variety_and_hook_kick(void) {
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 0, 1, 1, 2) == JKBSBX_STANCE_REVERSE_DUAL);
     assert(jkBotSbx_PreferredSithStance(JKBSBX_STYLE_DUAL_ANY, 0, 1, 1, 3) == JKBSBX_STANCE_BOC_DUAL);
 
-    /* 3. Dual Saber Attack Variety: Boc, Academy Dual, and Reverse-Grip each emit >= 5 distinct moves! */
+    /* 3. Dual Saber Attack Variety: Boc, Academy Dual, and Reverse-Grip each emit >= 6 distinct moves! */
     static const int dualStances[3] = {
         JKBSBX_STANCE_BOC_DUAL, JKBSBX_STANCE_ACADEMY_DUAL, JKBSBX_STANCE_REVERSE_DUAL
     };
@@ -484,19 +494,217 @@ static void test_v167_pitch_leveling_academy_dual_variety_and_hook_kick(void) {
         }
         int distinct = 0;
         for (int b = 1; b <= 7; b++) if (mask & (1u << b)) distinct++;
-        assert(distinct >= 6); /* All 3 Dual stances use >= 6 distinct attack patterns! */
+        assert(distinct >= 6);
     }
 
     /* 4. Relaxed Standing Hook Kick: 3rd-party veto <=0.60, dist 0.10..0.30, dz<=0.14, all 5 triggers! */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.55f, 0.20f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 35.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 0); /* 3rd party <=0.60 veto */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.28f, 0.12f, 0.82f, 0.40f, 0.20f, 0, 0, 100.0f, 45.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 1); /* finisher <=45 HP at 0.28u */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.29f, 0.0f, 0.85f, 0.0f, 0.30f, 0, 0, 100.0f, 100.0f, 0.0f, 0.0f, 1, 0, 0.0f) == 2); /* ledge ringout */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.26f, 0.0f, 0.85f, 0.0f, 0.70f, 1, 0, 100.0f, 100.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 3); /* immediate guard break */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.10f, 0, 1, 100.0f, 100.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 4); /* immobile punish */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.40f, 0, 0, 40.0f, 100.0f, 200.0f, 0.0f, 0, 0, 0.0f) == 5); /* close low-HP peel */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.40f, 0, 0, 100.0f, 100.0f, 200.0f, 0.35f, 0, 0, 0.0f) == 5); /* close rush peel */
-    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.32f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 0); /* > 0.30u veto */
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.55f, 0.20f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 35.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 0);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.28f, 0.12f, 0.82f, 0.40f, 0.20f, 0, 0, 100.0f, 45.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 1);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.29f, 0.0f, 0.85f, 0.0f, 0.30f, 0, 0, 100.0f, 100.0f, 0.0f, 0.0f, 1, 0, 0.0f) == 2);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.26f, 0.0f, 0.85f, 0.0f, 0.70f, 1, 0, 100.0f, 100.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 3);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.10f, 0, 1, 100.0f, 100.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 4);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.40f, 0, 0, 40.0f, 100.0f, 200.0f, 0.0f, 0, 0, 0.0f) == 5);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.24f, 0.0f, 0.85f, 0.0f, 0.40f, 0, 0, 100.0f, 100.0f, 200.0f, 0.35f, 0, 0, 0.0f) == 5);
+    assert(jkBotSbx_EvalHookKick(1, 0, 0, 0, 0, 1, 0.90f, 0.32f, 0.0f, 0.95f, 0.0f, 0.90f, 1, 0, 100.0f, 20.0f, 0.0f, 0.0f, 0, 0, 0.0f) == 0);
     printf("PASS test_v167_pitch_leveling_academy_dual_variety_and_hook_kick\n");
+}
+
+static void test_v168_void_mana_fj_chain_and_destruction(void) {
+    /* 1. Multi-step ballistic C sim: horizontal push-off over void at mana=80, vz=-0.08 (old dead zone!)
+     *    proves immediate MHALTTAP -> 0.10s cadence -> MFLIP chain clears recoverZ = 1.60u! */
+    {
+        float z = 0.0f, vz = -0.08f, mana = 80.0f, t = 0.0f;
+        const float recoverZ = 1.60f, horiz = 1.20f, dt = 0.02f;
+        int phase = 0, doneFlip = 0, halts = 0, flips = 0;
+        float cdUntil = 0.0f, maxZ = z, minVz = vz;
+
+        /* Frame 0: vz = -0.08 is inside old [-0.10, +0.05] dead zone -> MUST fire MHALTTAP immediately! */
+        assert(jkBotSbx_PlanVoidRecoveryEx(1, 4, mana, 0, 0, 0.0f, 0.0f, vz, z, recoverZ,
+                                           6.0f, 0.0f, 0.0f, -1.0f, 0, horiz) == JKBSBX_VOIDREC_MHALTTAP);
+        assert(jkBotSbx_PlanLedgeRecoveryForceJump(1, 4, mana, 0, -0.08f, z, recoverZ, 0) == JKBSBX_MIDAIR_FORCE_HALT);
+        assert(jkBotSbx_PlanLedgeRecoveryForceJump(1, 4, mana, 0,  0.02f, z, recoverZ, 0) == JKBSBX_MIDAIR_FORCE_FLIP_FWD);
+
+        for (int step = 0; step < 120; step++) {
+            if (vz < 0.0f) doneFlip = 0;
+            if (phase == 1) {
+                phase = 0;
+                cdUntil = t + 0.10f;
+            } else if (t >= cdUntil) {
+                int act = jkBotSbx_PlanVoidRecoveryEx(1, 4, mana, 0, 0, 0.0f, 0.0f, vz, z, recoverZ,
+                                                      6.0f, 0.0f, 0.0f, -1.0f, doneFlip, horiz);
+                if (act == JKBSBX_VOIDREC_MHALTTAP) {
+                    vz += 3.0f;
+                    mana -= 20.0f;
+                    doneFlip = 0;
+                    halts++;
+                    phase = 1;
+                } else if (act == JKBSBX_VOIDREC_MFLIP) {
+                    vz += 2.0f;
+                    mana -= 20.0f;
+                    doneFlip = 1;
+                    flips++;
+                    phase = 1;
+                }
+            }
+            vz = vz * (1.0f - 0.5f * dt) - 4.0f * dt;
+            z += vz * dt;
+            t += dt;
+            if (z > maxZ) maxZ = z;
+            if (vz < minVz) minVz = vz;
+            if (z >= recoverZ + 0.25f) break;
+        }
+        assert(halts == 1 && flips == 1);
+        assert(maxZ >= recoverZ + 0.25f); /* Clears 1.60u deck + 0.25u margin on 1 MHALTTAP + 1 MFLIP in <0.9s! */
+        assert(t < 0.90f);
+        assert(near_f(mana, 40.0f, 1e-4f));
+        assert(minVz > -0.15f);
+    }
+
+    /* 1b. Deep abyss climb (recoverZ = 2.60u) using the 80-mana void reserve (4 FJ taps available):
+     *     proves seamless MHALTTAP -> MFLIP -> MHALTTAP chaining with zero vz dead zone! */
+    {
+        float z = 0.0f, vz = -0.08f, mana = 80.0f, t = 0.0f;
+        const float recoverZ = 2.60f, horiz = 1.20f, dt = 0.02f;
+        int phase = 0, doneFlip = 0, halts = 0, flips = 0;
+        float cdUntil = 0.0f, maxZ = z, minVz = vz;
+        for (int step = 0; step < 120; step++) {
+            if (vz < 0.0f) doneFlip = 0;
+            if (phase == 1) {
+                phase = 0;
+                cdUntil = t + 0.10f;
+            } else if (t >= cdUntil) {
+                int act = jkBotSbx_PlanVoidRecoveryEx(1, 4, mana, 0, 0, 0.0f, 0.0f, vz, z, recoverZ,
+                                                      6.0f, 0.0f, 0.0f, -1.0f, doneFlip, horiz);
+                if (act == JKBSBX_VOIDREC_MHALTTAP) {
+                    vz += 3.0f; mana -= 20.0f; doneFlip = 0; halts++; phase = 1;
+                } else if (act == JKBSBX_VOIDREC_MFLIP) {
+                    vz += 2.0f; mana -= 20.0f; doneFlip = 1; flips++; phase = 1;
+                }
+            }
+            vz = vz * (1.0f - 0.5f * dt) - 4.0f * dt;
+            z += vz * dt;
+            t += dt;
+            if (z > maxZ) maxZ = z;
+            if (vz < minVz) minVz = vz;
+            if (z >= recoverZ + 0.25f) break;
+        }
+        assert(halts == 2 && flips >= 1);
+        assert(maxZ >= recoverZ + 0.25f);
+        assert(minVz > -0.25f);
+    }
+
+    /* 2. Under-bridge hover-halt sim: ceilH=0.80, falling under bridge deck while sliding out laterally.
+     *    NEVER crosses vz <= -2.00 (safe margin above FALLDEATH -3.0!) and 0 ceiling splatter! */
+    {
+        float z = 0.0f, vz = -0.10f, mana = 80.0f, t = 0.0f;
+        const float recoverZ = 1.60f, ceilH = 0.80f, dt = 0.02f;
+        int phase = 0, halts = 0;
+        float cdUntil = 0.0f, minVz = vz;
+
+        for (int step = 0; step < 50; step++) { /* 1.0s lateral slide under bridge */
+            if (phase == 1) {
+                phase = 0;
+                cdUntil = t + 0.10f;
+            } else if (t >= cdUntil) {
+                int act = jkBotSbx_PlanVoidRecoveryEx(1, 4, mana, 0, 0, 0.0f, 0.0f, vz, z, recoverZ,
+                                                      ceilH, 0.0f, 0.0f, -1.0f, 0, 1.50f);
+                if (act == JKBSBX_VOIDREC_MHALTTAP) {
+                    float vzPost = vz + 3.0f;
+                    assert(jkBotSbx_CeilingSafeForImpulse(0.0f, 0.0f, vzPost, ceilH, 0.0f, 0.0f, -1.0f, 0.0f) == 1);
+                    vz = vzPost;
+                    mana -= 20.0f;
+                    halts++;
+                    phase = 1;
+                }
+            }
+            vz = vz * (1.0f - 0.5f * dt) - 4.0f * dt;
+            z += vz * dt;
+            t += dt;
+            if (vz < minVz) minVz = vz;
+        }
+        assert(halts >= 1);
+        assert(minVz > -2.00f); /* Never even approaches FALLDEATH's -3.0 instant kill! */
+    }
+
+    /* 3. Void-mana Speed & drain hysteresis (100/80 nearVoid, 140/100 inLedgeRecovery, ShouldToggleOffInVoidRecovery) */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(34, 400.0f, 0) == 1); /* Deadly Sight kills immediately */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(26, 400.0f, 0) == 1); /* Persuasion kills immediately */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(23, 400.0f, 0) == 1); /* Seeing kills immediately */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(28, 139.0f, 0) == 1); /* Absorb < 140 kills */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(28, 140.0f, 0) == 0); /* Absorb >= 140 stays */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(28, 40.0f,  1) == 0); /* Absorb >= 40 gripped stays */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(28, 39.0f,  1) == 1); /* Absorb < 40 gripped kills */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(22, 99.0f,  0) == 1); /* Speed < 100 kills */
+    assert(jkBotSbx_ShouldToggleOffInVoidRecovery(22, 100.0f, 0) == 0); /* Speed >= 100 stays */
+    /* nearVoid 80-mana shutoff across all 5 toggles (22, 28, 23, 26, 34) */
+    assert(jkBotSbx_ShouldToggleOffPowerEx(28, 79.0f, 100.0f, 1, 1, 1.5f, 1, 0, 0, 1) == 1);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(28, 80.0f, 100.0f, 1, 1, 1.5f, 1, 0, 0, 1) == 0);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(23, 79.0f, 100.0f, 1, 1, 1.5f, 0, 0, 1, 1) == 1);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(23, 80.0f, 100.0f, 1, 1, 1.5f, 0, 0, 1, 1) == 0);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(26, 79.0f, 40.0f,  1, 1, 1.5f, 0, 0, 0, 1) == 1);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(26, 80.0f, 40.0f,  1, 1, 1.5f, 0, 0, 0, 1) == 0);
+    assert(jkBotSbx_ShouldToggleOffPowerEx(34, 79.0f, 100.0f, 1, 1, 1.5f, 0, 0, 0, 1) == 1);
+
+    /* 4. Blast-safe Dark Side Force Destruction (Bin 33) across all 3 blast profiles */
+    assert(near_f(jkBotSbx_DestructionBlastRange(4, 0.70f), 0.70f, 1e-5f));
+    assert(near_f(jkBotSbx_DestructionBlastRange(4, 2.00f), 2.00f, 1e-5f));
+    assert(near_f(jkBotSbx_DestructionBlastRange(4, 0.00f), 2.00f, 1e-5f)); /* fallback 0.50*rank */
+    assert(near_f(jkBotSbx_DestructionBlastRange(3, 5.00f), 1.50f, 1e-5f)); /* invalid >3.0 -> 0.50*rank */
+
+    /* Profile A: range=0.70, immune=0 -> minDist=2.15, needCone=1.75, selfHealth>=45 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 50.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 1);
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 44.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* selfHP < 45 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 50.0f, 100.0f,
+                                       2.10f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* dist < 2.15 */
+    /* Profile B: range=2.00, immune=1 (0x53 stock JK1MP/Bespin/JHS) -> minDist=1.65, fwd=1.65, cone=1.45, selfHP exempt! */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 30.0f, 100.0f,
+                                       1.65f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 1, 1, 1.65f, 1.45f) == 1);
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 30.0f, 100.0f,
+                                       1.60f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 1, 1, 1.65f, 1.45f) == 0); /* dist < 1.65 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 30.0f, 100.0f,
+                                       1.80f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 1, 1, 1.80f, 1.40f) == 0); /* cone < 1.45 */
+    /* Profile C: range=2.00, immune=0 -> selfBlast=2.00, minDist=2.55, needCone=2.85, selfHealth>=65! */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 64.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 0, 1, 3.20f, 3.00f) == 0); /* selfHP < 65 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 70.0f, 100.0f,
+                                       2.50f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 0, 1, 3.20f, 3.00f) == 0); /* dist < 2.55 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 70.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 0, 1, 3.20f, 2.80f) == 0); /* cone < 2.85 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 275.0f, 0, 80.0f, 70.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 2.00f, 0, 1, 3.20f, 2.90f) == 1);
+    /* Vetoes: Absorb, Formal Duel, +-10 deg cone snag, nearVoid 330 vs dry 275/265, aim > 7.5, lateral speed maxDist */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 350.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 1, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* Absorb */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 1, 350.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* formal duel */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 350.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 1.70f) == 0); /* cone snag */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 329.0f, 1, 80.0f, 100.0f, 60.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* nearVoid < 330 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 330.0f, 1, 80.0f, 100.0f, 60.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 1); /* nearVoid >= 330 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 264.0f, 0, 80.0f, 100.0f, 80.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* <=80 HP < 265 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 265.0f, 0, 80.0f, 100.0f, 80.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 1); /* <=80 HP @ 265 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 274.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* >80 HP needs 275 */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 300.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       3.20f, 0.30f, 0, 7.6f, 1, 0, 0.70f, 0, 1, 3.20f, 2.50f) == 0); /* aim > 7.5 */
+    /* Lateral speed maxDist bands: 6.20 (<0.50 or immobile), 5.40 (<=1.35), 4.60 (>1.35) */
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 300.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       6.10f, 0.40f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 6.10f, 2.50f) == 1);
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 300.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       5.50f, 1.00f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 5.50f, 2.50f) == 0);
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 300.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       5.30f, 1.00f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 5.30f, 2.50f) == 1);
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 300.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       4.70f, 1.80f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 4.70f, 2.50f) == 0);
+    assert(jkBotSbx_DestructionAllowed(4, 0, 1, 1, 0, 0, 0, 300.0f, 0, 80.0f, 100.0f, 100.0f,
+                                       4.50f, 1.80f, 0, 4.0f, 1, 0, 0.70f, 0, 1, 4.50f, 2.50f) == 1);
+    printf("PASS test_v168_void_mana_fj_chain_and_destruction\n");
 }
 
 int main(void) {
@@ -513,7 +721,8 @@ int main(void) {
     test_v166_speed_hysteresis_and_toggle_off();
     test_v166_turn_bounded_runway_pit_jump_out_and_slope_skim();
     test_v167_pitch_leveling_academy_dual_variety_and_hook_kick();
-    printf("ALL PURE SBX NAV V167 TESTS PASSED\n");
+    test_v168_void_mana_fj_chain_and_destruction();
+    printf("ALL PURE SBX NAV V168 TESTS PASSED\n");
     return 0;
 }
 """
@@ -552,6 +761,7 @@ int main(void) {
     g_sbxActive = 1;
     g_softCap = 1;
     assert(fabsf(Bot_MaxDropLimit() - 9.20f) < 1e-6f);
+    assert(fabsf(Bot_ActiveNavPhysicsProfile().manaFloorNearVoid - 80.0f) < 1e-6f);
     g_softCap = 0;
     assert(fabsf(Bot_MaxDropLimit() - 3.10f) < 1e-6f);
     printf("PASS test_vanilla_invariance_guard_compiled\n");
@@ -615,7 +825,7 @@ def extract_added_file_from_patch(patch_path: Path, rel_path: str) -> str:
 
 
 def run_pure_c_tests(sbx_h_text: str, label: str) -> str:
-    with tempfile.TemporaryDirectory(prefix="sbx-nav-v166-pure-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="sbx-nav-v168-pure-") as tmp:
         work = Path(tmp)
         ai_dir = work / "src/AI"
         ai_dir.mkdir(parents=True)
@@ -641,7 +851,7 @@ def run_pure_c_tests(sbx_h_text: str, label: str) -> str:
             check=True,
         )
         out = subprocess.check_output([str(exe)], text=True)
-        assert "ALL PURE SBX NAV V167 TESTS PASSED" in out, f"{label}: {out}"
+        assert "ALL PURE SBX NAV V168 TESTS PASSED" in out, f"{label}: {out}"
         return out
 
 
@@ -665,7 +875,7 @@ def run_for_tree(tree: Path) -> None:
     assert '#include "AI/jkBotSbxLoco.inc"' in jkbot_c
     active_prof_fn = extract_fn(jkbot_c, "static inline BotNavPhysicsProfile Bot_ActiveNavPhysicsProfile(void)")
     max_drop_fn = extract_fn(jkbot_c, "static inline flex_t Bot_MaxDropLimit(void)")
-    with tempfile.TemporaryDirectory(prefix="sbx-nav-v166-vg-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="sbx-nav-v168-vg-") as tmp:
         work = Path(tmp)
         (work / "src/AI").mkdir(parents=True)
         (work / "src/AI/jkBotSbx.h").write_text(sbx_h_text, encoding="utf-8")
@@ -705,13 +915,18 @@ def run_for_tree(tree: Path) -> None:
     assert "Bot_SbxActive()" in speed_fn and "Bot_SbxTryMovementSpeed" in speed_fn
     assert "Bot_SbxActive()" in extract_fn(force_inc, "static flex_t Bot_ForceCost(")
     assert "Bot_SbxActive()" in extract_fn(force_inc, "static int Bot_RequestForce(")
+    assert "Bot_SbxDestructionTemplateInfo(" in force_inc
+    assert "!Bot_SbxActive()" in force_inc
+    assert "Bot_SbxTryForceDestruction(" in sbx_inc
+    assert "jkBotSbx_ShouldToggleOffInVoidRecovery(" in loco_inc
+    assert "jkBotSbx_PlanVoidRecoveryEx(" in loco_inc
     assert "Bot_MaxDropLimit()" in navigation_inc and "Bot_SbxSelectObjective" in navigation_inc
     assert "Bot_SbxPursuitFallbackNode" in navigation_inc
     assert "Bot_SectorIsRecessedDoorTrack" in navigation_inc
     assert "Bot_InjectThrustEdges" in navigation_inc
     assert "Bot_AvoidOverheadLiftCrush" in navigate_inc
     assert "Bot_AnyLethalTrapDrop" in jkbot_c
-    # Verify 8.5 JKU/s inbound-only mid-shaft lift hop ban (blocks m4 10.0f inbound, keeps outbound Sec 61/75 exit & vanilla jhs 8.0f!)
+    # Verify 8.5 JKU/s inbound-only mid-shaft lift hop ban
     edge_mode_fn = extract_fn(navigation_inc, "static int Bot_EdgeMode(")
     assert "nav.liftForNode[from] && lift->speed>8.5f" in edge_mode_fn
     assert "lift->speed>5.0f" not in edge_mode_fn
@@ -737,12 +952,12 @@ def run_for_tree(tree: Path) -> None:
     print(f"[{tree.name}] PASS test_vanilla_invariance_guard (source + compiled)")
 
 
-class SbxNavV167Tests(unittest.TestCase):
-    def test_pure_c_physics_soft_landing_ceiling_and_v167_seams_both_patches(self) -> None:
+class SbxNavV168Tests(unittest.TestCase):
+    def test_pure_c_physics_soft_landing_ceiling_and_v168_seams_both_patches(self) -> None:
         w_h = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbx.h")
         n_h = extract_added_file_from_patch(NATIVE_PATCH, "src/AI/jkBotSbx.h")
         self.assertEqual(w_h, n_h, "jkBotSbx.h must be byte-for-byte identical between WASM and Native patches")
-        run_pure_c_tests(w_h, "unified-v167.patch")
+        run_pure_c_tests(w_h, "unified-v168.patch")
 
     def test_sbx_runtime_and_loco_parity_and_vanilla_entry_guards(self) -> None:
         for rel in ("src/AI/jkBotSbx.inc", "src/AI/jkBotSbxLoco.inc"):
@@ -751,6 +966,9 @@ class SbxNavV167Tests(unittest.TestCase):
             self.assertEqual(w_f, n_f, f"{rel} must be byte-for-byte identical between WASM and Native patches")
         w_inc = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbx.inc")
         w_loco = extract_added_file_from_patch(WASM_PATCH, "src/AI/jkBotSbxLoco.inc")
+        self.assertIn("Bot_SbxTryForceDestruction(", w_inc)
+        self.assertIn("jkBotSbx_ShouldToggleOffInVoidRecovery(", w_loco)
+        self.assertIn("jkBotSbx_PlanVoidRecoveryEx(", w_loco)
         for sbx_sig in ("static void Bot_SbxPostMoveTick(", "static int Bot_SbxForceCombat("):
             self.assertIn("!Bot_SbxActive()", extract_fn(w_inc, sbx_sig)[:300])
         for loco_sig in (
@@ -783,7 +1001,7 @@ class SbxNavV167Tests(unittest.TestCase):
                 if fns == 2:
                     break
         extracted = "\n".join(chunk)
-        with tempfile.TemporaryDirectory(prefix="sbx-nav-v166-vg-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="sbx-nav-v168-vg-") as tmp:
             work = Path(tmp)
             (work / "src/AI").mkdir(parents=True)
             (work / "src/AI/jkBotSbx.h").write_text(w_h, encoding="utf-8")
@@ -804,14 +1022,21 @@ class SbxNavV167Tests(unittest.TestCase):
 
 
 def main() -> int:
+    global WASM_PATCH, NATIVE_PATCH
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--source", type=Path, action="append", help="Optional OpenJKDF2 source tree(s) to test directly")
+    ap.add_argument("--wasm-patch", type=Path, help="Optional override path to unified-v168.patch")
+    ap.add_argument("--native-patch", type=Path, help="Optional override path to bot-competitive-v168.patch")
     args = ap.parse_args()
+    if args.wasm_patch:
+        WASM_PATCH = args.wasm_patch.resolve()
+    if args.native_patch:
+        NATIVE_PATCH = args.native_patch.resolve()
     if args.source:
         for tree in args.source:
             run_for_tree(tree.resolve())
         return 0
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(SbxNavV167Tests)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(SbxNavV168Tests)
     res = unittest.TextTestRunner(verbosity=2).run(suite)
     return 0 if res.wasSuccessful() else 1
 
