@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased — Candidate v168: SBX Void-Recovery Force Jump Chaining & Dark Side Force Destruction
+## 0.7.5 — Candidate v168: Upstream Engine Sync (`2bc6a33b` Kit 265 / `b724b7f5`), SBX Locomotion & Void-Recovery FJ Chaining, Academy Dual & Dark Side Force Destruction
+
+### Candidate v168 — SBX Void-Recovery Force Jump Chaining & Dark Side Force Destruction
 
 - Promote **Candidate v168** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, bit-exact Emscripten `6.0.12` on exact `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v167) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), strictly scoped to `src/AI/jkBot.{c}` + `src/AI/jkBotForce.inc` + `src/AI/jkBotSbx.{h,inc}` + `src/AI/jkBotSbxLoco.inc` (**100% mathematical `!Bot_SbxActive()` vanilla invariance**).
 - **SBX Void-Recovery Force Jump Chaining & Mana Preservation (`Bot_SbxLedgeRecovery`, `jkBotSbx_PlanVoidRecoveryEx`, `jkBotSbx_ShouldToggleOffPowerEx`)**:
@@ -10,7 +12,7 @@
   - Unblocks `SITHBIN_F_DESTRUCTION` (Bin 33) under `Bot_SbxActive()` for Dark Side bots with live `+force_dest1..4` template inspection (`range` and `0x40` `SITHEXPLOSION_FLAG_NO_DAMAGE_TO_SHOOTER` immunity detection at runtime), muzzle/eye-height (`0.03u` radius) forward and `±10°` auto-aim cone raycasts that ignore open-sky `FALLDEATH` chasms, ally/self blast-sphere guards, Absorb veto, and `nearVoid` `330` mana floor (`>= 80` reserve left after `250` cost).
 - Updates `tests/test_bot_sbx_nav.py` and `native/tests/run_sbx_unit_tests.py` with full void-recovery, drain-shutoff, and Force Destruction muzzle-raycast regression coverage.
 
-## Unreleased — Candidate v167: SBX Pitch Leveling, Full Dual Saber Variety & Academy Dual (`ky_ja.pup`) Support, Situational Standing Hook Kicks
+### Candidate v167 — SBX Pitch Leveling, Full Dual Saber Variety & Academy Dual (`ky_ja.pup`) Support, Situational Standing Hook Kicks
 
 - Promote **Candidate v167** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, bit-exact Emscripten `6.0.12` on exact `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v166) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), strictly scoped to `src/AI/jkBotSbx.{h,inc}` and `src/AI/jkBotSbxLoco.inc` (**100% mathematical `!Bot_SbxActive()` vanilla invariance**).
 - **SBX Pitch Leveling & Close-Overlap Clamp (`Bot_SbxLevelPitch`, `jkBotSbx_CombatTargetPitch`)**:
@@ -21,7 +23,7 @@
 - **Situational Standing Hook Kicks (`jkBotSbx_EvalHookKick`)**:
   - Relaxes overly restrictive FFA vetoes (`thirdPartyDist <= 0.60f`, `dist in [0.10, 0.30]`, `|dz| <= 0.14`, `facingDot >= 0.80`) with 5 clean high-EV triggers (finishers `<= 45 HP`, ledge ringouts, immediate guard-breaks, immobile punishes, close peel) and a `2.20s` cooldown.
 
-## Unreleased — Candidate v166: Dedicated `jkBotSbxLoco.inc` Architecture & Shared Geometry Fixes
+### Candidate v166 — Dedicated `jkBotSbxLoco.inc` Architecture & Shared Geometry Fixes
 
 - Promote **Candidate v166** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, `web_bots/candidate/unified-v166.patch` + `build_unified_v166.py`, bit-exact Emscripten `6.0.12` on `2bc6a33b` kit 265) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, `native/candidate/bot-competitive-v166.patch` + `native/competitive-relink-linux-x86_64.tar.gz`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), with **100% strict `!Bot_SbxActive()` vanilla invariance** across JK1, MotS, and JHS (verified `0` nav-graph node/edge diff on `m10.jkl`, `m_boss15.jkl`, and `jhs.jkl`).
 - **4-Seam SBX Locomotion Consolidation (`src/AI/jkBotSbxLoco.inc`)**:
@@ -31,7 +33,7 @@
   - Generalizes recessed thin-track door bridging (`Bot_SectorIsRecessedDoorTrack` + `Bot_DoorPocketBridge`, reconnecting `m5` `Sec 58+61` `+70` nodes with `0` effect on flush doors), upward thrust-column airlift routing (`Bot_InjectThrustEdges` + `Bot_SectorIsSealedThrustCap` + `Bot_ThrustColumnMove` with shaft-centering through `M5_ANTIGRAV.COG`'s `0.5s` detach delay), overhead lift-crush deck centering (`Bot_AvoidOverheadLiftCrush`), `Bot_AnyLethalTrapDrop` in `Bot_DeadEnd`, and inbound-only `> 8.5 JKU/s` low-ceiling (`< 0.55u`) `LIFT_HOP` filtering (eliminating `m4` `10.0 JKU/s` elevator crushes while preserving `Sec 61/75` spawn exits and `jhs` `8.0 JKU/s` lifts).
 - Updates `tests/test_bot_sbx_nav.py` and `native/tests/run_sbx_unit_tests.py` with full v166 4-seam, ceiling-aware void-recovery, `8.5 JKU/s` inbound-only `LIFT_HOP`, and vanilla-invariance coverage.
 
-## Unreleased — Candidate v165: SBX Ledge Confidence, Anti-Jump-Spam & Soft-Landing Force Jump Tap
+### Candidate v165 — SBX Ledge Confidence, Anti-Jump-Spam & Soft-Landing Force Jump Tap
 
 - Promote **Candidate v165** across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, `web_bots/candidate/unified-v165.patch` + `build_unified_v165.py`, bit-exact Emscripten `6.0.12` on `2bc6a33b` kit 265) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, `native/candidate/bot-competitive-v165.patch` + `native/competitive-relink-linux-x86_64.tar.gz`, Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`), with **100% strict `!Bot_SbxActive()` vanilla invariance** across JK1, MotS, and JHS (verified `0` nav-graph node/edge diff on `m10.jkl`, `m_boss15.jkl`, and `jhs.jkl`).
 - **Physics-exact SBX Soft-Landing Force Jump Tap (`Bot_SbxSoftLandingTick`)**:
@@ -45,7 +47,7 @@
   - Protects `jhs.jkl` `sec 5` `Hint_Walk` / `SITH_TF_STANDABLE` stepping-stone bridges from `Bot_SbxLedgeRecovery` preemption / `FALLDEATH` `lastSafePos` recording, and uses `SITHBIN_F_JUMP` fallback when `jhs_start.cog` zeroes `bin 20`.
 - Adds `tests/test_bot_sbx_nav.py` and updates `native/tests/run_sbx_unit_tests.py` & `native/tests/run_force_jump_ceiling_tests.py`.
 
-## Unreleased — Upstream Engine Sync: JKWeb `2bc6a33b` (Kit 265) & OpenJKDF2 `b724b7f5`
+### Upstream Engine Sync — JKWeb `2bc6a33b` (Kit 265) & OpenJKDF2 `b724b7f5`
 
 - **JKWeb WASM bot engine (`web_bots/` → `tristamus/OpenJKDF2:web-mp` `2bc6a33b09a26da2d73bfbe3bde3cb8bf7b5ea36`, kit 265)**:
   - Rebase `web_bots` base & Candidate v164/SBX WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}` + `web_bots/engine-relink.tar.gz`) onto exact live `jediknight.zone` kit 265 HEAD (47 upstream commits, PRs `#144..#192`), preserving 100% v164/SBX AI (0-byte diff across all 32 `src/AI/*` files) and live player/spectator compatibility (`STDCOMM_WSRELAY_NETCODE == 2`).

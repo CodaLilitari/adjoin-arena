@@ -120,9 +120,9 @@ generated files as release assets:
 - `JK_Cross_Server_<VERSION>.zip.sha256`
 
 Use GitLab project `89451115` (`codalilitari/adjoin-arena`) for both assets.
-For example, the Generic Package Registry asset paths for 0.7.4 are
-`/api/v4/projects/89451115/packages/generic/adjoin-arena/0.7.4/JK_Cross_Server_0.7.4.zip`
-and the same path with `.sha256` appended. On the `v0.7.4` release,
+For example, the Generic Package Registry asset paths for 0.7.5 are
+`/api/v4/projects/89451115/packages/generic/adjoin-arena/0.7.5/JK_Cross_Server_0.7.5.zip`
+and the same path with `.sha256` appended. On the `v0.7.5` release,
 give each asset link its exact filename as its display name and
 `/<filename>` as its direct asset path. The updater accepts anonymous HTTPS
 downloads and redirects within this project's approved GitLab paths.

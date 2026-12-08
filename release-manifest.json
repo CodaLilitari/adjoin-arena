@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "7593f42f8787c983facd8931899773a809d0f6dc3b93ebd03a6607c04ad663e5"
+      "sha256": "add6dd31d313458f2f56a70ac86c7259a275359069c59abe0cda1f6c0b1610a0"
     },
     "LICENSE": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "2f7ce0120432d046e254c6e67b4a3ac36a56862f884c148608014603f9c53a2b"
+      "sha256": "871e53820867e66b303da9d14b4521868f9e788798b7e23be738f162f68eb062"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -42,7 +42,7 @@
     },
     "VERSION": {
       "mode": 420,
-      "sha256": "786aebf3f673c87c5f643e65953ffd9b336284b41b28d54c7aeee806fcdd8ea4"
+      "sha256": "966f2f8695b5c07de3f37c682b1409da1ac84b5c7ce04a27068bb4c017ac0cb8"
     },
     "app.py": {
       "mode": 420,
@@ -490,7 +490,7 @@
     },
     "docs/PLATFORMS.md": {
       "mode": 420,
-      "sha256": "a6486abb618d051b425eb7bb0e93f0a01d8249bf95dfe7c7d20a359812f73b3f"
+      "sha256": "ca79b4c6989a66cc7ed43a3e67b25e8be7695c25b451264f05410d1fc0134219"
     },
     "docs/QUALIFICATION.md": {
       "mode": 420,
@@ -534,7 +534,7 @@
     },
     "docs/UPDATES.md": {
       "mode": 420,
-      "sha256": "075dc322fef3be03ffc8872ce9a368c96077c43bf609c74302abd69abe377f56"
+      "sha256": "a0102c3ce7dd05075e19831bb396a90d53c800a9bc5cf587359f5f2ff5a6e51a"
     },
     "docs/images/jkweb-stock-host-scoreboard.png": {
       "mode": 420,
@@ -1742,7 +1742,7 @@
     },
     "packaging/compose.yaml": {
       "mode": 420,
-      "sha256": "1214e0d17bf7f54130122de307c230d2f33e0ce54bebfc56867b38fac6116a9e"
+      "sha256": "cb07831e39c3104dfc42db7363322c3baccbc3c5f45407346728b0091739a19a"
     },
     "packaging/container_runtime.py": {
       "mode": 420,
@@ -4334,5 +4334,5 @@
     }
   },
   "schema": 1,
-  "version": "0.7.4"
+  "version": "0.7.5"
 }
