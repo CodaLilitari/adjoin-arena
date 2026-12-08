@@ -1,8 +1,8 @@
 # Native dedicated server
 
-The server is built from [codalilitari/OpenJKDF2-MotS-Fixes](https://gitlab.com/codalilitari/OpenJKDF2-MotS-Fixes), pinned to **74e4657c4f1751d09af9ad9e056acb8f41997acb** (v0.9.9), plus `crossplay-dedicated.patch`. All engine changes are on the server. The ordinary native client still uses its existing Valve GameNetworkingSockets transport. The Python supervisor adds original DirectPlay and browser endpoints through a local transport bridge.
+The server is built from upstream [shinyquagsire23/OpenJKDF2](https://github.com/shinyquagsire23/OpenJKDF2), pinned to **b724b7f5bc8c01c4b587b959cb1b47b044f70cbd**, plus `crossplay-dedicated.patch`. Releases up to 0.7.4 built it from [codalilitari/OpenJKDF2-MotS-Fixes](https://gitlab.com/codalilitari/OpenJKDF2-MotS-Fixes) at `74e4657c4f1751d09af9ad9e056acb8f41997acb` (v0.9.9). The validation evidence and research builds further down were made on that earlier base, and their receipts still name it. All engine changes are on the server. The ordinary native client still uses its existing Valve GameNetworkingSockets transport. The Python supervisor adds original DirectPlay and browser endpoints through a local transport bridge.
 
-The bundled `bin/linux-x86_64/openjkdf2` and `libGameNetworkingSockets.so` were built on Ubuntu 24.04 x86_64 with GCC 13.3.0. The current server uses a fresh full CMake Release build: all 206 application translation units and the enabled pinned bundled dependencies were compiled in a new build directory. `BUILD.json` records exact source/dependency commits, source and object hashes, sizes, build commands, and system library dependencies. This binary is not advertised as portable to every Linux distribution. Rebuild on the intended host when its libc or multimedia dependencies differ.
+The bundled `bin/linux-x86_64/openjkdf2` and `libGameNetworkingSockets.so` were built on Ubuntu 26.04 x86_64 with GCC 15.2.0 and CMake 4.2.3, and linked for an Ubuntu 24.04 runtime: they need at most glibc 2.38 and libstdc++ `GLIBCXX_3.4.32`, and the executable looks for the GNS library in `$ORIGIN`. `BUILD.json` records the base and dependency commits, the build environment, the object hashes used for relinking, file sizes and hashes, and system library dependencies. This binary is not advertised as portable to every Linux distribution. Rebuild on the intended host when its libc or multimedia dependencies differ.
 
 ## Build
 
@@ -18,7 +18,7 @@ sudo apt-get install build-essential git cmake pkg-config python3-venv bison zsh
 bash native/build.sh
 ```
 
-The build requires network access to the source repositories and PyPI. `cogapp==3.6.0` is pinned for generated globals; the current package was built with CMake 3.31.10. The pinned engine's own CMake logic applies its existing GameNetworkingSockets 1.4.1, PhysicsFS, SDL_mixer and Ogg build adjustments. Those resulting submodule worktree changes are expected; the crossplay patch does not replace their pinned gitlinks or conceal unrelated dependency changes. The executable retains the literal `$ORIGIN` runtime library search path and the upstream Release strip step. Source, dependency commits, and build steps are pinned; byte-identical builds across different compiler/distribution versions are not claimed.
+The build requires network access to the source repositories and PyPI. `cogapp==3.6.0` is pinned for generated globals; the current package was built with CMake 4.2.3, and the script passes `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` so that CMake 4 accepts bundled dependencies that declare an older minimum. The pinned engine's own CMake logic applies its existing GameNetworkingSockets 1.4.1, PhysicsFS, SDL_mixer and Ogg build adjustments. Those resulting submodule worktree changes are expected; the crossplay patch does not replace their pinned gitlinks or conceal unrelated dependency changes. The executable retains the literal `$ORIGIN` runtime library search path and the upstream Release strip step. Source, dependency commits, and build steps are pinned; byte-identical builds across different compiler/distribution versions are not claimed.
 
 For the bundled executable, runtime packages include `libgtk-3-0t64`, `libopenal1`, `libgl1`, `libegl1`, `libcurl4t64`, `libsndio7.0`, `libssl3t64`, and a working Mesa/OpenGL/EGL implementation, plus normal C/C++ runtime dependencies. The manager sets `LD_LIBRARY_PATH` to the engine directory. The engine's headless mode still initializes graphics. The manager accepts `engine_display` values `auto` (default), `offscreen`, `xvfb`, and `display`. Auto respects an inherited display or explicit SDL video driver; otherwise it selects SDL offscreen and surfaceless EGL. Xvfb mode requires `xvfb-run` and `xauth`. Bots and the original-retail Wine adapter have separately prepared display environments.
 
@@ -28,11 +28,14 @@ For the bundled executable, runtime packages include `libgtk-3-0t64`, `libopenal
 same pinned base with **only** `bot-client.patch`. It does not replace the
 dedicated engine. Run bots through `python3 -m bots.run`; see `bots/README.md`.
 
-`BOT_BUILD.json` records the separate executable. The bot relink archive
+`BOT_BUILD.json` records the separate executable. The current one is a
+complete CMake Release build from the pinned upstream base. The bot relink archive
 contains its exact objects, static libraries and LGPL libsmacker source. Extract
 it into an empty folder, edit the included library if desired, and run
 `python3 relink.py`. The result is `jk-bot-client-relinked`; make the packaged
 GNS shared library available at runtime. Existing dependency notices apply.
+
+The next two paragraphs describe earlier builds and the receipts they left.
 
 The recovery build reused the published unchanged objects/static dependencies,
 recompiling changed client units and restoring every existing server-modified
@@ -556,7 +559,9 @@ with earlier runs.
 
 ### Competitive native clients
 
-The ordinary launcher and newly configured supervisors select the packaged `bin/bots-linux-x86_64/jk-bot-competitive` for stock JK1MP and JK1CTF games. It uses the original engine clock. The paced research client contains the same compiled Red controller and stock JK control object. A saved `bots_engine` path selects that executable, and an explicit `--engine` takes precedence on the command line.
+The ordinary launcher and newly configured supervisors select the packaged `bin/bots-linux-x86_64/jk-bot-competitive`. It uses the original engine clock. The packaged executable is Candidate v168: `candidate/bot-competitive-v168.patch` applied to the pinned upstream base. Its [receipt](v168-stock-build.json) records the patch, executable, GNS library and relink-archive hashes and the rebuilt objects; the relink archive is `competitive-relink-linux-x86_64.tar.gz`. The committed builder, `build_red_candidate.py`, and its receipt `red-candidate-build.json` stop at Candidate v164. Candidates v165 to v168 are recorded by their consolidated patch and `vNNN-stock-build.json` receipt only; no builder script for them is committed.
+
+The rest of this section describes the 0.6.1 competitive client and its receipts. The paced research client contains the same compiled Red controller and stock JK control object. A saved `bots_engine` path selects that executable, and an explicit `--engine` takes precedence on the command line.
 
 ```sh
 python3 -B -m bots.run --server-config "$SERVER_CONFIG" --profiles jan_ors,boba_fett \

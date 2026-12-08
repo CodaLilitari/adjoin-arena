@@ -1,5 +1,7 @@
 # Configurable player bots: behavior and evidence
 
+> **Status at 0.7.5.** This report describes the bot client as it was qualified in November 2026 on the base engine `74e4657c`. The packaged client is now Candidate v168 on upstream OpenJKDF2 `b724b7f5`. It also plays custom episodes and Mysteries of the Sith, and in JKWeb rooms it plays modded games, including Saber Battle X. This report contains no runs of that build. See the [bot guide](../bots/README.md) for current operation and the [candidate records](README.md#candidate-records) for what changed.
+
 This document describes the JKDF2 bot extension and separates implementation, controlled checks,
 intermediate probes, and connected gameplay qualification. Operational steps and CLI examples are in the
 [bot guide](../bots/README.md). The final connected results belong in the explicitly titled section

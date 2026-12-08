@@ -1,5 +1,7 @@
 # Competitive bot continuation
 
+> **Status at 0.7.5.** A checkpoint written on 22 November 2026. The work it lists as remaining continued through the later candidates, up to Candidate v168; see the [changelog](../CHANGELOG.md) and the [candidate records](README.md#candidate-records).
+
 The [development tools](../scripts/bot_development/README.md) preserve the capture,
 analysis, source verification and native observation helpers used for this work.
 The packaged custom JKWeb runtime includes its complete source patch and build

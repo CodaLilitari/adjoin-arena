@@ -1,5 +1,7 @@
 # Building the navigation candidate
 
+> **Status at 0.7.5.** This describes the opt-in navigation candidate shipped as source with 0.6.1. Packaged engines from 0.7.0 on come from the later candidate line, which keeps its own patches and receipts in `native/candidate/` and `web_bots/candidate/`; see the [candidate records](README.md#candidate-records).
+
 The distributed Linux and JKWeb engines use the overlays recorded in their packaged build manifests. The opt-in navigation candidate adds stronger Bespin rim braking, tests actual grounded support on uphill paths, and embeds the original JHS entrance route with static-platform recovery. Its shared floor query preserves the uphill collision flags and checks the actual standable fixture before crossing a fall-death sector.
 
 Start with the **assembled source for the packaged engine**. Choose a fresh external output on a filesystem with GNU patch. Stage either target, using `native` for Linux or `web_bots` for JKWeb.

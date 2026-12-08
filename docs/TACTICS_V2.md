@@ -1,5 +1,7 @@
 # `RED_TACTICS_V2`: GPU-Trained Multi-Head Tactical Neural Policy
 
+> **Status at 0.7.5.** `RED_TACTICS_V3` (24 inputs, 32 hidden units, 8 heads) succeeded this model in [Candidate v143](CANDIDATE_V143.md) and ships as `bots/weights/red_tactics_v3_elite.txt`. `--tactics-model` on the JKWeb launchers mounts a V2 or V3 weights file.
+
 `RED_TACTICS_V2` extends the single-head 9-feature `RED_NEURAL_V1` pickup network (`native/red_policy.inc`) to a deterministic **16 → 24 ReLU → 4-head** fixed-point integer MLP trained with PyTorch CUDA on an RTX 5070 Ti while keeping `RED_NEURAL_V1` 100% intact and backwards-compatible.
 
 ## Architecture & Exact Fixed-Point Integer ABI

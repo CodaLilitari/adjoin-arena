@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased — Documentation refresh for 0.7.5
+
+- Add a [guide to the documentation](docs/README.md) that lists every document, what it describes and when it was last revised, and a [record of Candidates v153 to v168](docs/CANDIDATES_V153_V168.md) compiled from the commit history. Nothing in that record was re-run.
+- Document what the code already does: mods and Saber Battle X rooms, match length and map rotation, display options and the candidate build in the [JKWeb bot guide](web_bots/README.md); the nine-profile roster, the MotS specialists, the launcher options and the shipped tactics in the [native bot guide](bots/README.md); where the bots run in the [architecture](docs/ARCHITECTURE.md); and the legacy gateway's netcode check in `web_gateway/README.md`.
+- Correct statements the code had overtaken: the JKWeb engine pin (`2bc6a33b`, was `6f6d3760`) and the native base (upstream OpenJKDF2 `b724b7f5`, was the OpenJKDF2-MotS-Fixes fork at `74e4657c`) in the build guides, `NOTICE.md` and `native/protocol.md`; the container volume name and example version in `docs/PLATFORMS.md`; the statements that MotS bots were out of scope and that the tactics overlay was not packaged; and garbled characters in `README.md` and `web_bots/README.md`.
+- Add a status note to six build-specific reports saying which build each describes.
+- No code, engine, patch or weights file changes. `release-manifest.json` and `SHA256SUMS` are refreshed for the edited documents.
+
 ## 0.7.5 — Candidate v168: Upstream Engine Sync (`2bc6a33b` Kit 265 / `b724b7f5`), SBX Locomotion & Void-Recovery FJ Chaining, Academy Dual & Dark Side Force Destruction
 
 ### Candidate v168 — SBX Void-Recovery Force Jump Chaining & Dark Side Force Destruction

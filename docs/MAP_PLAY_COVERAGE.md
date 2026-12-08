@@ -1,5 +1,7 @@
 # Multiplayer map and ruleset coverage
 
+> **Status at 0.7.5.** The matrix below was run for 0.6.1 with the builds named in its receipt. This document contains no runs of the Candidate v168 engines. Later candidates report their own map results in the [candidate records](README.md#candidate-records).
+
 The stock JK multiplayer sequence declares six deathmatch levels and three Capture the Flag levels. Each deathmatch level has eight cells, covering free-for-all and team play, with guns or sabers, and No Force or Full Force. Each CTF level has four cells, covering both weapon and Force settings. The original Jedi's High School adds eight deathmatch cells. Use the author's original JHS episode for these runs. The recording edition with an additional starting position has a different digest.
 
 The [matrix receipt](../qa/map-rules-play.json) lists the actual map and GOB digests, seat order, controller and binary identity, requested pace and game duration, map sectors visited by each player, scoreboard deltas, and CTF objective samples. Each attempt retains its clock-verification outcome. Real-time repeats and earlier accelerated trials are listed independently.

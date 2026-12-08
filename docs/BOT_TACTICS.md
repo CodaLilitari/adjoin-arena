@@ -11,11 +11,16 @@ around it. It builds on the competitive bot branch and changes four things:
 4. The numbers behind those decisions, and a few older ones, are named
    tactics that a file or a live controller can change without a rebuild.
 
-**Status.** The overlay is source. It is not in the packaged binaries, which
-still match `native/bot-client.patch` and `web_bots/engine.patch` and their
-build receipts. It has passed fixture tests and a check against the engine's
-own physics code, and bot clients built from it have played bot-only matches
-on Canyon Oasis. It has not been played against people.
+**Status.** When this was written the overlay was source only. It has since
+become part of the packaged engines: the JKWeb base build applies
+`web_bots/bot-tactics-web.patch` (see `web_bots/BUILD.json`), and the native
+competitive client's candidate patch carries the same tactic table. The table
+has grown from the 64 values described here to 70; `python3 -m bots.tactics
+list` prints the current set. Later candidates also changed several of the
+behaviours below, and the [changelog](../CHANGELOG.md) and
+[candidate records](README.md#candidate-records) say how. The rest of this
+document is the design and evidence as first written: fixture tests, a check
+against the engine's own physics code, and bot-only matches on Canyon Oasis.
 See [Evidence and limits](#evidence-and-limits) and
 [Building and trying it](#building-and-trying-it).
 

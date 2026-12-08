@@ -7,8 +7,14 @@ damage, death, respawn, scores, flags, and chat. Human retail, OpenJKDF2, and JK
 players use their existing clients; the bots consume ordinary player slots.
 
 This extension adds managed rosters, live combat rules, legal Force character
-builds, weapon and pickup decisions, and stock CTF objectives. It remains a
-prototype. The qualification harness launched two ordinary native bot clients
+builds, weapon and pickup decisions, and stock CTF objectives. The packaged
+client is `bin/bots-linux-x86_64/jk-bot-competitive`, currently Candidate v168;
+its [build receipt](../native/v168-stock-build.json) names the patch and the
+executable. The same controller runs in the [JKWeb engine](../web_bots/README.md).
+Changes since the evidence below was gathered are listed in the
+[changelog](../CHANGELOG.md) and the [candidate records](../docs/README.md#candidate-records).
+
+The first qualification, on an earlier build, is recorded here. The qualification harness launched two ordinary native bot clients
 against the packaged dedicated server on each of two stock maps. Both clients joined
 and loaded their rank-eight competitive builds in each session. Both showed active Jump on
 [m2.jkl](../qa/bots-competitive-force-native-m2.json). On
@@ -132,9 +138,10 @@ repeater alternate fire at close range. Bowcasters use the immediate alternate
 shot: their stock primary attack fires on key release, which would otherwise
 make stopping an attack unsafe when a target switches to fists. Splash weapons
 need space around the bot and target; shots are withheld when a teammate or
-peaceful player lies in the checked firing corridor or blast area. Hand
-grenades and planted mines are currently omitted because they need more reliable
-arc and trap planning. These precautions reduce accidental hits; moving players,
+peaceful player lies in the checked firing corridor or blast area. The
+first build omitted hand grenades and planted mines. The packaged controller
+uses thermal detonators, lays sequencer charges as proximity mines out of its
+opponent's sight, and keeps clear of charges and grenades on the ground. These precautions reduce accidental hits; moving players,
 ricochets, network delay, and projectiles already in flight still matter.
 
 With **Fists = peace**, a bot respects a player visibly holding fists until that
@@ -171,9 +178,9 @@ from rank 1, and successive light/dark side powers available at ranks 4–7.
 The normal profile-loading and inventory lifecycle installs that character;
 Force use does not grant live mana, ammunition, health, or extra stars.
 
-The eight shipped profiles request `competitive` and require an executable built
-with the matching `native/bot-client.patch`. An older executable rejects the
-style when creating the saved character. At rank 8 the competitive builds put
+The shipped profiles request `competitive`, which the packaged
+`jk-bot-competitive` and `jk-bot-client` executables both accept. An older
+executable rejects the style when creating the saved character. At rank 8 the competitive builds put
 four stars in Jump, Speed, Seeing and Pull. Dark adds Grip and Destruction.
 Light adds Absorb and Healing. At lower ranks the planner adds one star per
 eligible power in that order, repeating until the budget is spent.
@@ -238,9 +245,11 @@ The objective policy distinguishes taking the enemy flag, returning a dropped
 own flag, carrying the enemy flag home, and escorting or defending as needed.
 Captures still require touching the own flag at home while carrying the enemy
 flag, through normal movement and the stock scripts. The bot does not write
-flag ownership, teams, teleports, or scores to bypass those rules. Catalog and
-policy checks are available; complete live CTF match qualification is pending
-in the [current evidence report](../docs/BOTS_BEHAVIOR.md).
+flag ownership, teams, teleports, or scores to bypass those rules. Later
+live matches are in the [map and ruleset coverage](../docs/MAP_PLAY_COVERAGE.md):
+both players pursued flag objectives in all 12 stock CTF combinations, and six
+produced a confirmed capture. The first build's catalog and policy checks are
+in the [behavior and evidence report](../docs/BOTS_BEHAVIOR.md).
 
 ## Roster and chat
 
@@ -254,10 +263,15 @@ in the [current evidence report](../docs/BOTS_BEHAVIOR.md).
 | `greedo` | `Bot_Greedo` | `kya17.3do` | `kygreedo.snd` | Dark, competitive |
 | `sariss` | `Bot_Sariss` | `kya9.3do` | `kyfemale.snd` | Dark, competitive |
 | `yun` | `Bot_Yun` | `kya18.3do` | `kyyun.snd` | Dark, competitive |
+| `lily` | `Bot_Lilitari` | `ky.3do` | `ky.snd` | Dark, competitive |
 
-The `Bot_` prefix identifies the players as bots. The roster contains 128
-original fan-written lines, divided into spawn, kill, death, and ambient
-contexts. They are not official dialogue or live language-model output. Bots
+`python3 -m bots.run --list-profiles` prints this roster followed by the
+fourteen Mysteries of the Sith specialists described under
+[Standalone launcher](#standalone-launcher).
+
+The `Bot_` prefix identifies the players as bots. The nine profiles above
+contain 148 original fan-written lines, divided into spawn, kill, death, and
+ambient contexts. They are not official dialogue or live language-model output. Bots
 do not generate replies to arbitrary player chat.
 
 The scheduler uses ordinary multiplayer chat, a per-bot cooldown of 90–150
@@ -301,7 +315,9 @@ gets `JK_BOT_PERSONALITY`. In a Personalities session (`game_flags` without
 `4096`), bots take their specialist class or a balanced rotation, and wear a
 matching retail `models.dat` skin. Ranked-Jedi sessions (`4096`, plus `8192`
 for saber-only `JKM_SABER`) send `auto`. `--profiles` also accepts the MotS
-specialists from `mots_profiles`:
+specialists from `mots_profiles`: `mara`, `dark_mara`, `luke`, `vader`, `ig88`,
+`scout_trooper`, `tie_pilot`, `cyborg_scout`, `imp_commando`, `rebel_cmdr`,
+`imp_admiral`, `t800`, `emperors_hand` and `lord_vader`.
 
 ```bash
 python3 -m bots.run --server-config mots.json --profiles mara,boba_fett,jan_ors,imp_commando
@@ -312,11 +328,17 @@ The manager panel's roster and `bots_enabled` switch remain JK-only for now.
 | Option | Effect |
 |---|---|
 | `--profiles ID,ID` | Select 1–4 different members of the roster. |
-| `--engine /absolute/path/jk-bot-client` | Use a separately built bot executable. |
+| `--engine /absolute/path/jk-bot-client` | Use another bot executable in place of the server-configured or packaged `jk-bot-competitive`. |
 | `--runtime /absolute/path/bot-runs` | Store isolated run directories here. |
 | `--seconds 300` | Stop this invocation's bots after five minutes. `0` runs until interrupted. |
 | `--no-taunts` | Disable all bot chat for this invocation. |
 | `--behavior-file /absolute/path/behavior.cfg` | Read live rules from an existing file managed by the caller. |
+| `--tactics-file /absolute/path/tactics.cfg` | Baseline tactic values for every bot; see [Tactics and the coach](#tactics-and-the-coach). |
+| `--connect HOST:PORT` | Join this server in place of `127.0.0.1:<native_port>`. |
+| `--companion-port N` | Enable the private loopback [companion](../docs/COMPANION.md) API. `0` chooses a port. |
+| `--companion-chat` | Authorize companion chat for this run. |
+| `--adaptive-lily` | Enable the adaptive controls on a selected `lily` seat. |
+| `--scratch-root /absolute/path` | Stage the private game copy here; `ADJOIN_MATCH_SCRATCH` sets the same directory. |
 
 A standalone run uses fixed rules by default. Its retained `behavior.cfg`
 records the settings, and the engines read a private snapshot. This allows a
@@ -355,11 +377,13 @@ run that ends before all bots join also returns failure.
 
 ## Tactics and the coach
 
-Proposed in `native/bot-tactics.patch`; not yet in the packaged bot clients.
-See [Bot movement, tactics and the coach seat](../docs/BOT_TACTICS.md).
+The tactics overlay first proposed in `native/bot-tactics.patch` is part of the
+packaged engines: the native candidate patch carries its tactic table, and the
+JKWeb base build applies `web_bots/bot-tactics-web.patch`.
+See [Bot movement, tactics and the coach seat](../docs/BOT_TACTICS.md) for the
+design as first written.
 
-With that overlay built in, 64 named values steer the planner and the
-movement code: what each heavy gun is worth, how much water costs, whether
+Seventy named values steer the planner and the movement code: what each heavy gun is worth, how much water costs, whether
 the bot runs, how long it may stay in one spot before it must go elsewhere,
 whether it fights its way out of water and keeps Force Speed up, whether it
 pulls items on the run, how it goes after dropped packs, whether it keeps

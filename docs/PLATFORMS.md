@@ -137,11 +137,11 @@ another Compose project.
 | --- | --- | --- |
 | Selected game-data directory | `/game-data` (read-only) | Your installed game resources |
 | Selected state directory | `/data` (writable) | Saved settings, credentials, navigation weights, runtime logs and updater state |
-| Named volume `adjoin-arena-app-0.7.0` | `/app` (writable) | Seeded server application and verified in-place updates |
+| Named volume `adjoin-arena-app-<version>`, for this release `adjoin-arena-app-0.7.5` | `/app` (writable) | Seeded server application and verified in-place updates |
 
 The first start creates `/data/config/server.json` with container paths and
 `/data/runtime` for state. Subsequent starts preserve the saved configuration.
-The 0.7.0 image saves navigation weights under `/data/navigation`. Reuse the host state directory when recreating the container. When upgrading from the 0.5.0 image, start the new platform launcher to pick up this image default.
+Images since 0.6.0 save navigation weights under `/data/navigation`. Reuse the host state directory when recreating the container. When upgrading from the 0.5.0 image, start the new platform launcher to pick up this image default.
 Keep the panel's game-data path as `/game-data`, engine paths under `/app/bin`,
 and browser client path as `/opt/jk-web`; host paths are meaningful only to the
 launcher and Docker mount configuration. To change your host game installation,
@@ -191,7 +191,7 @@ outside the checkout:
 
 ```sh
 python scripts/build_platform_releases.py \
-  --input /path/to/releases/JK_Cross_Server_0.7.0.zip \
+  --input /path/to/releases/JK_Cross_Server_0.7.5.zip \
   --output-dir /path/to/platform-releases
 ```
 

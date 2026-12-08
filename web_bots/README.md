@@ -17,11 +17,11 @@ python -m web_bots.join_room join --room-id 42 --seat boba --data "/path/to/Jedi
 
 Open the printed `page` URL in the browser. Use **Open engine credential** to select the exact local JSON file named by `credential`. Keep the command running while the bot plays. Look for the bot's name on the host's **Player Scores** screen. Close the bot tab to leave the game, then stop the launcher with Ctrl+C.
 
-Choose `lily`, `red`, `lilivane`, `biddy`, `t800`, or `crownbraid` for the six identities from the JHS recording. The room launcher also offers `boba`, `jan`, and `yun`. For an unmodified host, these identities use stock appearances. For example, `--seat red` appears as `Bot_Red` with the stock Mandalorian model. The bot joins the selected room as a player, using the rank advertised by the host. Add `--sabers-only` to restrict its weapon choices. For a room using a custom map, supply its matching installed episode or add `--episode-gob "/path/to/episode.gob"`. The launcher checks the GOB name and the advertised JKL. The browser uses this project's WebAssembly controller. The pickup-versus-fight weights and the mapped JHS entrance described in the native arena studies run in the native client.
+Choose `lily`, `red`, `lilivane`, `biddy`, `t800`, or `crownbraid` for the six identities from the JHS recording. The room launcher also offers `boba`, `jan`, and `yun`, and the Mysteries of the Sith specialists listed under [MotS rooms](#mysteries-of-the-sith-mots-rooms). For an unmodified host, these identities use stock appearances. For example, `--seat red` appears as `Bot_Red` with the stock Mandalorian model. The bot joins the selected room as a player, using the rank advertised by the host. Add `--sabers-only` to restrict its weapon choices. For a room using a custom map, supply its matching installed episode or add `--episode-gob "/path/to/episode.gob"`. The launcher checks the GOB name and the advertised JKL. The browser uses this project's WebAssembly controller. The pickup-versus-fight weights and the mapped JHS entrance described in the native arena studies run in the native client.
 
-This path supports open, full-game JKDF2 rooms on the Zone's WSRelay netcode 2. The room list explains exclusions such as a full session, password or required host mod. MotS, demo, and Imperial Network Protocol sessions use different game or connection paths. The player reads their own game assets locally. For testing on your own relay, append `--relay ws://127.0.0.1:PORT/relay` to both commands. [JediKnight.Zone game rooms](https://jediknight.zone/) Â· [Upstream lobby protocol and deployment](https://github.com/tristamus/jkdf2mp-bb-server/blob/main/cloudflare/README.md)
+This path supports open, full-game Jedi Knight and Mysteries of the Sith rooms on the Zone's WSRelay netcode 2. The room list explains exclusions such as a full session or a password. A room that runs a host mod is listed as unavailable until you supply the same mod; see [Mods and Saber Battle X rooms](#mods-and-saber-battle-x-rooms). Demo and Imperial Network Protocol sessions use different game or connection paths. The player reads their own game assets locally. For testing on your own relay, append `--relay ws://127.0.0.1:PORT/relay` to both commands. [JediKnight.Zone game rooms](https://jediknight.zone/) · [Upstream lobby protocol and deployment](https://github.com/tristamus/jkdf2mp-bb-server/blob/main/cloudflare/README.md)
 
-We checked public room discovery against JediKnight.Zone. We tested joining and moving on a local copy of its relay with the unmodified deployed browser client hosting Nar Shaddaa Loading Terminal. The host and bot appeared together on the stock scoreboard. The public lobby had no advertised games at the time of the discovery check. [Hostâ€™s Player Scores screen](../docs/images/jkweb-stock-host-scoreboard.png) Â· [Match evidence](../qa/adjoin-arena-jkzone-join.json)
+We checked public room discovery against JediKnight.Zone. We tested joining and moving on a local copy of its relay with the unmodified deployed browser client hosting Nar Shaddaa Loading Terminal. The host and bot appeared together on the stock scoreboard. The public lobby had no advertised games at the time of the discovery check. [Host’s Player Scores screen](../docs/images/jkweb-stock-host-scoreboard.png) · [Match evidence](../qa/adjoin-arena-jkzone-join.json)
 
 ## Host a headless game
 
@@ -58,6 +58,37 @@ alternating Red (`1`) and Gold (`2`) across `[host_seat, *seats]` (`2v2`);
 override per seat with `--seat-teams lily=1,red=1,t800=2,yun=2`.
 `--mode ff-sabers` or `--mode nf-sabers` sets the bots' weapon rules.
 The separate `--model-gob` option supplies roster artwork.
+
+### Match length and map rotation
+
+`--seconds N` stops the launcher N wall-clock seconds after the join phase
+(default 600). `--game-seconds N` stops once every requested seat has advanced
+N seconds on its own game clock; use it with `--practice-rate`.
+`--join-timeout N` bounds the join phase (default 180 seconds).
+
+`--score-limit N` sets the stock score limit for each map, from 1 to 999. The
+default, 0, sets no limit. With `--cycle-maps`, reaching a limit advances the
+room to the next map in the episode. Without it the match ends after one map.
+`web_bots.serve` accepts both options.
+
+`--max-players N` sets the room size from 2 to 16 (default 12). Without
+`--relay`, the launcher uses the public JediKnight.Zone relay, and hosting
+there requires `--public-room`: the room is then listed in the lobby and
+counted on its leaderboard. Name a loopback relay for private matches.
+`--practice-rate` is accepted only on a loopback relay.
+
+### Display and rendering
+
+| Option | Default | Effect |
+|---|---|---|
+| `--display headless\|xvfb` | `headless` | `xvfb` runs Chrome on a private Xvfb display, which must be installed. `--xvfb-display N` picks the display number. |
+| `--software-gl` / `--no-software-gl` | software | Software rendering needs no GPU. `--no-software-gl` uses the machine's GPU. |
+| `--joiner-no-render` / `--no-joiner-no-render` | on | Joining seats skip 3D drawing. The host seat always draws the full scene. Turn this off to watch or record a joining seat. |
+| `--width N`, `--height N` | 480, 300 | Page size for each seat. |
+| `--fps-cap N` | 0 (off) | Limits each page to N animation frames a second. |
+| `--raster-threads N` | 0 (Chrome's default) | Passes `--num-raster-threads` to Chrome. |
+| `--netlog` | off | Writes each engine network-log line to the seat's console log. |
+| `--exit-on-drop` / `--no-exit-on-drop` | on | Exits non-zero if Chrome disconnects or the host seat crashes or drops. |
 
 ### Watching a public game with custom skins
 
@@ -142,6 +173,74 @@ seats map to the closest MotS body (`lily` → Dark Mara, `t800` → Red1Eye,
 `yun` → Yun). Each seat gets `JK_BOT_PERSONALITY` and
 `Module.jkBotConfig.personality`. Ranked rooms always send `auto`.
 
+## Mods and Saber Battle X rooms
+
+`web_bots.headless host`, `web_bots.serve`, `web_bots.headless join` and
+`web_bots.join_room join` can mount a mod into every local seat. Give exactly
+one mod source.
+
+| Option | Mod source |
+|---|---|
+| `--mod-gobs A.gob B.gob ...` | Mod archives in priority order, highest first. They are combined by JKWeb's overlay rules, including its merging of `ui/jkstrings.uni`, `misc/models.dat` and `misc/sabers.dat`. |
+| `--mod-pack FILE` | One mod pack in the form JKWeb builds. |
+| `--mod-dir DIR` | An unpacked mod folder. |
+| `--model-gob FILE` | One cosmetic archive, as described under [Start the arena](#start-the-arena). |
+
+`--mod-name NAME` sets the name shown in the lobby, up to 63 ASCII characters.
+The launcher computes the fingerprint JKWeb computes for the same files and
+advertises it with the room. The mod itself comes from you; none is included
+in this repository.
+
+To join a room that runs a mod, mount the same mod. The launcher compares its
+fingerprint with the room's and refuses to join when they differ. `--allow-mod`
+only stops `list` and `join` from excluding modded rooms, and any mod source
+implies it. A room that requires the MotS Remastered pack is refused.
+
+This example hosts a two-seat Saber Battle X match on Nar Shaddaa Loading
+Terminal from the mod's own two GOBs.
+
+```sh
+python -m web_bots.headless host --relay ws://127.0.0.1:8080/relay \
+  --mod-gobs "/path/to/001-SBX Dual Sabers.gob" "/path/to/002-SBX-JK v31.gob" \
+  --mode ff-sabers --episode JK1MP --map m2.jkl --host-seat lily --seats t800 \
+  --sbx-styles lily=staff-maul,t800=dual-boc --saber-colors t800=blue \
+  --data "/path/to/installed/JK" --runtime "/path/to/private/runs" --chrome "/path/to/chrome"
+```
+
+### Saber Battle X
+
+The engine recognises Saber Battle X (SBX-JK v31, with or without SBX Dual
+Sabers) from the mounted mod and switches the bots to its rules: sabers only,
+SBX stances, and SBX moves and Force powers. `--sbx on` or `--sbx off`
+overrides the detection. The default is `auto`. The SBX behaviour runs only
+while SBX is active, so stock Jedi Knight and Mysteries of the Sith games are
+played as before.
+
+Each bot has a built-in SBX profile. `--sbx-style STYLE` overrides it for
+every seat, and `--sbx-styles lily=dual-reverse,t800=single-jerec` overrides
+it per seat.
+
+| Style | Saber and stance |
+|---|---|
+| `auto` | The bot's built-in profile. |
+| `single`, `single-classic`, `single-kyle`, `single-ninja`, `single-jerec`, `single-sariss` | The regular saber, in any stance or the named one. |
+| `long`, `long-classic`, `long-kyle`, `long-ninja`, `long-jerec`, `long-sariss` | The long saber, in any stance or the named one. |
+| `staff-maul` (also `staff`, `maul`), `staff-sariss` (also `sariss`) | The lightstaff in the Maul or Sariss stance. |
+| `lily-staff` | Bot_Lilitari's mix of the two staff stances. |
+| `dual-boc` (also `boc`), `dual-ja` (also `academy`, `jarkai`), `dual-reverse` (also `reverse`, `rg`) | Twin sabers from SBX Dual Sabers: Boc, Academy or reverse grip. |
+| `dual` | Twin sabers, rotating through the three twin stances. A pack without the Academy stance is detected and that stance is skipped. |
+
+An unrecognised style name falls back to `auto`.
+
+`--saber-colors seat=colour,...` chooses blade colours from `red`, `green`,
+`yellow`, `blue`, `orange`, `purple`, `dred`, `lblue`, `dpurple` and `silver`.
+`--red-sabers` lists the seats that carry a red blade without an override
+(default `lily`).
+
+The changes to SBX play in each candidate are in the
+[changelog](../CHANGELOG.md) and the
+[candidate records](../docs/CANDIDATES_V153_V168.md).
+
 ## Private four-bot arena
 
 This launcher runs the bot-enabled **current JKWeb browser engine**. Lily's browser hosts the game and the other three browser engines join through a private instance of the upstream relay. The match runs on stock JK1MP Canyon Oasis. The default is full Force with guns (`ff-guns`). The browser clients execute gameplay and ordinary multiplayer traffic. The external companion can observe or issue expiring strategy requests through a separate local API.
@@ -168,6 +267,14 @@ Choose a match format with `--mode`. Each of the four browsers receives the same
 | `nf-sabers` | 0 | No Force and saber-only weapon attacks |
 | `ctf` | 8 | Full Force, guns, and Red/Gold CTF teams (`JK1CTF` default) |
 | `nf-ctf` | 0 | No Force, guns, and Red/Gold CTF teams (`JK1CTF` default) |
+
+`personalities` and `ktfy` select the Mysteries of the Sith modes described
+under [MotS rooms](#mysteries-of-the-sith-mots-rooms). The arena also accepts
+`--game`, `--personalities`, `--seat-teams`, `--score-limit`, `--cycle-maps`
+and the mod and Saber Battle X options with the meanings given for the
+headless launcher. `--tactics-model FILE` mounts a `RED_TACTICS_V2` or `V3`
+weights file of at most 64 KB into every seat. `--port N` fixes the game
+origin's port; the default, 0, picks a free one.
 
 In full-Force sabers, the bot can still use stock offensive Force powers. The saber restriction governs weapon attacks. Stock game rules still determine what a player can pick up, damage, and how fast a player moves. All four formats disable the bot's fists-as-peace convention for this competitive arena. The launcher records the selected mode in `run.json` and reports it at `/status`.
 
@@ -320,11 +427,23 @@ replays from live browser observations.
 ## Build and relink
 
 The engine pin is `tristamus/OpenJKDF2` `web-mp` commit
-`6f6d376063954f86b8d01561aad03c26fec2e4ed` (netcode 2). Activate Emscripten
-**6.0.12**, then run `bash web_bots/build.sh`. The script checks out the exact
-pin, applies the [ordered source overlays](engine_patches.py) and compiles the engine using the upstream WASM toolchain.
-[BUILD.json](BUILD.json) records changed-source and artifact hashes. Original
-game assets are not included.
+`2bc6a33b09a26da2d73bfbe3bde3cb8bf7b5ea36` (netcode 2), the revision
+JediKnight.Zone was serving as kit 265 when the engines were synchronised for
+0.7.5. Releases up to 0.7.4 used `6f6d376063954f86b8d01561aad03c26fec2e4ed`.
+Activate Emscripten **6.0.12**, then run `bash web_bots/build.sh`. The script
+checks out the exact pin, applies the [ordered source overlays](engine_patches.py) and compiles the engine using the upstream WASM toolchain.
+[BUILD.json](BUILD.json) records changed-source and artifact hashes for that
+base build. Original game assets are not included.
+
+The engine packaged in `bin/bots-jkweb` is the current candidate, one step
+beyond the base build. `web_bots/candidate/build_unified_v168.py` checks
+`engine-relink.tar.gz` against `BUILD.json`, applies
+`candidate/unified-v168.patch`, recompiles the changed objects and relinks.
+Its receipt, [unified-v168-wasm.json](candidate/unified-v168-wasm.json),
+carries the hashes of the packaged `openjkdf2.js` and `openjkdf2.wasm`. The
+artifact hashes in `BUILD.json` are those of the base build and differ from
+the packaged files for that reason. Earlier candidates keep their own
+`build_unified_vNNN.py`, patch and receipt beside it.
 
 `engine-relink.tar.gz` contains the application object files, exact link arguments
 and libsmacker source/license. Packaging recompiles libsmacker and verifies both

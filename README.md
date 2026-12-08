@@ -12,6 +12,21 @@ Both players showed physical play in all 68 tested combinations of the nine stoc
 
 The source and the three original PR branches are available on [GitHub](https://github.com/CodaLilitari/adjoin-arena) and [GitLab](https://gitlab.com/codalilitari/adjoin-arena).
 
+## Current release
+
+Adjoin Arena 0.7.5 packages **Candidate v168** of the bots as two builds of one controller: the native Linux client `bin/bots-linux-x86_64/jk-bot-competitive` and the JKWeb engine in `bin/bots-jkweb`. The native server and bot clients are built from upstream OpenJKDF2 at `b724b7f5`. The JKWeb engine is built from Tristamus's `web-mp` branch at `2bc6a33b`, the revision JediKnight.Zone was serving as kit 265 when the engines were synchronised. [Changes by release](CHANGELOG.md) · [Candidates v153 to v168](docs/CANDIDATES_V153_V168.md) · [Guide to the documentation](docs/README.md)
+
+| Added since 0.6.1 | First release | Guide |
+| --- | --- | --- |
+| Mysteries of the Sith rooms: the four Personalities classes, Kill the Fool with the Ysalamiri, MotS weapons and Force powers | 0.7.0 | [JKWeb rooms](web_bots/README.md#mysteries-of-the-sith-mots-rooms) · [native launcher](bots/README.md#standalone-launcher) |
+| Stock and custom Capture the Flag in JKWeb rooms, with Red and Gold seat teams | 0.7.0 | [Host a headless game](web_bots/README.md#host-a-headless-game) |
+| Score limits and map rotation for hosted rooms | 0.7.0 | [Match length and map rotation](web_bots/README.md#match-length-and-map-rotation) |
+| Saber Battle X rooms (SBX-JK v31 with SBX Dual Sabers): stances, saber colours and SBX movement | 0.7.4, extended in 0.7.5 | [Mods and Saber Battle X rooms](web_bots/README.md#mods-and-saber-battle-x-rooms) |
+| Hosting and joining rooms that run one mod or several | 0.7.4 | [Mods and Saber Battle X rooms](web_bots/README.md#mods-and-saber-battle-x-rooms) |
+| Engines rebased onto current upstream JKWeb and OpenJKDF2 | 0.7.5 | [JKWeb build](web_bots/README.md#build-and-relink) · [native build](native/README.md) |
+
+The sections below record the experiments and the inherited server documentation in the order they were written. Each result belongs to the build it names.
+
 ## Competitive bots in this integration branch
 
 The native and JKWeb bots keep moving through close saber swings when the floor permits, and aim at the target's collision geometry and relative vertical motion. The live comparison covers full-Force sabers, no-Force sabers, no-Force guns, and stock CTF. Two independent browser builds produced identical JS, WASM and relink packages. [JKWeb matches](qa/jkweb-competitive-rebuild.json) The mobile rank-eight Light build remains available. [Native trials](docs/COMPETITIVE_NATIVE_TRIALS.md) · [Saber tests](qa/saber-tracking.md)
@@ -152,7 +167,7 @@ A dedicated JKDF2 / Mysteries of the Sith host with a small browser control pane
 - Python administration: start/stop, saved settings, stock/custom episode catalog, map selection, limits, log output, file preflight and isolated run directories.
 - Persistent admin credentials for ordinary player chat commands, with explicit key issuance/revocation, an offline proof helper, and server-executed kick/next-level actions. See [Chat administration](docs/CHAT_ADMIN.md).
 - GitLab release checks on startup and every six hours, verified package installation, optional automatic installation between sessions, and rollback recovery.
-- A compiled Linux x86-64 dedicated engine, built from the pinned OpenJKDF2-MotS-Fixes source with server-side transport changes.
+- A compiled Linux x86-64 dedicated engine, built from pinned upstream OpenJKDF2 (`b724b7f5`) with server-side transport changes. Releases up to 0.7.4 built it from the OpenJKDF2-MotS-Fixes fork.
 - A compiled Windows 32-bit DirectPlay bridge and its C source. On Linux it runs through Wine with a compatible original DirectPlay runtime.
 - A Python WebSocket/WebRTC gateway with custom episode and active-mod downloads, plus a hash-verifying fetcher for the unchanged published browser client.
 - Source patches, build instructions, tests, and qualification receipts.
@@ -221,7 +236,7 @@ If you have JK Cross Server installed, extract Adjoin Arena into a fresh folder 
 
 ## Host spectator view
 
-Open **Spectator view** in the existing control panel to follow a joined player or fly an invisible camera through walls and floors. It does not take a player slot, interact with the game, or change client checksums. Closing the view keeps the match running. The Linux implementation provides a 640 Ãƒâ€” 360 view at up to five frames per second; see [controls, setup and compatibility limits](docs/SPECTATOR.md).
+Open **Spectator view** in the existing control panel to follow a joined player or fly an invisible camera through walls and floors. It does not take a player slot, interact with the game, or change client checksums. Closing the view keeps the match running. The Linux implementation provides a 640 × 360 view at up to five frames per second; see [controls, setup and compatibility limits](docs/SPECTATOR.md).
 
 **Image view** remains the default. The optional **Experimental geometry (WebGL 2)** view draws the observer's validated triangle stream in the browser. It shares the same camera and player roster. This first geometry profile uses vertex colours, with no textures and approximate transparency/effects; the server still prepares and renders the native scene. See [browser geometry setup and qualification](docs/BROWSER_SPECTATOR.md).
 
@@ -230,10 +245,13 @@ Open **Spectator view** in the existing control panel to follow a joined player 
 ## Current JKWeb bot arena
 
 The experimental [browser bot arena](web_bots/README.md) uses the current
-JKWeb engine and its netcode-2 relay. Four ordinary browser players can run
-FF Guns, FF Sabers, NF Guns, or NF Sabers on stock Canyon Oasis. One browser
-hosts; the other three join it. This path runs independently of the older
-Cross Server browser adapter.
+JKWeb engine and its netcode-2 relay. One browser hosts and the others join
+it. The four-seat private arena and the headless launcher run full-Force and
+no-Force games with guns or sabers, Capture the Flag, and the Mysteries of
+the Sith modes. The headless launcher also selects the episode and map, hosts
+rooms of up to 16 players, and mounts mods, including Saber Battle X. A bot
+can also join a room that someone else hosts. This path runs independently of
+the older Cross Server browser adapter.
 
 The bots can use privileged game-state and sound observations while submitting
 normal movement, weapon, and Force inputs. The [companion bridge](docs/COMPANION.md)
@@ -246,13 +264,14 @@ The [development tools](scripts/bot_development/README.md) preserve the recordin
 trace analysis, source verification and native observation helpers used during
 the bot refinements. The custom JKWeb JavaScript/WebAssembly runtime, complete
 engine patch and reproducible build inputs are included in this branch.
-See the [continuation checkpoint](docs/BOTS_CONTINUATION.md) for the latest trial
-and remaining navigation work.
+The [continuation checkpoint](docs/BOTS_CONTINUATION.md) records that work as
+it stood in November 2026. Later changes are in the [changelog](CHANGELOG.md)
+and the [candidate records](docs/README.md#candidate-records).
 
 ## Optional native player bots
 
 The Linux server panel can start one to four ordinary player bots, chosen from
-eight stock multiplayer identities with occasional original character chat.
+nine multiplayer identities with occasional original character chat.
 Each bot runs a separate native client and uses the stock movement, weapons,
 inventory, Force powers, damage, scoring and respawn rules. Retail, OpenJKDF2
 and JKWeb human clients keep their existing executables and connection routes.
@@ -260,9 +279,12 @@ and JKWeb human clients keep their existing executables and connection routes.
 The panel's **Sabers only**, **Fists = peace**, and **Use Force powers** checkboxes
 can be applied during a match without restarting it. Bots seek useful pickups,
 choose weapons according to ammunition and range, and pursue stock CTF
-objectives. Supported content is stock **JK1MP and JK1CTF, ranks 0Ã¢â‚¬â€œ8**; the
-implementation remains experimental. MotS bots, passwords and mods are outside
-this version's scope.
+objectives. From the panel, supported content is stock **JK1MP and JK1CTF, ranks 0–8**,
+or a custom episode installed in the game data; the implementation remains
+experimental. The standalone launcher also joins Mysteries of the Sith
+servers. Native sessions with a password or a mod are outside the native
+launcher's scope. Modded rooms, including Saber Battle X, run through the
+[JKWeb launchers](web_bots/README.md#mods-and-saber-battle-x-rooms).
 
 The server also preserves all authored spawn points independently of the
 configured player limit. This is required by stock CTF's lobby and team spawn
