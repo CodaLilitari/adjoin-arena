@@ -1502,7 +1502,7 @@
     },
     "native/tests/stock_water_replay/evaluate_motor.py": {
       "mode": 420,
-      "sha256": "59d475b45b455b087c176827761dcacddff7199e2ad8feb113de775b4c8c2789"
+      "sha256": "172d87303a81b081e896ac8bb41f79674382d0b3133ba110495c5e5fc3f00a24"
     },
     "native/tests/stock_water_replay/geometry.py": {
       "mode": 420,
@@ -3094,7 +3094,7 @@
     },
     "scripts/bot_development/analysis/README.md": {
       "mode": 420,
-      "sha256": "3439e38b84c248660c8007806c22c72566606116b6a6efc11d9d3594f07f5d50"
+      "sha256": "146016232d76566f2684e87682aef14bdb99ef5ead6834ea04c65ae447f91b26"
     },
     "scripts/bot_development/analysis/analyze_approach_windows.py": {
       "mode": 420,
@@ -3614,7 +3614,7 @@
     },
     "tests/test_lily_independent_motor.py": {
       "mode": 420,
-      "sha256": "85a2c2f208b4a8ade9b17d7ed1b415a73ac6819f04153692ad9ee6f781392a94"
+      "sha256": "241ae6f124d66bc638dcfadacc342addd68a3b8500e16f4a65ad200de0dbde49"
     },
     "tests/test_lily_memory.py": {
       "mode": 420,
