@@ -263,7 +263,7 @@ def check_source_invariants(src_root: Path) -> None:
     assert "splashHopUntil" in bot_c_txt and "kiteCharging" in bot_c_txt and "0.85f" in bot_c_txt, (
         "jkBot.c missing v161 splashHopUntil / gun-vs-gun kite / Force-Speed ramp skim invariants"
     )
-    assert "maxSafeDrop=activeTrick ? 2.65f : 1.75f" in cbt_txt and "0.22f,0,0.38f" in cbt_txt, (
+    assert "maxSafeDrop=activeTrick ? 2.65f : 1.75f" in cbt_txt and ("0.22f,0,0.38f" in cbt_txt or "0.22f,0,maxDrop" in cbt_txt), (
         "jkBotCombat.inc missing v161 apex Bot_AirRecoilSafe (2.65u) or 0.22u cliff-clamp fallback"
     )
     assert "if (!onSurf) bot.keys[INPUT_FUNC_JUMP]=1;" in move_txt and "haveSwim" in move_txt, (
@@ -1294,20 +1294,35 @@ static void TestMotsWeaponsAndOrdnance(void)
     assert(Bot_MotsTargetFrozen(&enemy) == 1);
     memset(&things[2], 0, sizeof(things[2]));
 
-    /* 2c. Scout Scope Rifle (133): top priority at range/elevation, NEVER presses FIRE2! */
+    /* 2c. Scout Scope Rifle (133): top priority at range (without overriding Conc at 3.2u),
+           NEVER presses FIRE2, and honors v169 settle delay + shot cooldown! */
     self.playerInfo->personality = JKBM_PERS_SCOUT;
     self.actorParams.pPlayer->curWeaponID = JKBM_STRIFLE;
-    enemy.position = (rdVector3){{0, 3.2f, 0}};
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    enemy.position = (rdVector3){{0, 5.2f, 0}};
     bot.nextSelect = 0.0f;
     mots.wantWeapon = 0;
     memset(bot.keys, 0, sizeof(bot.keys));
-    Bot_MotsSelectWeapon(&self, 3.2f);
+    Bot_MotsSelectWeapon(&self, 5.2f);
     assert(mots.wantWeapon == JKBM_SCOPE);
     self.actorParams.pPlayer->curWeaponID = JKBM_SCOPE;
+    bot.now = 10.0f;
+    mots.scopeTargetSlot = -1;
+    mots.scopeAcquireAt = 0.0f;
+    mots.scopeCooldownUntil = 0.0f;
     memset(bot.keys, 0, sizeof(bot.keys));
     dummy.aim = enemy.position;
-    assert(Bot_MotsFireWeapon(&self, &enemy, JKBM_SCOPE, &dummy, 1.0f, 3.2f) == 1);
+    /* Frame 0: acquires target settle window instead of instant flick-aimbot */
+    assert(Bot_MotsFireWeapon(&self, &enemy, JKBM_SCOPE, &dummy, 1.0f, 5.2f) == 1);
+    assert(bot.keys[INPUT_FUNC_FIRE1] == 0 && bot.keys[INPUT_FUNC_FIRE2] == 0);
+    assert(mots.scopeAcquireAt >= bot.now + 0.55f);
+    /* After settle window elapses: fires FIRE1 (never FIRE2) and enters cooldown */
+    bot.now = mots.scopeAcquireAt + 0.02f;
+    mots.scopeLastLosAt = bot.now - 0.05f;
+    memset(bot.keys, 0, sizeof(bot.keys));
+    assert(Bot_MotsFireWeapon(&self, &enemy, JKBM_SCOPE, &dummy, 1.0f, 5.2f) == 1);
     assert(bot.keys[INPUT_FUNC_FIRE1] == 1 && bot.keys[INPUT_FUNC_FIRE2] == 0);
+    assert(mots.scopeCooldownUntil >= bot.now + 1.49f);
 
     /* 2d. Concussion Rifle (129): mode 1 hitscan +concblast2 inside <1.15 JKU, splash at range */
     enemy.position = (rdVector3){{0, 0.85f, 0}};
@@ -2852,6 +2867,41 @@ static void TestV161ExplosiveKiteSpeedAndStallFixes(void)
     puts("PASS [14f/14] Candidate v164 Grip restoration, Saber alt-fire (FIRE2), & Super Shield / Full Shield priority");
 }}
 
+static void TestV170MotsMagsealAndScoutSettle(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4];
+    SithThing self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 1;
+    /* Carbonite-frozen targets carry SITH_TF_MAGSEALED (0x4): blasters/bolts ricochet,
+       while melee, explosives, rail, conc, flash, and carbonite punch through. */
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_BRYAR) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_BLASTECH) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_STRIFLE) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_SCOPE) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_CROSSBOW) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_REPEATER) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_EWEB) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_FISTS) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_SABER) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_CARBONITE) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_RAIL) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_CONC) == 0);
+    /* Scout Trooper sniper settling window checks */
+    self.actorParams.pPlayer->curWeaponID = JKBM_SCOPE;
+    bot.now = 10.0f;
+    mots.scopeCooldownUntil = 9.0f;
+    mots.scopeAcquireAt = 10.10f;
+    assert(Bot_MotsScopeSettling(&self, &enemy, 1.0f) == 0);  /* too close */
+    assert(Bot_MotsScopeSettling(&self, &enemy, 2.5f) == 1);  /* inside settle window */
+    enemy.actorParams.flags |= SITH_AF_CONTROLSDISABLED;
+    assert(Bot_MotsScopeSettling(&self, &enemy, 2.5f) == 0);  /* frozen target exempt */
+    enemy.actorParams.flags &= ~SITH_AF_CONTROLSDISABLED;
+    bot.now = 8.5f;
+    assert(Bot_MotsScopeSettling(&self, &enemy, 2.5f) == 0);  /* on cooldown */
+    puts("PASS [15/15] Candidate v170 MotS carbonite magseal & Scout Trooper settle checks");
+}}
+
 int main(void)
 {{
     TestWeaponSelectAndTables();
@@ -2868,7 +2918,8 @@ int main(void)
     TestV159CustomCtfChutesAndModes();
     TestV160NarrowPortalAndChicaneNavigation();
     TestV161ExplosiveKiteSpeedAndStallFixes();
-    puts("ALL v156..v161 MOTS, CTF & JK1 UNIT TESTS PASSED!");
+    TestV170MotsMagsealAndScoutSettle();
+    puts("ALL v156..v170 MOTS, CTF & JK1 UNIT TESTS PASSED!");
     return 0;
 }}
 """

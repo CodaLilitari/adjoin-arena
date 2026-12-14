@@ -1,6 +1,17 @@
 # Changes
 
-## Unreleased — Documentation refresh for 0.7.5
+## Unreleased
+
+### Candidate v170 — MotS Ledge/Carbonite/Scout Fixes (v169) & BGJ No-Force Cliff/Ship Navigation
+
+- Promote **Candidate v170** (combining the live-verified **v169** MotS fixes and **v170** BGJ NF navigation fixes on top of Candidate v168) across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, `web_bots/candidate/unified-v170.patch`, `build_unified_v170.py`, `unified-v170-wasm.json`; Emscripten `6.0.12` on `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v168) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, `native/candidate/bot-competitive-v170.patch`, `native/competitive-relink-linux-x86_64.tar.gz`, `native/v170-stock-build.json`; Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`, `0` AI warnings, 5/5 untouched objects bit-identical to v168).
+- **MotS Ledge Recovery, Carbonite Magseal Awareness & Scout Sniper Tuning (v169, `src/AI/jkBot.c`, `jkBotMots.inc`, `jkBotNavigation.inc`)**:
+  - Prevents MotS bots from hanging on ledges (`jkBotNavigation.inc` / `jkBotMots.inc`), detects blaster-deflecting magseals on carbonite-frozen targets (`Bot_MotsIsMagsealDeflectedWeapon`) so bots close in with saber/fists/carbonite instead of firing deflected bolts, and adds human-like target acquisition settle + shot cadence/jitter to Scout Trooper sniping (`Bot_MotsScopeSettling`).
+- **BGJ No-Force Cliff Strafe-Run Jumps & Ship Deck Navigation (v170, `src/AI/jkBot.c`, `jkBotCombat.inc`, `jkBotNavigate.inc`, `jkBotNavigation.inc`, `jkBotRunJump.inc`)**:
+  - **NF Strafe-Run Cliff & Ship Jumps**: accepts smooth continuous downhill cliff/ship runways in `RunJump_Runway`, shifts NF takeoff points forward up to `0.05u` from the physical cliff lip (`plan->hasLaunch` / `plan->launch`), relaxes sloped/narrow non-lethal cliff landing & post-landing coast checks in `RunJump_Sweep` (preserving strict lethal-pit/water rejection), and ranks unreachable cliff nodes by `24.0 - horizontal` so closest lip targets are prioritized.
+  - **Ship Deck Drop Confidence & Cliff Rim Unstuck**: updates `Bot_GuardGround` lateral edge checks and `Bot_ClampCombatMoveAgainstCliff` to respect planned drops (2 hops ahead), zero-damage dry step-downs (`<= 1.05u`), and HP-gated saber combat drops (`1.55–2.12u`), hands off cross-canyon/elevated melee stare-downs to `Bot_Navigate` inside `Bot_Combat`, throttles sprint instead of full-reversing short of dry lip waypoints, raises JK1 dry drop cap to `1.95u` (`1.25u` horizontal drop arc), and lowers the low-ceiling cutoff (`0.27u -> 0.215u`) so `m_boss17.jkl` `Sec 27` connects cleanly.
+
+### Documentation refresh for 0.7.5
 
 - Add a [guide to the documentation](docs/README.md) that lists every document, what it describes and when it was last revised, and a [record of Candidates v153 to v168](docs/CANDIDATES_V153_V168.md) compiled from the commit history. Nothing in that record was re-run.
 - Document what the code already does: mods and Saber Battle X rooms, match length and map rotation, display options and the candidate build in the [JKWeb bot guide](web_bots/README.md); the nine-profile roster, the MotS specialists, the launcher options and the shipped tactics in the [native bot guide](bots/README.md); where the bots run in the [architecture](docs/ARCHITECTURE.md); and the legacy gateway's netcode check in `web_gateway/README.md`.
