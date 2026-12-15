@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "057a7d4d2162a8c2b8633c45c00ca7b9b97ce9ea546b93af8c7dff9e548eaafb"
+      "sha256": "3c3468f4f80c5a2a924c3c91c270df73bfb46d1b9dc21edd88809f86e0e78416"
     },
     "LICENSE": {
       "mode": 420,
@@ -119,6 +119,10 @@
     "bots/jhs_roof.py": {
       "mode": 420,
       "sha256": "5680b5986271e99bf6993e5301782f82e3a7abdb119df7df6ad9aeeeededdaef"
+    },
+    "bots/jkzone.py": {
+      "mode": 493,
+      "sha256": "8e44dc2ad708e63140a0b7f27e8b509e60e3ac358446bd6a7228f41e7d5b26a4"
     },
     "bots/lilivane_policy.py": {
       "mode": 420,
@@ -1048,6 +1052,10 @@
       "mode": 420,
       "sha256": "6f26615a8f73264435ff25564ff6c483a9a7d3a022973c9c878bc070f9801c00"
     },
+    "native/candidate/bot-jkzone-mots-fixes-v170.patch": {
+      "mode": 420,
+      "sha256": "b73c583f9c8001c18839a956b0382f072eb26c2d41f88fd438d3e34374e5ab9c"
+    },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
       "sha256": "e223093b1aa58fd6667af1eb486f25edd0167ae9bc4d1c23246828e5b1db93cb"
@@ -1211,6 +1219,10 @@
     "native/custom-episode.patch": {
       "mode": 420,
       "sha256": "6da4947bfd0f0d593b9a24ef65c434ef93f6aff720bc9092155602f331b3c4d1"
+    },
+    "native/jkzone-mots-fixes-v170-build.json": {
+      "mode": 420,
+      "sha256": "5a4ec9ad34da1e551395e39a9f64ee8fba5267dd787aaf875d4d72c5eee56b95"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -3448,6 +3460,10 @@
       "mode": 420,
       "sha256": "0c18ab414cd9ffea698f66414940e758a62db8cfefbaa4406994943bf240a511"
     },
+    "tests/jkzone_mock_lobby.py": {
+      "mode": 493,
+      "sha256": "5cc589f1ce4edbc54a5350aba1c00d08eb7f1a2a1bec2354e340d5da25a2c4f1"
+    },
     "tests/spectator_fixture.js": {
       "mode": 420,
       "sha256": "3fff1142b424e1f394d824448525579526fec555c2dcaa46066f3a49820db112"
@@ -3707,6 +3723,10 @@
     "tests/test_native_duel.py": {
       "mode": 420,
       "sha256": "c28d0a5ae84d1c01ad9b6d199eea0a9a4f397360fdad6cd773b85df0cf97fc7e"
+    },
+    "tests/test_native_jkzone_launcher.py": {
+      "mode": 420,
+      "sha256": "9a893c7561fc3b95f0b4e84b484a1048c729e8c964e631e36893352f2fdf8ebe"
     },
     "tests/test_native_mode_transfer.py": {
       "mode": 420,

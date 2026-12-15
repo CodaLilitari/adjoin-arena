@@ -1,0 +1,34 @@
+{
+  "candidate": "v170-jkzone-mots-fixes",
+  "repository": "https://github.com/CodaLilitari/OpenJKDF2-MotS-Fixes",
+  "base_branch": "feat/jkzone-demo-playlist-watch",
+  "base_commit": "3f67f7e5753693e5487dfc122fe9f8328250dda2",
+  "upstream_fork_head": "3fd058d4a78e9a98a0b59bc1f1f4bc0183c3978d",
+  "bot_branch_commit": "487139f1f87cbc360939ccf5e3088a5403fa31d2",
+  "patch": "native/candidate/bot-jkzone-mots-fixes-v170.patch",
+  "patch_sha256": "b73c583f9c8001c18839a956b0382f072eb26c2d41f88fd438d3e34374e5ab9c",
+  "ai_drift_bytes_vs_v170": 0,
+  "ai_compiler_warnings": 0,
+  "jkzone_compiler_warnings": 0,
+  "unit_tests": {
+    "jkzone_hitcheck_test": "437/437 passed",
+    "jkzone_playout_test": "80/80 passed",
+    "jkzone_feed_test": "129/129 passed",
+    "jkzone_demo_playlist_test": "69/69 passed",
+    "run_v156_unit_tests": "15/15 passed",
+    "run_sbx_unit_tests": "passed",
+    "run_force_jump_ceiling_tests": "passed"
+  },
+  "benchmark_4_bots_jk1mp_m4_ff_guns": {
+    "native_headless_rss_mean_mib": 1100.0,
+    "native_headless_rss_peak_mib": 1107.1,
+    "native_headless_cpu_mean_pct": 230.4,
+    "native_headless_cpu_peak_pct": 271.9,
+    "native_headless_processes": 4,
+    "jkweb_chromium_rss_mean_mib": 3609.0,
+    "jkweb_chromium_rss_peak_mib": 3661.7,
+    "jkweb_chromium_cpu_mean_pct": 1191.7,
+    "jkweb_chromium_cpu_peak_pct": 1435.6,
+    "jkweb_chromium_processes": 20
+  }
+}

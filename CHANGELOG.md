@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Native `-headless` `OpenJKDF2-MotS-Fixes` JKZone Bot Stack (Candidate v170)
+
+- Add [bots/jkzone.py](bots/jkzone.py), a native zero-X11 `-headless` JKZone bot launcher for `CodaLilitari/OpenJKDF2-MotS-Fixes` (`feat/jkzone-demo-playlist-watch` `3f67f7e5`) supporting `host` and `join` across all JK1, MotS (`-motsCompat`), Free Demo Room (`--demo` / `jk1mpdem.gob`), SBX / custom `-path` mods, cross-episode Netcode 2 playlists (`--playlist`, `--cycle-maps`), Hit What You See / Classic hit rules, `libdatachannel` direct WebRTC links, and direct local-disk `navigation_memory.py` with zero Chromium/Xvfb/GPU overhead.
+- Add reproducible fork bot patch `native/candidate/bot-jkzone-mots-fixes-v170.patch` (0-byte AI drift vs. Candidate v170, true zero-X11 `-headless`, JKZone auto-host/auto-join hooks, and headless tally bypass) + build/benchmark receipt `native/jkzone-mots-fixes-v170-build.json` (**3.3× less RAM** `1,100 MiB` vs. `3,609 MiB` and **5.2× less CPU** `230.4%` vs. `1,191.7%` across 4 live bots on `JK1MP:m4.jkl`).
+- Add local JKZone mock lobby + `JKF1` Spectator Watch Feed + verified Demo GOB HTTP server (`tests/jkzone_mock_lobby.py`) and unit tests (`tests/test_native_jkzone_launcher.py`).
+
 ### Candidate v170 — MotS Ledge/Carbonite/Scout Fixes (v169) & BGJ No-Force Cliff/Ship Navigation
 
 - Promote **Candidate v170** (combining the live-verified **v169** MotS fixes and **v170** BGJ NF navigation fixes on top of Candidate v168) across JKWeb WASM (`bin/bots-jkweb/openjkdf2.{js,wasm}`, `web_bots/candidate/unified-v170.patch`, `build_unified_v170.py`, `unified-v170-wasm.json`; Emscripten `6.0.12` on `2bc6a33b` kit 265 with 4/4 untouched objects bit-identical to v168) and Native Linux x86_64 (`bin/bots-linux-x86_64/jk-bot-competitive`, `native/candidate/bot-competitive-v170.patch`, `native/competitive-relink-linux-x86_64.tar.gz`, `native/v170-stock-build.json`; Ubuntu 24.04 `GLIBC_2.38` / `GLIBCXX_3.4.32` / `$ORIGIN` on `b724b7f5`, `0` AI warnings, 5/5 untouched objects bit-identical to v168).

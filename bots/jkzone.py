@@ -83,7 +83,24 @@ from web_bots.serve import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ENGINE = Path("/root/.gemini/antigravity/scratch/openjkdf2-mots-fixes-bots-build/openjkdf2")
+
+
+def _default_engine_path() -> Path:
+    for env_key in ("OPENJKDF2_ENGINE", "ADJOIN_JKZONE_ENGINE"):
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            return Path(val)
+    for candidate in (
+        ROOT / "bin/bots-linux-x86_64/jk-bot-jkzone",
+        ROOT / "bin/bots-linux-x86_64/openjkdf2",
+        ROOT.parent / "openjkdf2-mots-fixes-bots-build/openjkdf2",
+    ):
+        if candidate.is_file():
+            return candidate
+    return ROOT / "bin/bots-linux-x86_64/jk-bot-jkzone"
+
+
+DEFAULT_ENGINE = _default_engine_path()
 MAX_BOTS = 16
 MOD_REL_PATH = "jkmods/set"
 
@@ -1320,7 +1337,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for cmd_p in (host_p, join_p):
         cmd_p.add_argument("--relay", default=ZONE_RELAY, help="JKZone WebSocket relay URL.")
-        cmd_p.add_argument("--engine", type=Path, default=Path(os.environ.get("OPENJKDF2_ENGINE") or DEFAULT_ENGINE),
+        cmd_p.add_argument("--engine", type=Path, default=_default_engine_path(),
                            help="Path to native OpenJKDF2-MotS-Fixes executable.")
         cmd_p.add_argument("--data", type=Path, required=True, help="Game data root (retail JK1, demo-data, or MotS).")
         cmd_p.add_argument("--runtime", type=Path, default=ROOT / "runtime/jkzone-bots",
