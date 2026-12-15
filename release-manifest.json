@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "3c3468f4f80c5a2a924c3c91c270df73bfb46d1b9dc21edd88809f86e0e78416"
+      "sha256": "7e14608186139f2f30ec08be6fea308968bde9ff8b95e7e6474d8569aa411cc5"
     },
     "LICENSE": {
       "mode": 420,
@@ -54,7 +54,7 @@
     },
     "bin/bots-jkweb/openjkdf2.wasm": {
       "mode": 420,
-      "sha256": "f2fbd82e8ca9bfb1484b1ae1a99a1c3ee762a7703c57d73185e31c73ae6a4b80"
+      "sha256": "4c5aaf533631e72aaf8c3583df8281313c15f50140d84b6fd66e77b66817fbcc"
     },
     "bin/bots-linux-x86_64/jk-bot-client": {
       "mode": 493,
@@ -62,7 +62,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-competitive": {
       "mode": 493,
-      "sha256": "9a9874eb61fa78207f6beaaca23528c691a8264435af10d98744e0e2f189d0e7"
+      "sha256": "4fe01dc2d48cd57090cdc8429c97f621326c1d4a3ce26b2907c79f8b437e23e4"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -1050,11 +1050,11 @@
     },
     "native/candidate/bot-competitive-v170.patch": {
       "mode": 420,
-      "sha256": "6f26615a8f73264435ff25564ff6c483a9a7d3a022973c9c878bc070f9801c00"
+      "sha256": "c8f5d2af7b6052258f7960a98cd8b1d833aa74ff43ad4cf388f31c2aaa5cb7c7"
     },
     "native/candidate/bot-jkzone-mots-fixes-v170.patch": {
       "mode": 420,
-      "sha256": "b73c583f9c8001c18839a956b0382f072eb26c2d41f88fd438d3e34374e5ab9c"
+      "sha256": "426e119aa3b5eed2b1fc3720ff5f1b08df65e9672794d24d9d619d8a931bd911"
     },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
@@ -1206,7 +1206,7 @@
     },
     "native/competitive-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "fe0271e8c9d66d372915ab97c040352af1b88b73a89175c8eea6fadf87975579"
+      "sha256": "a654723a989df6af0a001c5f5958b36c18056c6e014f9669dc3cb29fd43d2629"
     },
     "native/competitive-stock-build.json": {
       "mode": 420,
@@ -1222,7 +1222,7 @@
     },
     "native/jkzone-mots-fixes-v170-build.json": {
       "mode": 420,
-      "sha256": "5a4ec9ad34da1e551395e39a9f64ee8fba5267dd787aaf875d4d72c5eee56b95"
+      "sha256": "b8ea2e06269e6b3f0b5a27ae3ed056612a1d77130db3a3501f1d6f5df69d7c8b"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -1462,7 +1462,7 @@
     },
     "native/tests/run_v156_unit_tests.py": {
       "mode": 493,
-      "sha256": "eb890843d737594bcb0a02e3fe34d2cd4def28c7a18a25610243c1f48b94aeb8"
+      "sha256": "4b585815efac73542d8f601df746a33552d150800d2bd85d695c36158d0a9412"
     },
     "native/tests/saber-match-poses.patch": {
       "mode": 420,
@@ -1762,7 +1762,7 @@
     },
     "native/v170-stock-build.json": {
       "mode": 420,
-      "sha256": "c050196d47b9726b68d48ceba4f0f1f433249f025b226ca6de71a401b9eb80e8"
+      "sha256": "f9a50a73e0598208c525515d26d2f4d0f19b4a34caf4649237b7a4d0270d6773"
     },
     "packaging/Dockerfile": {
       "mode": 420,
@@ -4014,7 +4014,7 @@
     },
     "web_bots/candidate/build_unified_v170.py": {
       "mode": 420,
-      "sha256": "7302b4cf9b92aea59183723b82eed0f70670f6332be30dcf6265579ee9e1b224"
+      "sha256": "dee34683c2bd069d18661c62ea1218136653369e06b2b834d933294e2e02226f"
     },
     "web_bots/candidate/c3-door-access.patch": {
       "mode": 420,
@@ -4214,11 +4214,11 @@
     },
     "web_bots/candidate/unified-v170-wasm.json": {
       "mode": 420,
-      "sha256": "cd75074bf5211ae121404f79e86dccc85d3faf99c3c4a4fd3c4953dfe5bd122b"
+      "sha256": "61fb231a9bec69c31b57f36906119c2046aae55e98dfa8e9b72b01c94de00a2f"
     },
     "web_bots/candidate/unified-v170.patch": {
       "mode": 420,
-      "sha256": "888563a7d14ef26c272cdf9748ab226c00288e67a2ee1124c40858909cf1b7b2"
+      "sha256": "21cc8e107767de2fe29b3668d1678aec68ecde9bd4044595e00fffad5028f1a9"
     },
     "web_bots/client.js": {
       "mode": 420,

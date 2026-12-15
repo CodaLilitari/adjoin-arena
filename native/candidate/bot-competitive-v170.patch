@@ -1,4 +1,4 @@
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBot.c b/src/AI/jkBot.c
+diff --git a/src/AI/jkBot.c b/src/AI/jkBot.c
 new file mode 100644
 index 0000000..ed849dc
 --- /dev/null
@@ -5006,7 +5006,7 @@ index 0000000..ed849dc
 +    if (presses) { *presses=bot.presses[functionId]; bot.presses[functionId]=0; }
 +    return bot.keys[functionId];
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBot.h b/src/AI/jkBot.h
+diff --git a/src/AI/jkBot.h b/src/AI/jkBot.h
 new file mode 100644
 index 0000000..11d4f4f
 --- /dev/null
@@ -5044,7 +5044,7 @@ index 0000000..11d4f4f
 +void jkBot_ObserveProjectile(SithThing *shooter, const SithThing *projectile, const rdVector3 *direction);
 +void jkBot_ObserveWeapon(SithThing *player, const rdModel3 *model);
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotBehavior.h b/src/AI/jkBotBehavior.h
+diff --git a/src/AI/jkBotBehavior.h b/src/AI/jkBotBehavior.h
 new file mode 100644
 index 0000000..1529558
 --- /dev/null
@@ -5066,7 +5066,7 @@ index 0000000..1529558
 +    flex_t gripLastHp;
 +} BotPeer;
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotBehavior.inc b/src/AI/jkBotBehavior.inc
+diff --git a/src/AI/jkBotBehavior.inc b/src/AI/jkBotBehavior.inc
 new file mode 100644
 index 0000000..a99327c
 --- /dev/null
@@ -5349,7 +5349,7 @@ index 0000000..a99327c
 +        fflush(stderr);
 +    }
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotBrain.inc b/src/AI/jkBotBrain.inc
+diff --git a/src/AI/jkBotBrain.inc b/src/AI/jkBotBrain.inc
 new file mode 100644
 index 0000000..aaccd77
 --- /dev/null
@@ -5469,7 +5469,7 @@ index 0000000..aaccd77
 +        targetSlot, sithInventory_GetCurrentWeapon(self));
 +    fflush(stderr);
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotBrainModel.h b/src/AI/jkBotBrainModel.h
+diff --git a/src/AI/jkBotBrainModel.h b/src/AI/jkBotBrainModel.h
 new file mode 100644
 index 0000000..0144a7f
 --- /dev/null
@@ -5648,7 +5648,7 @@ index 0000000..0144a7f
 +}
 +#endif
 +
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotC3Door.h b/src/AI/jkBotC3Door.h
+diff --git a/src/AI/jkBotC3Door.h b/src/AI/jkBotC3Door.h
 new file mode 100644
 index 0000000..c8d425b
 --- /dev/null
@@ -5687,7 +5687,7 @@ index 0000000..c8d425b
 +    flex_t z=a.z+t*(b.z-a.z);
 +    return across>=door->acrossMin && across<=door->acrossMax && z>=door->zMin && z<=door->zMax;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotCombat.inc b/src/AI/jkBotCombat.inc
+diff --git a/src/AI/jkBotCombat.inc b/src/AI/jkBotCombat.inc
 new file mode 100644
 index 0000000..3dd8864
 --- /dev/null
@@ -7427,7 +7427,7 @@ index 0000000..3dd8864
 +    }
 +    return current;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotCompanion.inc b/src/AI/jkBotCompanion.inc
+diff --git a/src/AI/jkBotCompanion.inc b/src/AI/jkBotCompanion.inc
 new file mode 100644
 index 0000000..878063c
 --- /dev/null
@@ -7852,7 +7852,7 @@ index 0000000..878063c
 +        Companion_Event(CP_SOUND,sound,sizeof(sound));
 +    }
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotForce.inc b/src/AI/jkBotForce.inc
+diff --git a/src/AI/jkBotForce.inc b/src/AI/jkBotForce.inc
 new file mode 100644
 index 0000000..79509fe
 --- /dev/null
@@ -9657,7 +9657,7 @@ index 0000000..79509fe
 +    }
 +    if (canThrow) Bot_RequestForce(self,SITHBIN_F_THROW,0.46f,slot);
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotHearing.inc b/src/AI/jkBotHearing.inc
+diff --git a/src/AI/jkBotHearing.inc b/src/AI/jkBotHearing.inc
 new file mode 100644
 index 0000000..ce7bc8e
 --- /dev/null
@@ -10060,7 +10060,7 @@ index 0000000..ce7bc8e
 +    }
 +    return 1;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotLoadout.h b/src/AI/jkBotLoadout.h
+diff --git a/src/AI/jkBotLoadout.h b/src/AI/jkBotLoadout.h
 new file mode 100644
 index 0000000..e6c5ce3
 --- /dev/null
@@ -10336,7 +10336,7 @@ index 0000000..e6c5ce3
 +    return jkBotLoadout_PlanEx(rank, dark, style, 0, out);
 +}
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
+diff --git a/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
 new file mode 100644
 index 0000000..0deb06d
 --- /dev/null
@@ -11241,7 +11241,7 @@ index 0000000..0deb06d
 +#endif /* !JKBOTMOTS_PURE */
 +
 +#endif /* _JKBOTMOTS_H */
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
+diff --git a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 new file mode 100644
 index 0000000..a061a52
 --- /dev/null
@@ -12732,7 +12732,7 @@ index 0000000..a061a52
 +
 +    return 0;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
+diff --git a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 new file mode 100644
 index 0000000..62355b4
 --- /dev/null
@@ -16054,12 +16054,12 @@ index 0000000..62355b4
 +    bot.keys[INPUT_FUNC_JUMP]=0;
 +}
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
+diff --git a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 new file mode 100644
-index 0000000..03a8823
+index 0000000..e42af13
 --- /dev/null
 +++ b/src/AI/jkBotNavigation.inc
-@@ -0,0 +1,4577 @@
+@@ -0,0 +1,4578 @@
 +/* Ordinary-input navigation; see jkBot.c for license.
 + * The graph is made from the loaded map, not a map-name waypoint lookup.
 + * CTF observes stock CTF_MAIN bindings and synchronized flag attachment state;
@@ -20604,6 +20604,7 @@ index 0000000..03a8823
 +        if (alt>=0) goal=alt;
 +        else return;
 +    }
++    if (goal<0 || goal>=bot.nNodes) return;
 +    if (!Bot_SetRoute(chosen->start,goal,chosen->parent)) return;
 +    /* Preserve the start anchor as waypoint 0 whenever corner/baffle geometry
 +       blocks the direct chord from self->position to route[0] (e.g. exiting an
@@ -20637,7 +20638,7 @@ index 0000000..03a8823
 +        fflush(stderr);
 +    }
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotOrdnance.inc b/src/AI/jkBotOrdnance.inc
+diff --git a/src/AI/jkBotOrdnance.inc b/src/AI/jkBotOrdnance.inc
 new file mode 100644
 index 0000000..cf53aa1
 --- /dev/null
@@ -21361,7 +21362,7 @@ index 0000000..cf53aa1
 +    }
 +    Bot_MineTick(self,target);
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotPersona.c b/src/AI/jkBotPersona.c
+diff --git a/src/AI/jkBotPersona.c b/src/AI/jkBotPersona.c
 new file mode 100644
 index 0000000..43c62da
 --- /dev/null
@@ -21527,7 +21528,7 @@ index 0000000..43c62da
 +    pending = -1;
 +    nextChat = now + 90.0 + (Persona_Random() % 61);
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotPersona.h b/src/AI/jkBotPersona.h
+diff --git a/src/AI/jkBotPersona.h b/src/AI/jkBotPersona.h
 new file mode 100644
 index 0000000..ab67201
 --- /dev/null
@@ -21539,7 +21540,7 @@ index 0000000..ab67201
 +void jkBotPersona_OnJoined(void);
 +void jkBotPersona_Tick(float dt);
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotRouteHints.inc b/src/AI/jkBotRouteHints.inc
+diff --git a/src/AI/jkBotRouteHints.inc b/src/AI/jkBotRouteHints.inc
 new file mode 100644
 index 0000000..ca35a8d
 --- /dev/null
@@ -21838,12 +21839,12 @@ index 0000000..ca35a8d
 +    if (bot.now>=hint.nextLog) {Hint_Log(self,"step","applied",fixture);hint.nextLog=bot.now+0.25f;}
 +    return 1;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
+diff --git a/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
 new file mode 100644
-index 0000000..c9c5605
+index 0000000..e822a86
 --- /dev/null
 +++ b/src/AI/jkBotRunJump.inc
-@@ -0,0 +1,1538 @@
+@@ -0,0 +1,1539 @@
 +/* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT */
 +/* Running jumps: a jump released at running speed keeps that speed through
 +   the air (the stock Force Jump script adds its upward velocity to the
@@ -22506,10 +22507,11 @@ index 0000000..c9c5605
 +static int Bot_RunJumpUsable(SithThing *self,int from,int to)
 +{
 +    BotRunJump *plan=Bot_RunJumpPlan(self,from,to);
++    if (!plan || !BT_ON(RUN_JUMP) || plan->failedUntil>bot.now) return 0;
 +    flex_t dropDz=(from>=0 && from<bot.nNodes && to>=0 && to<bot.nNodes)
 +        ? (bot.nodes[from].pos.z-bot.nodes[to].pos.z) : 0.0f;
 +    flex_t minHp=(!plan->force && !plan->sped && dropDz<=1.25f) ? 20.0f : (dropDz>1.60f ? 55.0f : 40.0f);
-+    if (!plan || !BT_ON(RUN_JUMP) || self->actorParams.health<minHp || plan->failedUntil>bot.now) return 0;
++    if (self->actorParams.health<minHp) return 0;
 +    if (plan->sped && Bot_RunJumpRank(self,SITHBIN_F_SPEED)!=plan->speedRank) return 0;
 +    if (plan->force && Bot_RunJumpRank(self,SITHBIN_F_JUMP)<plan->jumpRank) return 0;
 +    flex_t need=(plan->force ? Bot_ForceCost(self,SITHBIN_F_JUMP) : 0)+
@@ -23382,7 +23384,7 @@ index 0000000..c9c5605
 +    if (Bot_Horizontal(toNode)>0.03f) { bot.moveRun=BT_ON(ALWAYS_RUN); Bot_Move(self,toNode,0); }
 +    return 1;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotSbx.h b/src/AI/jkBotSbx.h
+diff --git a/src/AI/jkBotSbx.h b/src/AI/jkBotSbx.h
 new file mode 100644
 index 0000000..4d4a9cf
 --- /dev/null
@@ -25676,7 +25678,7 @@ index 0000000..4d4a9cf
 +}
 +
 +#endif /* _JKBOTSBX_H */
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotSbx.inc b/src/AI/jkBotSbx.inc
+diff --git a/src/AI/jkBotSbx.inc b/src/AI/jkBotSbx.inc
 new file mode 100644
 index 0000000..573372a
 --- /dev/null
@@ -27384,7 +27386,7 @@ index 0000000..573372a
 +        sbx.teleDestruction);
 +    fflush(stderr);
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotSbxLoco.inc b/src/AI/jkBotSbxLoco.inc
+diff --git a/src/AI/jkBotSbxLoco.inc b/src/AI/jkBotSbxLoco.inc
 new file mode 100644
 index 0000000..28dd0a7
 --- /dev/null
@@ -29912,7 +29914,7 @@ index 0000000..28dd0a7
 +    }
 +    return best;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotTactics.inc b/src/AI/jkBotTactics.inc
+diff --git a/src/AI/jkBotTactics.inc b/src/AI/jkBotTactics.inc
 new file mode 100644
 index 0000000..d704c81
 --- /dev/null
@@ -30267,7 +30269,7 @@ index 0000000..d704c81
 +    Bot_TacticsApply(values,"companion");
 +    return 0;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
+diff --git a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 new file mode 100644
 index 0000000..2f380fd
 --- /dev/null
@@ -32336,7 +32338,7 @@ index 0000000..2f380fd
 +    }
 +    return 0;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/jkBotWaterExit.inc b/src/AI/jkBotWaterExit.inc
+diff --git a/src/AI/jkBotWaterExit.inc b/src/AI/jkBotWaterExit.inc
 new file mode 100644
 index 0000000..7d7b1e3
 --- /dev/null
@@ -32589,7 +32591,7 @@ index 0000000..7d7b1e3
 +    }
 +    return 0;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/red_custom.h b/src/AI/red_custom.h
+diff --git a/src/AI/red_custom.h b/src/AI/red_custom.h
 new file mode 100644
 index 0000000..762c08a
 --- /dev/null
@@ -32703,7 +32705,7 @@ index 0000000..762c08a
 +        strcmp(cfg.mapHash,resolvedHash) || strcmp(cfg.mode,mode)) return 0;
 +    Custom_Marker(&cfg,"world"); return 1;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/red_nav_recall.h b/src/AI/red_nav_recall.h
+diff --git a/src/AI/red_nav_recall.h b/src/AI/red_nav_recall.h
 new file mode 100644
 index 0000000..4750df3
 --- /dev/null
@@ -32802,7 +32804,7 @@ index 0000000..4750df3
 +    n->rows[i]=(NavEdgeRecord){from,to,now,mode,next};
 +    return next;
 +}
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/red_policy.inc b/src/AI/red_policy.inc
+diff --git a/src/AI/red_policy.inc b/src/AI/red_policy.inc
 new file mode 100644
 index 0000000..d958d31
 --- /dev/null
@@ -33056,7 +33058,7 @@ index 0000000..d958d31
 +    }
 +}
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/red_tactics_v2.inc b/src/AI/red_tactics_v2.inc
+diff --git a/src/AI/red_tactics_v2.inc b/src/AI/red_tactics_v2.inc
 new file mode 100644
 index 0000000..bf60218
 --- /dev/null
@@ -33476,7 +33478,7 @@ index 0000000..bf60218
 +    }
 +}
 +#endif
-diff --git a/tmp/v170-final-build/nat_v170/src/AI/red_transfer.inc b/src/AI/red_transfer.inc
+diff --git a/src/AI/red_transfer.inc b/src/AI/red_transfer.inc
 new file mode 100644
 index 0000000..4adc551
 --- /dev/null

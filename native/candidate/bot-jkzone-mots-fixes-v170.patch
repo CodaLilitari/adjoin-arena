@@ -16085,10 +16085,10 @@ index 00000000..62355b44
 +#endif
 diff --git a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 new file mode 100644
-index 00000000..03a8823a
+index 00000000..e42af132
 --- /dev/null
 +++ b/src/AI/jkBotNavigation.inc
-@@ -0,0 +1,4577 @@
+@@ -0,0 +1,4578 @@
 +/* Ordinary-input navigation; see jkBot.c for license.
 + * The graph is made from the loaded map, not a map-name waypoint lookup.
 + * CTF observes stock CTF_MAIN bindings and synchronized flag attachment state;
@@ -20633,6 +20633,7 @@ index 00000000..03a8823a
 +        if (alt>=0) goal=alt;
 +        else return;
 +    }
++    if (goal<0 || goal>=bot.nNodes) return;
 +    if (!Bot_SetRoute(chosen->start,goal,chosen->parent)) return;
 +    /* Preserve the start anchor as waypoint 0 whenever corner/baffle geometry
 +       blocks the direct chord from self->position to route[0] (e.g. exiting an
@@ -21869,10 +21870,10 @@ index 00000000..ca35a8dd
 +}
 diff --git a/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
 new file mode 100644
-index 00000000..c9c56057
+index 00000000..e822a86a
 --- /dev/null
 +++ b/src/AI/jkBotRunJump.inc
-@@ -0,0 +1,1538 @@
+@@ -0,0 +1,1539 @@
 +/* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT */
 +/* Running jumps: a jump released at running speed keeps that speed through
 +   the air (the stock Force Jump script adds its upward velocity to the
@@ -22535,10 +22536,11 @@ index 00000000..c9c56057
 +static int Bot_RunJumpUsable(SithThing *self,int from,int to)
 +{
 +    BotRunJump *plan=Bot_RunJumpPlan(self,from,to);
++    if (!plan || !BT_ON(RUN_JUMP) || plan->failedUntil>bot.now) return 0;
 +    flex_t dropDz=(from>=0 && from<bot.nNodes && to>=0 && to<bot.nNodes)
 +        ? (bot.nodes[from].pos.z-bot.nodes[to].pos.z) : 0.0f;
 +    flex_t minHp=(!plan->force && !plan->sped && dropDz<=1.25f) ? 20.0f : (dropDz>1.60f ? 55.0f : 40.0f);
-+    if (!plan || !BT_ON(RUN_JUMP) || self->actorParams.health<minHp || plan->failedUntil>bot.now) return 0;
++    if (self->actorParams.health<minHp) return 0;
 +    if (plan->sped && Bot_RunJumpRank(self,SITHBIN_F_SPEED)!=plan->speedRank) return 0;
 +    if (plan->force && Bot_RunJumpRank(self,SITHBIN_F_JUMP)<plan->jumpRank) return 0;
 +    flex_t need=(plan->force ? Bot_ForceCost(self,SITHBIN_F_JUMP) : 0)+
@@ -34759,7 +34761,7 @@ index 4a9a45eb..4ab23c55 100644
  int jkGuiMultiplayer_ShowSynchronizing();
  
 diff --git a/src/Main/Main.c b/src/Main/Main.c
-index ad832bc7..0d54e390 100644
+index ad832bc7..90780d68 100644
 --- a/src/Main/Main.c
 +++ b/src/Main/Main.c
 @@ -1,4 +1,10 @@
@@ -34875,7 +34877,7 @@ index ad832bc7..0d54e390 100644
 +    jkPlayer_enableBloom = 0;
 +    jkPlayer_enableSSAO = 0;
 +    jkPlayer_enableVsync = 0;
-+    jkPlayer_fpslimit = 30;
++    jkPlayer_fpslimit = 60;
 +    char bootModel[32], bootSound[32];
 +    stdString_SafeStrCopy(bootModel, Main_botModel, sizeof(bootModel));
 +    stdString_SafeStrCopy(bootSound, Main_botSound, sizeof(bootSound));
@@ -35061,7 +35063,7 @@ index ad832bc7..0d54e390 100644
          fprintf(stderr, "autostart: -character requires -autostart multiplayer mode\n");
          exit(6);
 diff --git a/src/Main/jkMain.c b/src/Main/jkMain.c
-index a2c98fde..fdd5dc9f 100644
+index a2c98fde..a3e84d90 100644
 --- a/src/Main/jkMain.c
 +++ b/src/Main/jkMain.c
 @@ -1,4 +1,5 @@
@@ -35070,6 +35072,24 @@ index a2c98fde..fdd5dc9f 100644
  
  #include "../jk.h"
  #include "Engine/rdroid.h"
+@@ -246,7 +247,7 @@ void jkMain_GuiAdvance()
+             {
+                 v1 = stdPlatform_GetTimeMsec();
+                 
+-                if (v1 > jkMain_lastTickMs + TICKRATE_MS)
++                if ((Main_bHeadless && jkBot_IsEnabled()) || v1 > jkMain_lastTickMs + TICKRATE_MS)
+                 {
+                     jkMain_lastTickMs = v1;
+                     if (!sithUpdate()) return;
+@@ -371,7 +372,7 @@ void jkMain_EscapeMenuTick(int a2)
+ 
+     v1 = stdPlatform_GetTimeMsec();
+     
+-    if (v1 > jkMain_lastTickMs + TICKRATE_MS)
++    if ((Main_bHeadless && jkBot_IsEnabled()) || v1 > jkMain_lastTickMs + TICKRATE_MS)
+     {
+         jkMain_lastTickMs = v1;
+         if (sithUpdate()) return;
 @@ -458,7 +459,7 @@ void jkMain_EscapeMenuLeave(int a2, int a3)
              if ( sithNet_isServer )
                  DirectPlay_SetSessionFlagidk(0);
@@ -35111,6 +35131,15 @@ index a2c98fde..fdd5dc9f 100644
              }
          }
          else {
+@@ -776,7 +786,7 @@ void jkMain_GameplayTick(int a2)
+ 
+     v1 = stdPlatform_GetTimeMsec();
+ 
+-    if (v1 > jkMain_lastTickMs + TICKRATE_MS)
++    if ((Main_bHeadless && jkBot_IsEnabled()) || v1 > jkMain_lastTickMs + TICKRATE_MS)
+     {
+         jkMain_lastTickMs = v1;
+         if (sithUpdate()) return;
 @@ -861,7 +871,7 @@ void jkMain_GameplayLeave(int a2, int a3)
          if ( sithNet_isServer )
              DirectPlay_SetSessionFlagidk(0);
@@ -35191,7 +35220,7 @@ index c1532e98..224d2c89 100644
  
  #ifdef __cplusplus
 diff --git a/src/Win95/Window.c b/src/Win95/Window.c
-index 71973312..cf2b7935 100644
+index 71973312..c4c07116 100644
 --- a/src/Win95/Window.c
 +++ b/src/Win95/Window.c
 @@ -1,4 +1,9 @@
@@ -35204,16 +35233,36 @@ index 71973312..cf2b7935 100644
  
  #include "Win95/stdGdi.h"
  #include "Platform/std3D.h"
-@@ -714,6 +719,16 @@ static char Window_headlessBuffer[256];
+@@ -712,8 +717,36 @@ int my_kbhit() {
  
+ static char Window_headlessBuffer[256];
+ 
++static void Window_HeadlessBotPace(void)
++{
++    /* Pace headless bots on a steady monotonic deadline matching jkPlayer_fpslimit
++       (default 60 Hz = 16.667 ms) so Window_Main_Loop never busy-spins between ticks
++       and Hit-What-You-See motion timestamps stay jitter-free. */
++    static uint64_t nextTickNs = 0;
++    int fps = jkPlayer_fpslimit > 0 ? jkPlayer_fpslimit : 60;
++    uint64_t periodNs = 1000000000ULL / (uint64_t)fps;
++    uint64_t nowNs = SDL_GetTicksNS();
++    if (!nextTickNs || nowNs > nextTickNs + 100000000ULL) {
++        nextTickNs = nowNs + periodNs;
++    } else {
++        if (nowNs < nextTickNs) {
++            SDL_DelayNS(nextTickNs - nowNs);
++        }
++        nextTickNs += periodNs;
++    }
++    Window_lastSampleTime = (int)SDL_GetTicks();
++    g_app_active = g_window_active = g_app_suspended = 1;
++}
++
  void Window_UpdateHeadless()
  {
 +    if (jkBot_IsEnabled()) {
-+        /* No terminal polling/prompts and no UI work for an isolated bot. */
-+        static uint64_t nextTick = 0;
-+        uint64_t now = SDL_GetTicks();
-+        if (now < nextTick) SDL_Delay((uint32_t)(nextTick - now));
-+        nextTick = SDL_GetTicks() + 33;
++        /* No terminal polling/prompts and no UI work for an isolated bot;
++           frame pacing is owned by Window_HeadlessBotPace(). */
 +        Window_lastSampleTime = (int)SDL_GetTicks();
 +        g_app_active = g_window_active = g_app_suspended = 1;
 +        return;
@@ -35221,7 +35270,7 @@ index 71973312..cf2b7935 100644
      char buffer[32];
      size_t bytes_read = 0;
  
-@@ -1489,7 +1504,7 @@ void Window_SdlUpdateModal()
+@@ -1489,7 +1522,7 @@ void Window_SdlUpdateModal()
  
  void Window_SdlVblank()
  {
@@ -35230,7 +35279,7 @@ index 71973312..cf2b7935 100644
  #if !defined(RENDER_GL11)
      if (stdCapture_FrameReady()) stdCapture_Complete(std3D_CaptureInspectionFrame());
  #endif
-@@ -1543,7 +1558,7 @@ void Window_RecreateSDL2Window()
+@@ -1543,7 +1576,7 @@ void Window_RecreateSDL2Window()
      onlyOnce = 1;
  #endif
  
@@ -35239,7 +35288,13 @@ index 71973312..cf2b7935 100644
  
      stdPlatform_Printf("Recreating SDL2 Window!\n");
      Window_needsRecreate = 0;
-@@ -1733,10 +1748,73 @@ void Window_Main_Loop()
+@@ -1730,13 +1763,79 @@ void Window_Main_Loop()
+     std3D_BorderTrace(255, 255, 255); // WHITE: presented, looping to next tick
+ #endif
+ 
++    if (Main_bHeadless && jkBot_IsEnabled()) {
++        Window_HeadlessBotPace();
++    }
      //Window_SdlUpdate();
  }
  
@@ -35313,7 +35368,7 @@ index 71973312..cf2b7935 100644
  
  #ifdef OPENJKDF2_AGENT_HOOKS
      if (!stdAgent_Init(argc, argv)) { fprintf(stderr, "agent: invalid options or private staged session\n"); return 6; }
-@@ -1779,7 +1857,7 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1779,7 +1878,7 @@ int Window_Main_Linux(int argc, char** argv)
  #endif
      }
  
@@ -35322,7 +35377,7 @@ index 71973312..cf2b7935 100644
      for (int i = 1; i < argc; i++) {
          if (!__strcmpi(argv[i], "-headless") || !__strcmpi(argv[i], "/headless")) {
              Window_bHeadlessStartup = 1;
-@@ -1789,6 +1867,8 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1789,6 +1888,8 @@ int Window_Main_Linux(int argc, char** argv)
  
      if (stdCapture_IsActive()) Window_bHeadlessStartup = 1;
  
@@ -35331,7 +35386,7 @@ index 71973312..cf2b7935 100644
      // Init SDL
      SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
      SDL_SetHint(SDL_HINT_APP_NAME, "OpenJKDF2");
-@@ -1821,6 +1901,12 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1821,6 +1922,12 @@ int Window_Main_Linux(int argc, char** argv)
      // what iosAudioSession_Initialize() installs, so SDL leaves the session alone.
  #endif
  
@@ -35344,7 +35399,7 @@ index 71973312..cf2b7935 100644
  #if !defined(TARGET_ANDROID) && !defined(TARGET_IOS) && !defined(ARCH_WASM) && !defined(RENDER_GL11)
      if (stdCapture_IsActive()) {
          if (!stdCapture_InitVideo()) {
-@@ -1893,6 +1979,7 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1893,6 +2000,7 @@ int Window_Main_Linux(int argc, char** argv)
          return 6;
      }
  #endif
@@ -35352,7 +35407,7 @@ index 71973312..cf2b7935 100644
      
      //SDL_RenderClear(displayRenderer);
      //SDL_RenderPresent(displayRenderer);
-@@ -1911,8 +1998,8 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1911,8 +2019,8 @@ int Window_Main_Linux(int argc, char** argv)
      {
          int probeArgSize = RenderProbe_OptionSize(argv[i]);
          if (probeArgSize) { i += probeArgSize-1; continue; }
@@ -35363,7 +35418,7 @@ index 71973312..cf2b7935 100644
          }
          strcat(cmdLine, argv[i]);
          strcat(cmdLine, " ");
-@@ -1921,11 +2008,13 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1921,11 +2029,13 @@ int Window_Main_Linux(int argc, char** argv)
      result = Main_Startup(cmdLine);
      Window_RenderProbeApplySettings();
  
@@ -35382,7 +35437,7 @@ index 71973312..cf2b7935 100644
  
      if (!result) {
          if (Window_bRenderProbe) {
-@@ -1947,29 +2036,20 @@ int Window_Main_Linux(int argc, char** argv)
+@@ -1947,29 +2057,20 @@ int Window_Main_Linux(int argc, char** argv)
      }
  
      g_window_not_destroyed = 1;
@@ -35423,6 +35478,16 @@ index 71973312..cf2b7935 100644
  
      // Added
      if (jkPlayer_bHasLoadedSettingsOnce && !Window_bRenderProbe) {
+@@ -2113,6 +2214,9 @@ int Window_MessageLoop()
+     jkMain_GuiAdvance();
+     Window_msg_main_handler(g_hWnd, WM_PAINT, 0, 0);
+     
++    if (Main_bHeadless && jkBot_IsEnabled()) {
++        Window_HeadlessBotPace();
++    }
+     //Window_SdlUpdate();
+ 
+     Window_bInSdlUpdate = bWasInSdlUpdate;
 diff --git a/src/Win95/Windows.c b/src/Win95/Windows.c
 index e3b62905..fa79edd5 100644
 --- a/src/Win95/Windows.c

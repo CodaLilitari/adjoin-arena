@@ -8190,7 +8190,7 @@ index d167eb8..e6c5ce3 100644
 +    return jkBotLoadout_PlanEx(rank, dark, style, 0, out);
 +}
  #endif
-diff --git a/tmp/v170-final-build/web_v170/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
+diff --git a/src/AI/jkBotMots.h b/src/AI/jkBotMots.h
 new file mode 100644
 index 0000000..0deb06d
 --- /dev/null
@@ -9095,7 +9095,7 @@ index 0000000..0deb06d
 +#endif /* !JKBOTMOTS_PURE */
 +
 +#endif /* _JKBOTMOTS_H */
-diff --git a/tmp/v170-final-build/web_v170/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
+diff --git a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 new file mode 100644
 index 0000000..a061a52
 --- /dev/null
@@ -13409,7 +13409,7 @@ index 2136a12..6646562 100644
  }
 +#endif
 diff --git a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
-index 7d9106d..6917063 100644
+index 7d9106d..c9bfbc5 100644
 --- a/src/AI/jkBotNavigation.inc
 +++ b/src/AI/jkBotNavigation.inc
 @@ -10,17 +10,26 @@
@@ -17210,7 +17210,7 @@ index 7d9106d..6917063 100644
                  (Bot_Distance(self->position,n->pos)<0.20f &&
                   (!Bot_PickupNeedsContact(self,n) || Bot_ItemValue(self,n->item)<=0.05f))) continue;
              flex_t unseen=Bot_Clamp((bot.now-n->visited)/30.0f,0.0f,1.0f);
-@@ -1931,7 +4523,48 @@ static void Bot_Plan(SithThing *self)
+@@ -1931,7 +4523,49 @@ static void Bot_Plan(SithThing *self)
          nav.pursuitGuid=player->pLocalPlayer->guid; nav.pursuitSignature=player->pLocalPlayer->signature;
          bot.nextPlan=bot.now+0.4f; chosen=&all;
      }
@@ -17231,6 +17231,7 @@ index 7d9106d..6917063 100644
 +        if (alt>=0) goal=alt;
 +        else return;
 +    }
++    if (goal<0 || goal>=bot.nNodes) return;
      if (!Bot_SetRoute(chosen->start,goal,chosen->parent)) return;
 +    /* Preserve the start anchor as waypoint 0 whenever corner/baffle geometry
 +       blocks the direct chord from self->position to route[0] (e.g. exiting an
@@ -17806,7 +17807,7 @@ index 7bbe523..163cfac 100644
  #else
      const char *path = getenv("JK_BOT_PERSONA_FILE");
      const char *gate = getenv("JK_BOT_CHAT_LOCK");
-diff --git a/tmp/v170-final-build/web_v170/src/AI/jkBotRouteHints.inc b/src/AI/jkBotRouteHints.inc
+diff --git a/src/AI/jkBotRouteHints.inc b/src/AI/jkBotRouteHints.inc
 new file mode 100644
 index 0000000..4e583bd
 --- /dev/null
@@ -18106,7 +18107,7 @@ index 0000000..4e583bd
 +    return 1;
 +}
 diff --git a/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
-index 42b456c..c9c5605 100644
+index 42b456c..e822a86 100644
 --- a/src/AI/jkBotRunJump.inc
 +++ b/src/AI/jkBotRunJump.inc
 @@ -8,6 +8,54 @@
@@ -18686,7 +18687,7 @@ index 42b456c..c9c5605 100644
          if (!Bot_WaterClear(sector,swept,pos,radius)) return 0;
          swept=pos; sector=Bot_SectorAt(&pos,sector);
          if (!Bot_SectorSafe(sector) || (sector->flags&unsafe)) return 0;
-@@ -267,29 +625,45 @@ static int Bot_RunDiveSolve(SithThing *self,const BotNode *a,BotNode *b,int spee
+@@ -267,29 +625,46 @@ static int Bot_RunDiveSolve(SithThing *self,const BotNode *a,BotNode *b,int spee
      return 0;
  }
  
@@ -18732,14 +18733,15 @@ index 42b456c..c9c5605 100644
  {
      BotRunJump *plan=Bot_RunJumpPlan(self,from,to);
 -    if (!plan || !BT_ON(RUN_JUMP) || self->actorParams.health<40 || plan->failedUntil>bot.now) return 0;
++    if (!plan || !BT_ON(RUN_JUMP) || plan->failedUntil>bot.now) return 0;
 +    flex_t dropDz=(from>=0 && from<bot.nNodes && to>=0 && to<bot.nNodes)
 +        ? (bot.nodes[from].pos.z-bot.nodes[to].pos.z) : 0.0f;
 +    flex_t minHp=(!plan->force && !plan->sped && dropDz<=1.25f) ? 20.0f : (dropDz>1.60f ? 55.0f : 40.0f);
-+    if (!plan || !BT_ON(RUN_JUMP) || self->actorParams.health<minHp || plan->failedUntil>bot.now) return 0;
++    if (self->actorParams.health<minHp) return 0;
      if (plan->sped && Bot_RunJumpRank(self,SITHBIN_F_SPEED)!=plan->speedRank) return 0;
      if (plan->force && Bot_RunJumpRank(self,SITHBIN_F_JUMP)<plan->jumpRank) return 0;
      flex_t need=(plan->force ? Bot_ForceCost(self,SITHBIN_F_JUMP) : 0)+
-@@ -406,58 +780,151 @@ static void Bot_RunSurfBuild(SithThing *self,int i,int jumpRank)
+@@ -406,58 +781,151 @@ static void Bot_RunSurfBuild(SithThing *self,int i,int jumpRank)
      }
  }
  
@@ -18936,7 +18938,7 @@ index 42b456c..c9c5605 100644
          BotRunJump plan={0};
          BotRunJump other={0}; int both=0;
          if (bot.nodes[j].sector->flags&SITH_SECTOR_UNDERWATER) {
-@@ -465,12 +932,29 @@ static void Bot_RunJumpBuildStep(SithThing *self)
+@@ -465,12 +933,29 @@ static void Bot_RunJumpBuildStep(SithThing *self)
              int fast=speedRank>0 && Bot_RunDiveSolve(self,a,&bot.nodes[j],speedRank,1,plain ? &other : &plan);
              if (!plain && !fast) continue;
              both=plain && fast;
@@ -18968,7 +18970,7 @@ index 42b456c..c9c5605 100644
          rdVector3 gap=Bot_Sub(bot.nodes[j].pos,a->pos);
          fprintf(stderr,"BOT_RUNJUMP name=%s event=edge from=%d to=%d at=%.2f,%.2f,%.2f land=%.2f,%.2f,%.2f distance=%.2f rise=%.2f "
              "speed=%.2f force_speed=%d strafe=%d force_jump=%d hold=%.2f runway=%.2f sprint=%.2f flight=%.2f saved=%.1f dive=%d walk=%d speed_states=%d\n",
-@@ -479,6 +963,10 @@ static void Bot_RunJumpBuildStep(SithThing *self)
+@@ -479,6 +964,10 @@ static void Bot_RunJumpBuildStep(SithThing *self)
              (double)Bot_Horizontal(gap),(double)gap.z,(double)plan.speed,plan.sped,plan.boost,plan.force,
              (double)plan.hold,(double)plan.runway,(double)plan.sprint,(double)plan.seconds,(double)worth,plan.dive,plan.walk,1+both);
      }
@@ -18979,7 +18981,7 @@ index 42b456c..c9c5605 100644
  done:
      if (nav.runCursor>=bot.nNodes) {
          fprintf(stderr,"BOT_RUNJUMP name=%s event=ready edges=%d speed_rank=%d jump_rank=%d short_detour=%d no_launch=%d no_runway=%d blocked=%d\n",
-@@ -492,20 +980,52 @@ done:
+@@ -492,20 +981,52 @@ done:
     a miss, for the map when the run-up itself cannot be walked. */
  static void RunJump_Fail(SithThing *self,BotRunJump *plan,const char *why,flex_t seconds)
  {
@@ -19034,7 +19036,7 @@ index 42b456c..c9c5605 100644
      /* Force Speed lasts 5 + 2.5 a rank from the moment it comes up. */
      if (self->actorParams.extraSpeed<=0.01f) nav.runSpedAt=0;
      else if (nav.runSpedAt<=0) nav.runSpedAt=bot.now;
-@@ -516,12 +1036,27 @@ static void Bot_RunJumpWatch(SithThing *self)
+@@ -516,12 +1037,27 @@ static void Bot_RunJumpWatch(SithThing *self)
      int wet=(self->sector->flags&SITH_SECTOR_UNDERWATER)!=0;
      if (!dead && !wet && !(self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE))) return;
      flex_t miss=Bot_Horizontal(Bot_Sub(b->pos,self->position)),dz=self->position.z-b->pos.z;
@@ -19065,7 +19067,7 @@ index 42b456c..c9c5605 100644
  }
  
  static void RunJump_Fail(SithThing *self,BotRunJump *plan,const char *why,flex_t seconds);
-@@ -539,7 +1074,7 @@ static int RunJump_SurfMove(SithThing *self,BotRunJump *plan,BotNode *a,BotNode
+@@ -539,7 +1075,7 @@ static int RunJump_SurfMove(SithThing *self,BotRunJump *plan,BotNode *a,BotNode
      if (bot.now>nav.runUntil) { RunJump_Fail(self,plan,"timeout",60.0f); return 1; }
      int wet=(self->sector->flags&SITH_SECTOR_UNDERWATER)!=0;
      int grounded=(self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE))!=0;
@@ -19074,7 +19076,7 @@ index 42b456c..c9c5605 100644
      rdVector3 gap=Bot_Sub(b->pos,plan->launch); gap.z=0;
      flex_t span=Bot_Horizontal(gap);
      if (span<0.01f) { RunJump_Fail(self,plan,"no-line",900.0f); return 1; }
-@@ -547,7 +1082,8 @@ static int RunJump_SurfMove(SithThing *self,BotRunJump *plan,BotNode *a,BotNode
+@@ -547,7 +1083,8 @@ static int RunJump_SurfMove(SithThing *self,BotRunJump *plan,BotNode *a,BotNode
      rdVector3 toBank=Bot_Sub(b->pos,self->position); toBank.z=0;
      flex_t reach=Bot_Horizontal(toBank);
      rdVector3 level={self->position.x+direction.x,self->position.y+direction.y,self->position.z};
@@ -19084,7 +19086,7 @@ index 42b456c..c9c5605 100644
      if (nav.runPhase==1) {
          if (!wet) { RunJump_Fail(self,plan,"not-in-water",15.0f); return 1; }
          rdVector3 start={plan->launch.x-plan->runway*direction.x,plan->launch.y-plan->runway*direction.y,plan->launch.z};
-@@ -593,116 +1129,375 @@ static int RunJump_SurfMove(SithThing *self,BotRunJump *plan,BotNode *a,BotNode
+@@ -593,116 +1130,375 @@ static int RunJump_SurfMove(SithThing *self,BotRunJump *plan,BotNode *a,BotNode
          if (fabsf(self->position.z-b->pos.z)>0.25f || reach>0.9f) { RunJump_Fail(self,plan,"missed",60.0f); return 1; }
          nav.runPhase=4;
      }
@@ -19515,7 +19517,7 @@ index 42b456c..c9c5605 100644
          if (!grounded) {
              if (!nav.runLogged) {
                  nav.runLogged=1; nav.runFlight=(int)(plan-nav.runEdges)+1; nav.runHealth=self->actorParams.health;
-@@ -717,19 +1512,27 @@ static int Bot_RunJumpMove(SithThing *self,int from,int nodeIndex)
+@@ -717,19 +1513,27 @@ static int Bot_RunJumpMove(SithThing *self,int from,int nodeIndex)
                  nav.runSalvage=BT_ON(JUMP_MARGIN) && !plan->dive && pace<0.7f*plan->speed;
              }
              if (nav.runSalvage) {
@@ -19546,7 +19548,7 @@ index 42b456c..c9c5605 100644
 +    if (Bot_Horizontal(toNode)>0.03f) { bot.moveRun=BT_ON(ALWAYS_RUN); Bot_Move(self,toNode,0); }
      return 1;
  }
-diff --git a/tmp/v170-final-build/web_v170/src/AI/jkBotSbx.h b/src/AI/jkBotSbx.h
+diff --git a/src/AI/jkBotSbx.h b/src/AI/jkBotSbx.h
 new file mode 100644
 index 0000000..4d4a9cf
 --- /dev/null
@@ -21840,7 +21842,7 @@ index 0000000..4d4a9cf
 +}
 +
 +#endif /* _JKBOTSBX_H */
-diff --git a/tmp/v170-final-build/web_v170/src/AI/jkBotSbx.inc b/src/AI/jkBotSbx.inc
+diff --git a/src/AI/jkBotSbx.inc b/src/AI/jkBotSbx.inc
 new file mode 100644
 index 0000000..573372a
 --- /dev/null
@@ -23548,7 +23550,7 @@ index 0000000..573372a
 +        sbx.teleDestruction);
 +    fflush(stderr);
 +}
-diff --git a/tmp/v170-final-build/web_v170/src/AI/jkBotSbxLoco.inc b/src/AI/jkBotSbxLoco.inc
+diff --git a/src/AI/jkBotSbxLoco.inc b/src/AI/jkBotSbxLoco.inc
 new file mode 100644
 index 0000000..28dd0a7
 --- /dev/null
@@ -27883,7 +27885,7 @@ index f307ed4..7d7b1e3 100644
          if (Bot_SectorAt(&start,wet->sector)!=wet->sector || !Bot_WaterClear(wet->sector,center,start,radius)) continue;
          *launch=start;
          flex_t speed=0,along=0;
-diff --git a/tmp/v170-final-build/web_v170/src/AI/red_tactics_v2.inc b/src/AI/red_tactics_v2.inc
+diff --git a/src/AI/red_tactics_v2.inc b/src/AI/red_tactics_v2.inc
 new file mode 100644
 index 0000000..bf60218
 --- /dev/null

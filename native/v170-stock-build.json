@@ -3,12 +3,12 @@
   "repository": "https://github.com/shinyquagsire23/OpenJKDF2",
   "base_commit": "b724b7f5bc8c01c4b587b959cb1b47b044f70cbd",
   "patch": "native/candidate/bot-competitive-v170.patch",
-  "patch_sha256": "6f26615a8f73264435ff25564ff6c483a9a7d3a022973c9c878bc070f9801c00",
+  "patch_sha256": "c8f5d2af7b6052258f7960a98cd8b1d833aa74ff43ad4cf388f31c2aaa5cb7c7",
   "clock": "original engine clock",
-  "binary_sha256": "9a9874eb61fa78207f6beaaca23528c691a8264435af10d98744e0e2f189d0e7",
+  "binary_sha256": "4fe01dc2d48cd57090cdc8429c97f621326c1d4a3ce26b2907c79f8b437e23e4",
   "binary_bytes": 10489296,
   "gns_sha256": "9c4e8293bca05cb9abd802dc6030ee3f6a4c636450671c48a11d6ff107802a7b",
-  "relink_tar_sha256": "fe0271e8c9d66d372915ab97c040352af1b88b73a89175c8eea6fadf87975579",
+  "relink_tar_sha256": "a654723a989df6af0a001c5f5958b36c18056c6e014f9669dc3cb29fd43d2629",
   "target_libm_sha256": "4e7324196b5d12cc5040d71b17fefb9891d103611f5e66debc7225d1884b0505",
   "required_glibc": "2.38",
   "required_glibcxx": "3.4.32",
@@ -21,6 +21,6 @@
     "Gui/jkGUIMultiplayer": "e743accb4bfb68f5c53eddd0fd44e91ab1eb974e5a9f10cd1c39b8a2de83edea",
     "Main/Main": "0b0b89d423676bb9571335cbb5794adf1825a6fb6495519a148c5f263d5a53a9",
     "Main/jkMain": "b1aa21c52dd47c61cefbe01271987367ba47c8452092544c7d6f757f4f7cef64",
-    "AI/jkBot": "dee6842a9219500172bcbaedb29880d0e500bfa84b2b97672687c36a10ce866c"
+    "AI/jkBot": "7f3dccf8fc94f40e5d5f3574f68b1cc8373a9b521167d6a3ab08612c32872b3d"
   }
 }
