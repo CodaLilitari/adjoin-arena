@@ -289,6 +289,23 @@ def check_source_invariants(src_root: Path) -> None:
         "jkBotNavigation.inc / jkBot.c missing v164 Super Shield 24.0 priority or Bot_NearbySuperShield"
     )
 
+    # v170 Always-Run locomotion, inert USETHRUST, floor-door drop, bridge wall & reactor hold invariants
+    assert "Bot_SectorHasActiveThrust" in bot_c_txt and "Bot_SectorNonDryGround" in bot_c_txt, (
+        "jkBot.c missing v170 Bot_SectorHasActiveThrust / Bot_SectorNonDryGround helpers"
+    )
+    assert "Bot_WallBetween" in bot_c_txt and "fullFallback" in bot_c_txt, (
+        "jkBot.c missing v170 Bot_WallBetween bridge-wall guard or fullFallback Always-Run retention"
+    )
+    assert "mergeAhead" in move_txt and "safeJump" in move_txt and "shoulderLethal" in move_txt and "maxStepClimb=0.34f" in move_txt, (
+        "jkBotNavigate.inc missing v170 leg_axis merge, safeJump, one-sided shoulderLethal, or 0.34u step-up climb assist"
+    )
+    assert "if (ok && *isDrop && Bot_OnFloorDoor(a->pos,a->sector)) return 0;" in nav_txt and "0.0f : 0.35f" in nav_txt, (
+        "jkBotNavigation.inc must reject phantom BOT_ROUTE_DROP edges through closed floor doors and allow 2.05u non-MotS drop arcs"
+    )
+    assert "Bot_ReactorTrapLive" in traps_txt and "Bot_Clear(self,self->sector,self->position,t->stand.pos,0.02f,1)" in traps_txt, (
+        "jkBotTraps.inc must expire stale joiner reactor cel==1 and guard Bot_ReactorHoldSafe with wall LOS"
+    )
+
 
 def build_and_run(src_root: Path) -> None:
     check_source_invariants(src_root)
@@ -315,6 +332,9 @@ def build_and_run(src_root: Path) -> None:
     extracted = "\n\n".join([
         extract_fn(beh_txt, "static int Bot_EnemyBase("),
         extract_fn(cbt_txt, "static int Bot_ProtectedPlayer("),
+        extract_fn(bot_txt, "static int Bot_SectorHasActiveThrust("),
+        extract_fn(bot_txt, "static int Bot_SectorUnstable("),
+        extract_fn(bot_txt, "static int Bot_SectorNonDryGround("),
         extract_fn(bot_txt, "static int Bot_SectorIsSealedThrustCap("),
         extract_fn(bot_txt, "static int Bot_InRecessedRibPocket("),
         extract_fn(bot_txt, "static int Bot_InUpwardThrustColumn("),
@@ -2964,7 +2984,61 @@ static void TestV170RunJumpNullSafety(void)
     self.actorParams.health = 45.0f;
     assert(Bot_RunJumpUsable(&self, 0, 1) == 1);
 
-    puts("PASS [16/16] Candidate v170 Bot_RunJumpUsable NULL-plan safety under active Force Speed");
+    puts("PASS [16/17] Candidate v170 Bot_RunJumpUsable NULL-plan safety under active Force Speed");
+}}
+
+static void TestV170InertUseThrustDryGround(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4];
+    SithThing self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+
+    /* Bespin sec 102 / sec 155 carry static SITH_SECTOR_USETHRUST with thrust==(0,0,0)
+       while m4_reactorthrust.cog is idle: must behave as ordinary dry ground! */
+    sec.flags = SITH_SECTOR_USETHRUST;
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_SectorHasActiveThrust(&sec) == 0);
+    assert(Bot_SectorUnstable(&sec) == 0);
+    assert(Bot_SectorNonDryGround(&sec) == 0);
+
+    /* Active reactor thrust (0,0,8) or antigrav tube (0,0,5) IS unstable non-dry ground! */
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 8.0f}};
+    assert(Bot_SectorHasActiveThrust(&sec) == 1);
+    assert(Bot_SectorUnstable(&sec) == 1);
+    assert(Bot_SectorNonDryGround(&sec) == 1);
+
+    /* NOGRAVITY and UNDERWATER remain flagged regardless of thrust vector */
+    sec.flags = SITH_SECTOR_NOGRAVITY;
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_SectorHasActiveThrust(&sec) == 0);
+    assert(Bot_SectorUnstable(&sec) == 1);
+    assert(Bot_SectorNonDryGround(&sec) == 1);
+
+    sec.flags = SITH_SECTOR_UNDERWATER;
+    assert(Bot_SectorHasActiveThrust(&sec) == 0);
+    assert(Bot_SectorUnstable(&sec) == 0);
+    assert(Bot_SectorNonDryGround(&sec) == 1);
+
+    /* Bot_ShouldSaberKite must NOT be muted in an inert USETHRUST sector (Bespin 102/155),
+       and MUST still be muted when thrust is genuinely active! */
+    bot.elite = 1;
+    bot.sabersOnly = 0;
+    GiveItem(&self, SITHBIN_CONCUSSION_RIFLE, 1.0f);
+    GiveItem(&self, SITHBIN_POWER, 80.0f);
+    rdModel3 sabMod = {{"sabv.3do"}};
+    enemy.playerInfo = &ep;
+    ep.rd_thing.model3 = &sabMod;
+    self.position = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    enemy.position = (rdVector3){{1.0f, 0.0f, 0.0f}};
+    enemy.physicsParams.vel = (rdVector3){{-1.0f, 0.0f, 0.0f}};
+    sec.flags = SITH_SECTOR_USETHRUST;
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 1.0f) == 1);
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 8.0f}};
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 1.0f) == 0);
+
+    puts("PASS [17/17] Candidate v170 inert USETHRUST dry-ground vs active thrust gating");
 }}
 
 int main(void)
@@ -2985,6 +3059,7 @@ int main(void)
     TestV161ExplosiveKiteSpeedAndStallFixes();
     TestV170MotsMagsealAndScoutSettle();
     TestV170RunJumpNullSafety();
+    TestV170InertUseThrustDryGround();
     puts("ALL v156..v170 MOTS, CTF & JK1 UNIT TESTS PASSED!");
     return 0;
 }}

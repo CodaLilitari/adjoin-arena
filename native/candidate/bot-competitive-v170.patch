@@ -1,9 +1,9 @@
 diff --git a/src/AI/jkBot.c b/src/AI/jkBot.c
 new file mode 100644
-index 0000000..ed849dc
+index 0000000..cedd87c
 --- /dev/null
 +++ b/src/AI/jkBot.c
-@@ -0,0 +1,5002 @@
+@@ -0,0 +1,5082 @@
 +/*
 + * Ordinary-client multiplayer bot input driver, reconstructed October 2026.
 + * Copyright (C) OpenJKDF2 contributors.
@@ -411,6 +411,48 @@ index 0000000..ed849dc
 +        Bot_Horizontal(Bot_Sub(frames[1].pos,frames[0].pos))>=0.05f;
 +}
 +
++/* True ONLY when sec has active non-zero thrust (e.g. m5 antigrav +5.0 Z or
++   live m4_reactorthrust +8.0 Z). Inert USETHRUST sectors with thrust==(0,0,0)
++   (e.g. Bespin m4 sec 102/155 while idle) behave as ordinary dry ground. */
++static int Bot_SectorHasActiveThrust(const SithSector *sec)
++{
++    return sec && (sec->flags&SITH_SECTOR_USETHRUST) && Bot_Len(sec->thrust)>=0.1f;
++}
++
++static int Bot_SectorUnstable(const SithSector *sec)
++{
++    return sec && ((sec->flags&SITH_SECTOR_NOGRAVITY) || Bot_SectorHasActiveThrust(sec));
++}
++
++static int Bot_SectorNonDryGround(const SithSector *sec)
++{
++    return sec && ((sec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_NOGRAVITY)) ||
++                   Bot_SectorHasActiveThrust(sec));
++}
++
++/* True ONLY when a solid world wall/surface blocks the segment from->to BEFORE
++   any unsafe sector adjoin (never mistakes a FALLDEATH adjoin for a wall). */
++static int Bot_WallBetween(SithThing *self, SithSector *sector, rdVector3 from, rdVector3 to, flex_t radius)
++{
++    rdVector3 direction=Bot_Sub(to,from);
++    flex_t distance=Bot_Len(direction);
++    if (!sector || distance<0.001f) return 0;
++    direction.x/=distance; direction.y/=distance; direction.z/=distance;
++    sithCollision_SearchForCollisions(sector,self,&from,&direction,distance,radius,RAYCAST_200);
++    SithCollision *hit;
++    int hitWall=0;
++    while ((hit=sithCollision_PopStack())!=NULL) {
++        if (hit->distance>distance-0.008f) continue;
++        if ((hit->type&SITHCOLLISION_ADJOINCROSS) && hit->surface &&
++            hit->surface->pAdjoin && !Bot_SectorSafe(hit->surface->pAdjoin->sector)) {
++            hitWall=0; break;
++        }
++        if (hit->type&SITHCOLLISION_WORLD) { hitWall=1; break; }
++    }
++    sithCollision_DecreaseStackLevel();
++    return hitWall;
++}
++
 +static int Bot_SectorIsSealedThrustCap(const SithSector *sec, SithSector **belowThrustOut)
 +{
 +    if (!sec || !sec->surfaces) return 0;
@@ -599,12 +641,11 @@ index 0000000..ed849dc
 +static int Bot_ShallowBed(SithSurface *s, flex_t immersion, SithSector *body)
 +{
 +    const int mask=SITH_SURFACE_FLOOR|SITH_SURFACE_HAS_COLLISION|SITH_SURFACE_WATER;
-+    const int unstable=SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY;
 +    return s && !s->pAdjoin && (s->flags&mask)==mask &&
 +        !(s->flags&(SITH_SURFACE_VERYDEEPWATER|SITH_SURFACE_ICY|SITH_SURFACE_VERYICY)) &&
 +        Bot_SectorSafe(s->pSector) && (s->pSector->flags&SITH_SECTOR_UNDERWATER) &&
-+        !(s->pSector->flags&unstable) && Bot_SectorSafe(body) &&
-+        !(body->flags&(unstable|SITH_SECTOR_UNDERWATER)) &&
++        !Bot_SectorUnstable(s->pSector) && Bot_SectorSafe(body) &&
++        !(body->flags&SITH_SECTOR_UNDERWATER) && !Bot_SectorUnstable(body) &&
 +        immersion>=0.0f && immersion<=BOT_FOOT_HEIGHT*0.5f;
 +}
 +
@@ -627,7 +668,7 @@ index 0000000..ed849dc
 +            SithSector *from=hit->surface->pSector, *to=hit->surface->pAdjoin->sector;
 +            if (!Bot_SectorSafe(to)) break;
 +            if (!(to->flags&SITH_SECTOR_UNDERWATER) ||
-+                ((from->flags|to->flags)&(SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)))
++                Bot_SectorUnstable(from) || Bot_SectorUnstable(to))
 +                waterEntry=-1.0f;
 +            else if (!(from->flags&SITH_SECTOR_UNDERWATER))
 +                waterEntry=hit->distance;
@@ -1108,19 +1149,36 @@ index 0000000..ed849dc
 +    if (steps<2) steps=2;
 +    flex_t step=dist/(flex_t)steps;
 +    static const flex_t railSigns[3]={0.0f,-1.0f,1.0f};
++    int maxSteps=steps;
 +    for (int ri=0;ri<3;ri++) {
 +        flex_t off=railSigns[ri]*halfWidth;
 +        rdVector3 start={pos.x+px*off,pos.y+py*off,pos.z+0.03f};
-+        if (ri>0 && !Bot_Clear(self,hint,(rdVector3){pos.x,pos.y,pos.z+0.03f},start,self->moveSize*0.55f,0))
++        if (ri>0 && !Bot_Clear(self,hint,(rdVector3){pos.x,pos.y,pos.z+0.03f},start,self->moveSize*0.55f,0)) {
++            if (Bot_WallBetween(self,hint,(rdVector3){pos.x,pos.y,pos.z+0.03f},start,self->moveSize*0.55f))
++                continue;
 +            return 0;
++        }
 +        rdVector3 prev=start;
 +        SithSector *curSec=hint;
 +        flex_t prevZ=pos.z;
-+        for (int i=1;i<=steps;i++) {
++        int limit=(ri==0) ? steps : maxSteps;
++        for (int i=1;i<=limit;i++) {
 +            flex_t d=step*(flex_t)i;
 +            rdVector3 p={start.x+ux*d,start.y+uy*d,prevZ+0.03f}, floor;
 +            SithSector *fsec=NULL;
-+            if (!Bot_Clear(self,curSec,prev,p,self->moveSize*0.60f,0)) return 0;
++            if (!Bot_Clear(self,curSec,prev,p,self->moveSize*0.60f,0)) {
++                /* A genuine solid wall (e.g. Bespin lower elevator room doorway
++                   ahead of a 0.50u walkway) stops forward coasting safely before
++                   any void; never treat a FALLDEATH adjoin as a solid wall! */
++                if (Bot_WallBetween(self,curSec,prev,p,self->moveSize*0.60f)) {
++                    if (ri==0) {
++                        if (i<2) return 0;
++                        maxSteps=i-1;
++                    }
++                    break;
++                }
++                return 0;
++            }
 +#ifdef JKBOT_SBX_ACTIVE
 +            if (Bot_SbxActive() ? Bot_SbxDropIsTrueHazard(self,p,curSec,NULL,NULL)
 +                                : Bot_DropIsLethal(p,curSec)) return 0;
@@ -1129,7 +1187,7 @@ index 0000000..ed849dc
 +#endif
 +            if (!Bot_Floor(p,curSec,BOT_FOOT_HEIGHT+0.35f,&floor,&fsec)) return 0;
 +            if (Bot_SectorLethalTrap(self,floor,fsec)) return 0;
-+            if (fsec && (fsec->flags&(SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++            if (Bot_SectorUnstable(fsec)) return 0;
 +            if (!allowWater && fsec && (fsec->flags&SITH_SECTOR_UNDERWATER)) return 0;
 +            if (fabsf(floor.z-prevZ)>Bot_Max(BOT_STEP_UP,step*1.55f+0.02f)) return 0;
 +            prev=(rdVector3){p.x,p.y,floor.z+0.03f};
@@ -1141,8 +1199,8 @@ index 0000000..ed849dc
 +}
 +
 +/* Aligned narrow-catwalk forward run (!diagonal, halfWidth>=moveSize+0.012,
-+   |v_perp|<=0.12) and medium-bridge strafe-run (diagonal, halfWidth=0.165,
-+   |v_perp|<=0.08). */
++   |v_perp|<=0.22) and medium-bridge strafe-run (diagonal, halfWidth=0.165,
++   |v_perp|<=0.14). */
 +static int Bot_BridgeRunAligned(SithThing *self, rdVector3 pos, SithSector *hint,
 +                                rdVector3 dir, flex_t dist, int diagonal)
 +{
@@ -1157,10 +1215,12 @@ index 0000000..ed849dc
 +        return vPerp<=maxPerp && Bot_BridgeRailClear(self,pos,hint,dir,Bot_Min(dist,0.42f),hw);
 +    }
 +#endif
++    flex_t maxRailD=(self->actorParams.extraSpeed>0.01f) ? 0.80f : 0.55f;
 +    if (diagonal)
-+        return vPerp<=0.08f && Bot_BridgeRailClear(self,pos,hint,dir,Bot_Max(dist,0.65f),0.165f);
++        return vPerp<=0.14f && Bot_BridgeRailClear(self,pos,hint,dir,Bot_Clamp(dist,0.45f,maxRailD),0.165f);
 +    flex_t hw=Bot_Max(self->moveSize+0.012f,0.077f);
-+    return vPerp<=0.12f && Bot_BridgeRailClear(self,pos,hint,dir,Bot_Max(dist,0.55f),hw);
++    flex_t maxFwdRail=(self->actorParams.extraSpeed>0.01f) ? 0.65f : 0.45f;
++    return vPerp<=0.22f && Bot_BridgeRailClear(self,pos,hint,dir,Bot_Clamp(dist,0.35f,maxFwdRail),hw);
 +}
 +
 +/* True when standing directly on a static solid 3DO fixture (e.g. a crate or
@@ -1297,7 +1357,7 @@ index 0000000..ed849dc
 +            Bot_InRecessedRibPocket(floor,sector,NULL))
 +            return 0;
 +#endif
-+        if (sprint && ((sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) ||
++        if (sprint && (Bot_SectorNonDryGround(sector) ||
 +            supportedZ-floor.z>step*1.55f+0.01f)) return 0;
 +        /* Floor normals already require z>=.55; 1.55 bounds the rise/run
 +           of those supported slopes, with only a small rounding allowance. */
@@ -1397,7 +1457,7 @@ index 0000000..ed849dc
 +        } else if ((hSpeed>0.05f || fabsf(self->physicsParams.vel.z)>0.02f) &&
 +                   Bot_Floor(p,self->sector,BOT_FOOT_HEIGHT+0.45f,&flr,&fsec) &&
 +                   !Bot_SectorLethalTrap(self,flr,fsec) &&
-+                   !(fsec && (fsec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)))) {
++                   !Bot_SectorNonDryGround(fsec)) {
 +            grounded=1;
 +        }
 +    }
@@ -1405,7 +1465,7 @@ index 0000000..ed849dc
 +        (self->physicsParams.flags&(SITH_PF_CROUCHING|SITH_PF_200000)) ||
 +        Bot_ActuallyOnWaterSurface(self) ||
 +        (self->actorParams.flags&SITH_AF_IMMOBILE) ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) ||
++        Bot_SectorNonDryGround(self->sector) ||
 +        ((self->attach_flags&SITH_ATTACH_SURFACE) && self->attachedSurface &&
 +         (self->attachedSurface->flags&(SITH_SURFACE_VERYDEEPWATER|
 +                                        SITH_SURFACE_ICY|SITH_SURFACE_VERYICY)))) return 0;
@@ -1478,7 +1538,7 @@ index 0000000..ed849dc
 +        }
 +        if (Bot_SectorLethalTrap(self,floor,sector)) { bot.tele.runWhy=1; return 0; }
 +        if ((sector->flags&SITH_SECTOR_NOGRAVITY) ||
-+            ((sector->flags&SITH_SECTOR_USETHRUST) &&
++            (Bot_SectorHasActiveThrust(sector) &&
 +             !(bot.followingRoute && bot.routeMode==BOT_ROUTE_JUMP && sector->thrust.z>0.5f))) {
 +            bot.tele.runWhy=2; return 0;
 +        }
@@ -1626,6 +1686,7 @@ index 0000000..ed849dc
 +            }
 +            if (botGroundFailDrop) dropCount++;
 +        }
++        int wantedFast=fast;
 +        if (!found || (Bot_NearLethalDropDir(self,self->position,self->sector,desired,0.30f) &&
 +                       !Bot_BridgeRunAligned(self,self->position,self->sector,desired,0.55f,0)))
 +            fast=diagonal=0;
@@ -1633,6 +1694,7 @@ index 0000000..ed849dc
 +                 !Bot_BridgeRunAligned(self,self->position,self->sector,desired,0.65f,1))
 +            diagonal=0;
 +        if (!found) {
++            int fullFallback=0;
 +            /* Closed sliding/airlock doors (e.g. C3_SASCOLORED.COG / 00_DOOR.COG)
 +               close their sector adjoins, causing Bot_SafeDirection to stop short
 +               of sithPlayerActions_Activate reach (moveSize+0.10). Step gently up
@@ -1690,7 +1752,7 @@ index 0000000..ed849dc
 +                    rdVector3 side={desired.x*cosf(a)-desired.y*sinf(a),desired.x*sinf(a)+desired.y*cosf(a),0};
 +                    if (!Bot_StepIntoMine(self,side,len) &&
 +                        !Bot_UnplannedCliffOrWaterDropEx(self,self->position,self->sector,side,0.34f,0,0.38f) &&
-+                        Bot_SafeDirection(self,side,0,len,&blocked)) { desired=side; found=1; }
++                        Bot_SafeDirection(self,side,0,len,&blocked)) { desired=side; found=1; fullFallback=1; }
 +                }
 +                if (!found) {
 +                    static const flex_t probeDepths[]={0.14f,0.10f,0.07f};
@@ -1715,7 +1777,7 @@ index 0000000..ed849dc
 +                    rdVector3 side={desired.x*cosf(a)-desired.y*sinf(a),desired.x*sinf(a)+desired.y*cosf(a),0};
 +                    if (!Bot_StepIntoMine(self,side,probeLen) &&
 +                        !Bot_UnplannedCliffOrWaterDropEx(self,self->position,self->sector,side,wideCliff,0,0.38f) &&
-+                        Bot_SafeDirection(self,side,0,probeLen,&blocked)) { desired=side; found=1; }
++                        Bot_SafeDirection(self,side,0,probeLen,&blocked)) { desired=side; found=1; fullFallback=1; }
 +                }
 +                if (!found) {
 +                    static const flex_t shortDepths[]={0.16f,0.10f,0.06f};
@@ -1741,6 +1803,12 @@ index 0000000..ed849dc
 +                }
 +            }
 +            if (!found) return;
++            /* Preserve Always-Run on full-corridor sidesteps around pillars/peers/
++               corners (Bot_RunAllowedDrop below still enforces stopping runway!). */
++            if (fullFallback && wantedFast && BT_ON(ALWAYS_RUN) &&
++                (!Bot_NearLethalDropDir(self,self->position,self->sector,desired,0.30f) ||
++                 Bot_BridgeRunAligned(self,self->position,self->sector,desired,0.55f,0)))
++                fast=1;
 +            wantDuck=botGroundWantDuck;
 +        }
 +    } else {
@@ -2210,7 +2278,7 @@ index 0000000..ed849dc
 +{
 +    if (threatOut) memset(threatOut,0,sizeof(*threatOut));
 +    if (!bot.elite || !self || !self->sector || !bot.world || !bot.world->aThings ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        Bot_SectorNonDryGround(self->sector)) return 0;
 +    BotEvadeThreat best={0};
 +    best.eta=1e9f;
 +    int nThings=Bot_ThingCount();
@@ -2544,7 +2612,7 @@ index 0000000..ed849dc
 +{
 +    if (!bot.elite || bot.sabersOnly || !target || !target->playerInfo) return 0;
 +    if (!Bot_HasWeapon(self,weapon) || Bot_ActiveCompetitiveGrip(self)) return 0;
-+    if (!self->sector || (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++    if (!self->sector || Bot_SectorNonDryGround(self->sector)) return 0;
 +    if (distance>3.6f || distance<0.05f) return 0;
 +    int enemyWep=Bot_WeaponFromModel(target->playerInfo->rd_thing.model3);
 +    int enemyCarb=(Main_bMotsCompat && enemyWep==JKBM_CARBONITE);
@@ -3638,7 +3706,7 @@ index 0000000..ed849dc
 +        bot.now>=bot.splashHopUntil && bot.now>=bot.nextSplashHop &&
 +        bot.now>=bot.kiteAirUntil && bot.now>=bot.nextJump &&
 +        (self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE)) &&
-+        !(self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) &&
++        !Bot_SectorNonDryGround(self->sector) &&
 +        Bot_AirRecoilSafe(self) &&
 +        !Bot_NearLethalDrop(self,self->position,self->sector,Main_bMotsCompat ? 1.25f : 0.45f)) {
 +        flex_t spMinMana=(distance<1.65f && sithInventory_GetInventory(self,SITHBIN_F_ABSORB)>0 &&
@@ -3996,7 +4064,17 @@ index 0000000..ed849dc
 +        nav.waterExitUntil>0 || (self->sector->flags&SITH_SECTOR_UNDERWATER)) {
 +        nav.deadSince=0; nav.deadLogged=0; nav.deadSeamUntil=0; nav.deadDropUntil=0; return 0;
 +    }
-+    if (!self->attach_flags) return 0;
++    if (!self->attach_flags && nav.deadDropUntil<=bot.now) return 0;
++    /* Keep thrusting horizontally in mid-air during a committed dead-end drop
++       hop (e.g. clearing the 2x6catwalk side curb on Bespin sec 102) so the
++       bot crosses the edge instead of hopping straight up and back down! */
++    if (!self->attach_flags && nav.deadDropUntil>bot.now && self->actorParams.health>=35.0f) {
++        rdVector3 aim={self->position.x+nav.deadDropDir.x,self->position.y+nav.deadDropDir.y,self->position.z};
++        Bot_Aim(self,aim,0);
++        Bot_ThrustAxes(self,nav.deadDropDir,0);
++        bot.keys[INPUT_FUNC_FAST]=1;
++        return 1;
++    }
 +    int node=Bot_Nearest(self);
 +    static flex_t distance[BOT_NODES];
 +    static int parent[BOT_NODES];
@@ -4043,7 +4121,8 @@ index 0000000..ed849dc
 +            Bot_Aim(self,aim,0);
 +            Bot_ThrustAxes(self,nav.deadDropDir,0);
 +            bot.keys[INPUT_FUNC_FAST]=1;
-+            if (self->attach_flags && Bot_Horizontal(self->physicsParams.vel)<0.30f &&
++            if (self->attach_flags &&
++                (Bot_Horizontal(self->physicsParams.vel)<0.30f || Bot_OnStaticFixture(self)) &&
 +                bot.now>=bot.nextJump && !bot.previous[INPUT_FUNC_JUMP]) {
 +                bot.keys[INPUT_FUNC_JUMP]=1;
 +                bot.nextJump=bot.now+0.65f;
@@ -4100,8 +4179,9 @@ index 0000000..ed849dc
 +        }
 +    }
 +    /* A fight from the pit, or a recovery jump, does not restart the count;
-+       the door waits for both. */
-+    if (!door || bot.targetSlot>=0 || !self->attach_flags) return 0;
++       the door waits only while a reachable enemy is actively engaged (not when
++       the enemy stands unreachable up on the pit rim, or after 4s stalled). */
++    if (!door || (!deadTargetOutOfReach && bot.now-nav.deadSince<4.0f) || !self->attach_flags) return 0;
 +    /* Over the seam first, where the pieces part: a bot standing on one
 +       piece by the wall it slides into was carried into the wall and held
 +       the door half open, pressing use for a minute. */
@@ -5689,7 +5769,7 @@ index 0000000..c8d425b
 +}
 diff --git a/src/AI/jkBotCombat.inc b/src/AI/jkBotCombat.inc
 new file mode 100644
-index 0000000..3dd8864
+index 0000000..2c667ca
 --- /dev/null
 +++ b/src/AI/jkBotCombat.inc
 @@ -0,0 +1,1734 @@
@@ -6619,7 +6699,7 @@ index 0000000..3dd8864
 +{
 +    if (!bot.elite || bot.sabersOnly || !self || !target || !self->sector || !shot) return 0;
 +    if (!(self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE)) ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        Bot_SectorNonDryGround(self->sector)) return 0;
 +    if (nav.ctf && nav.objective!=BOT_OBJECTIVE_NONE) return 0;
 +    flex_t dz=self->position.z-target->position.z;
 +    if (dz<=0.15f) return 0;
@@ -6815,7 +6895,7 @@ index 0000000..3dd8864
 +    if (!bot.elite || bot.sabersOnly || !self || !target || !self->sector || !self->actorParams.pPlayer) return 0;
 +    if (evadeKind==2 || distance<1.5f || distance>10.0f) return 0;
 +    if (!(self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE)) ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        Bot_SectorNonDryGround(self->sector)) return 0;
 +    if (nav.liftStep || nav.liftWaitAt>0 || bot.routeMode==BOT_ROUTE_LIFT ||
 +        (self->attach_flags&SITH_ATTACH_THINGFACE) ||
 +        Bot_NearLethalDrop(self,self->position,self->sector,0.35f)) return 0;
@@ -6859,7 +6939,7 @@ index 0000000..3dd8864
 +{
 +    if (!bot.elite || !self || !self->sector || !bot.world || !bot.world->aThings) return 0;
 +    if (evadeKind==2 || !(self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE)) ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) ||
++        Bot_SectorNonDryGround(self->sector) ||
 +        bot.keys[INPUT_FUNC_JUMP] || nav.combatJumpUntil>bot.now || bot.forceBin==SITHBIN_F_JUMP) {
 +        bot.duckDodgeUntil=0.0f;
 +        return 0;
@@ -7854,7 +7934,7 @@ index 0000000..878063c
 +}
 diff --git a/src/AI/jkBotForce.inc b/src/AI/jkBotForce.inc
 new file mode 100644
-index 0000000..79509fe
+index 0000000..1dd8ce7
 --- /dev/null
 +++ b/src/AI/jkBotForce.inc
 @@ -0,0 +1,1799 @@
@@ -8507,7 +8587,7 @@ index 0000000..79509fe
 +    if (Bot_NavigationWaiting(self) ||
 +        nav.waterExitUntil>0 || nav.seekingSurface || nav.crossingEntry ||
 +        bot.keys[INPUT_FUNC_ACTIVATE] || !Bot_SectorSafe(self->sector) ||
-+        (self->sector->flags&(SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) ||
++        Bot_SectorUnstable(self->sector) ||
 +        (self->physicsParams.flags&SITH_PF_CROUCHING) ||
 +        Bot_ActuallyOnWaterSurface(self) ||
 +        (self->actorParams.flags&SITH_AF_IMMOBILE) ||
@@ -8528,7 +8608,7 @@ index 0000000..79509fe
 +            self->physicsParams.vel.z<=0.35f && self->physicsParams.vel.z>=-2.20f &&
 +            Bot_Floor(p,self->sector,BOT_FOOT_HEIGHT+0.42f,&flr,&fsec) &&
 +            !Bot_SectorLethalTrap(self,flr,fsec) &&
-+            !(fsec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY));
++            !Bot_SectorNonDryGround(fsec);
 +        if (!skimOk) BOT_SPEED_NO(2);
 +    }
 +    if (!swim && Main_bMotsCompat && Bot_NearLethalDrop(self,self->position,self->sector,1.25f))
@@ -8701,7 +8781,7 @@ index 0000000..79509fe
 +        nav.forceJumpPending || nav.waterExitUntil>0 || Bot_ObjectiveUrgent(self) ||
 +        !(self->attach_flags&SITH_ATTACH_SURFACE) || !self->attachedSurface ||
 +        self->attachedSurface->surfaceInfo.face.normal.z<0.95f || !Bot_SectorSafe(self->sector) ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) ||
++        Bot_SectorNonDryGround(self->sector) ||
 +        (self->physicsParams.flags&SITH_PF_CROUCHING) ||
 +        Bot_ActuallyOnWaterSurface(self) ||
 +        (Main_bMotsCompat && Bot_NearLethalDrop(self,self->position,self->sector,1.35f)) ||
@@ -8744,7 +8824,7 @@ index 0000000..79509fe
 +        !(self->attach_flags&SITH_ATTACH_SURFACE) || !self->attachedSurface ||
 +        self->attachedSurface->surfaceInfo.face.normal.z<0.9999f ||
 +        self->attachedSurface->flags&(SITH_SURFACE_WATER|SITH_SURFACE_VERYDEEPWATER|SITH_SURFACE_ICY|SITH_SURFACE_VERYICY) ||
-+        !Bot_SectorSafe(self->sector) || self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY) ||
++        !Bot_SectorSafe(self->sector) || Bot_SectorNonDryGround(self->sector) ||
 +        (self->physicsParams.flags&(SITH_PF_CROUCHING|SITH_PF_FLY|SITH_PF_PARTIALGRAVITY)) ||
 +        Bot_ActuallyOnWaterSurface(self) ||
 +        !(self->physicsParams.flags&SITH_PF_USEGRAVITY) || self->actorParams.flags&(SITH_AF_IMMOBILE|SITH_AF_CONTROLSDISABLED) ||
@@ -9565,7 +9645,7 @@ index 0000000..79509fe
 +    int speedDownDry=BT_ON(SPEED_UPKEEP) && !darkSurgeNow &&
 +        sithInventory_GetInventory(self,SITHBIN_F_SPEED)>0 &&
 +        !sithInventory_IsInventoryActivated(self,SITHBIN_F_SPEED) &&
-+        self->sector && !(self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) &&
++        self->sector && !Bot_SectorNonDryGround(self->sector) &&
 +        !Bot_ActuallyOnWaterSurface(self) &&
 +        !(self->physicsParams.flags&SITH_PF_CROUCHING) &&
 +        !(self->actorParams.flags&SITH_AF_IMMOBILE);
@@ -12734,10 +12814,10 @@ index 0000000..a061a52
 +}
 diff --git a/src/AI/jkBotNavigate.inc b/src/AI/jkBotNavigate.inc
 new file mode 100644
-index 0000000..62355b4
+index 0000000..9146a29
 --- /dev/null
 +++ b/src/AI/jkBotNavigate.inc
-@@ -0,0 +1,3316 @@
+@@ -0,0 +1,3357 @@
 +/* Movement execution for jkBotNavigation.inc; ordinary inputs only. */
 +/* Stock FreeCam tilts forward thrust with head pitch. Keep the extra
 +   upward stroke inside checked water clearance, including its lateral drift. */
@@ -14014,14 +14094,23 @@ index 0000000..62355b4
 +                if (Bot_Clear(self,self->sector,self->position,beyond,self->collideSize*0.8f,0))
 +                    target=beyond;
 +            }
-+            if (!Bot_AxisMove(self,from>=0 ? bot.nodes[from].pos : thing->position,target))
++            if (!Bot_AxisMove(self,from>=0 ? bot.nodes[from].pos : thing->position,target)) {
++                bot.moveRun=BT_ON(ALWAYS_RUN); bot.moveBoost=0;
 +                Bot_Move(self,Bot_Sub(target,self->position),0);
++            } else {
++                rdVector3 remExit=Bot_Sub(target,self->position);
++                if (BT_ON(ALWAYS_RUN) && Bot_Horizontal(remExit)>0.16f && Bot_RunSafe(self,remExit,0)) {
++                    bot.keys[INPUT_FUNC_FAST]=1; bot.tele.asked=1;
++                }
++            }
 +            if (Bot_Horizontal(Bot_Sub(target,self->position))>0.02f)
 +                Bot_ThrustAxes(self,Bot_Sub(target,self->position),0);
 +            return 1;
 +        }
-+        if (!Bot_AxisMove(self,from>=0 ? bot.nodes[from].pos : self->position,bot.nodes[to].pos))
++        if (!Bot_AxisMove(self,from>=0 ? bot.nodes[from].pos : self->position,bot.nodes[to].pos)) {
++            bot.moveRun=BT_ON(ALWAYS_RUN); bot.moveBoost=0;
 +            Bot_Move(self,Bot_Sub(bot.nodes[to].pos,self->position),0);
++        }
 +        return 1;
 +    }
 +    if (!atStop || (BT_ON(LIFT_CALL) && still<0.3f)) {
@@ -14089,8 +14178,10 @@ index 0000000..62355b4
 +        }
 +        return 1;
 +    }
-+    if (!Bot_AxisMove(self,from>=0 ? bot.nodes[from].pos : self->position,bot.nodes[to].pos))
++    if (!Bot_AxisMove(self,from>=0 ? bot.nodes[from].pos : self->position,bot.nodes[to].pos)) {
++        bot.moveRun=BT_ON(ALWAYS_RUN); bot.moveBoost=0;
 +        Bot_Move(self,Bot_Sub(bot.nodes[to].pos,self->position),0);
++    }
 +    return 1;
 +}
 +
@@ -14378,7 +14469,11 @@ index 0000000..62355b4
 +                      !Bot_NearLethalDrop(self,bot.nodes[b].pos,bot.nodes[b].sector,dropProbe)
 +#endif
 +                     );
-+        if ((mode!=BOT_ROUTE_WALK && mode!=BOT_ROUTE_GATE && mode!=BOT_ROUTE_WATER_ENTRY && !safeDrop) ||
++        int safeJump=(mode==BOT_ROUTE_JUMP &&
++                      bot.nodes[b].pos.z>=bot.nodes[a].pos.z-0.18f &&
++                      !Bot_NearLethalDrop(self,bot.nodes[b].pos,bot.nodes[b].sector,dropProbe));
++        if ((mode!=BOT_ROUTE_WALK && mode!=BOT_ROUTE_GATE && mode!=BOT_ROUTE_WATER_ENTRY &&
++             mode!=BOT_ROUTE_RUNJUMP && !safeDrop && !safeJump) ||
 +            nav.liftForNode[b]) return 1;
 +        if (Main_bMotsCompat && self->actorParams.extraSpeed>0.01f &&
 +            Bot_NearLethalDrop(self,bot.nodes[b].pos,bot.nodes[b].sector,0.55f)) return 1;
@@ -14407,7 +14502,9 @@ index 0000000..62355b4
 +        rdVector3 dir={desired.x*cosf(a)-desired.y*sinf(a),desired.x*sinf(a)+desired.y*cosf(a),0};
 +        if (!Bot_SafeDirection(self,dir,0,0.30f,&blocked)) continue;
 +        rdVector3 aim={self->position.x+dir.x,self->position.y+dir.y,self->position.z};
-+        Bot_Aim(self,aim,0); Bot_Move(self,dir,0);
++        Bot_Aim(self,aim,0);
++        bot.moveRun=BT_ON(ALWAYS_RUN); bot.moveBoost=0;
++        Bot_Move(self,dir,0);
 +        if (transfer.trace && bot.now>=transfer.nextExploreLog) {
 +            transfer.nextExploreLog=bot.now+1;
 +            fprintf(stderr,"BOT_NAV_FALLBACK name=%s t=%.3f objective=%d sector=%u fwd=%.5f slide=%.5f\n",
@@ -14479,11 +14576,7 @@ index 0000000..62355b4
 +        !(self->sector->flags&SITH_SECTOR_FALLDEATH);
 +    if ((!(self->attach_flags&SITH_ATTACH_SURFACE) && !onCatwalk) || !self->sector ||
 +        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_NOGRAVITY)) ||
-+        ((self->sector->flags&SITH_SECTOR_USETHRUST)
-+#ifdef JKBOT_SBX_ACTIVE
-+         && (!Bot_SbxActive() || Bot_SbxSectorHasActiveThrust(self->sector))
-+#endif
-+        )) return;
++        Bot_SectorHasActiveThrust(self->sector)) return;
 +    flex_t radius=Bot_Max(self->moveSize,0.025f);
 +    flex_t f=bot.axes[INPUT_FUNC_FORWARD], s=bot.axes[INPUT_FUNC_SLIDE]*BOT_STRAFE_GAIN;
 +    if (f<0) f*=0.5f;
@@ -14717,23 +14810,30 @@ index 0000000..62355b4
 +            flex_t runDist=Bot_Max(Bot_Runway(self,1,0),0.55f);
 +            bridgeRunOk=Bot_BridgeRunAligned(self,self->position,self->sector,moveRef,runDist,0);
 +        }
-+        int shoulderDrops=0;
++        int shoulderDrops=0, shoulderLethal=0;
 +        for (int side=-1;side<=1;side+=2) {
 +            rdVector3 shoulder={pos.x+perp.x*side*0.26f,pos.y+perp.y*side*0.26f,pos.z};
 +            if (Bot_Clear(self,self->sector,pos,shoulder,radius*0.65f,0)) {
 +                if (!Bot_Floor(shoulder,self->sector,BOT_FOOT_HEIGHT+0.40f,&floor,&sector) ||
 +                    (!allowWater && sector && (sector->flags&SITH_SECTOR_UNDERWATER))) {
 +                    shoulderDrops++;
-+                    /* True lethal drop (SITH_SECTOR_FALLDEATH or >2.50u dry void) ->
-+                       engage lethal-edge guard immediately (excludes water & lifts). */
++                    /* True lethal drop (SITH_SECTOR_FALLDEATH or >2.15u dry void) ->
++                       track lethal shoulder; engage beam throttle immediately when
++                       BOTH sides drop (narrow unrailed catwalk), while one-sided
++                       wide balconies defer to the tighter +/-0.14u dropEdge check
++                       when lethalAhead==0 && velLethal==0! */
 +                    if (Bot_DropIsLethal(shoulder,self->sector))
-+                        nearLethal=1;
++                        shoulderLethal=1;
 +                }
 +            }
 +        }
-+        if (shoulderDrops>=2 || nearLethal) {
++        if (shoulderDrops>=2) {
 +            narrowBeam=1;
++            if (shoulderLethal) nearLethal=1;
 +            if (nearLethal && !bridgeRunOk) bot.keys[INPUT_FUNC_FAST]=0;
++        } else if (nearLethal) {
++            narrowBeam=1;
++            if (!bridgeRunOk) bot.keys[INPUT_FUNC_FAST]=0;
 +        }
 +        int dropEdge[2]={0,0}, safeEdge[2]={0,0};
 +        flex_t sideDropAllow=(allowDrop || nextIsDrop) ? (Bot_MaxDropLimit()+0.35f) :
@@ -15674,41 +15774,60 @@ index 0000000..62355b4
 +            int squaring=BT_ON(LEG_SQUARE) && nav.squareNode==nodeIndex+1 && bot.now<nav.squareUntil;
 +            if (fabsf(off)>0.015f && fabsf(off)<0.3f && along>-0.3f && along<length &&
 +                (!Bot_SafeDirection(self,direct,0,wanted,&blocked) || (BT_ON(LEG_SQUARE) && !Bot_BodyClear(self,direct)))) {
-+                flex_t ahead=Bot_Clamp(along,0,length)+0.04f;
-+                rdVector3 onto={a.x+ux*ahead-self->position.x,a.y+uy*ahead-self->position.y,0};
++                /* Smooth forward merge onto the checked leg axis first (keeps
++                   full Always-Run speed through doorways instead of downshifting
++                   to walk whenever |off| <= 0.091u); fall back to tight +0.04u
++                   merge or perpendicular jamb clear only if needed. */
++                flex_t mergeAhead=Bot_Min(length,Bot_Max(along,0.0f)+Bot_Max(0.18f,fabsf(off)*1.5f));
++                flex_t tightAhead=Bot_Clamp(along,0,length)+0.04f;
++                rdVector3 onto={a.x+ux*mergeAhead-self->position.x,a.y+uy*mergeAhead-self->position.y,0};
 +                flex_t step=Bot_Horizontal(onto);
-+                rdVector3 toward={onto.x/step,onto.y/step,0};
++                rdVector3 toward=step>0.001f ? (rdVector3){onto.x/step,onto.y/step,0} : (rdVector3){0,0,0};
++                int ontoOk=(step>0.001f && Bot_SafeDirection(self,toward,0,step,&blocked) &&
++                            (!(squaring || BT_ON(LEG_SQUARE)) || Bot_BodyClear(self,toward)));
++                if (!ontoOk && fabsf(mergeAhead-tightAhead)>0.01f) {
++                    onto=(rdVector3){a.x+ux*tightAhead-self->position.x,a.y+uy*tightAhead-self->position.y,0};
++                    step=Bot_Horizontal(onto);
++                    toward=step>0.001f ? (rdVector3){onto.x/step,onto.y/step,0} : (rdVector3){0,0,0};
++                    ontoOk=(step>0.001f && Bot_SafeDirection(self,toward,0,step,&blocked) &&
++                            (!(squaring || BT_ON(LEG_SQUARE)) || Bot_BodyClear(self,toward)));
++                }
 +                /* leg_square: against the wall beside the opening that slant
 +                   meets the jamb too; step square onto the line, and keep
 +                   at it until the body is clear of the jamb. */
 +                rdVector3 square={off*uy,-off*ux,0}, across={square.x/fabsf(off),square.y/fabsf(off),0};
-+                if (step>0.001f && Bot_SafeDirection(self,toward,0,step,&blocked) &&
-+                    (!(squaring || BT_ON(LEG_SQUARE)) || Bot_BodyClear(self,toward))) {
++                if (ontoOk) {
 +                    d=onto;
-+                    if (squaring || step<=0.10f) bot.moveRun=bot.moveBoost=0;
++                    if (!BT_ON(ALWAYS_RUN) && (squaring || step<=0.10f)) bot.moveRun=bot.moveBoost=0;
 +                    else bot.moveBoost=0;
 +                    bot.tele.legAxis+=bot.frameDt;
 +                } else if (BT_ON(LEG_SQUARE) && Bot_SafeDirection(self,across,0,fabsf(off),&blocked)) {
-+                    d=square; bot.moveRun=bot.moveBoost=0; bot.tele.legAxis+=bot.frameDt; bot.tele.legSquare+=bot.frameDt;
-+                    nav.squareNode=nodeIndex+1; nav.squareUntil=bot.now+1.0f;
++                    d=square;
++                    if (!BT_ON(ALWAYS_RUN) || fabsf(off)<=0.025f) bot.moveRun=bot.moveBoost=0;
++                    else bot.moveBoost=0;
++                    bot.tele.legAxis+=bot.frameDt; bot.tele.legSquare+=bot.frameDt;
++                    nav.squareNode=nodeIndex+1; nav.squareUntil=bot.now+0.25f;
 +                }
 +            }
 +        }
 +    }
-+    /* Step-up climb assist (e.g. Bespin central pit ring sec 15 -> sec 6/3,
-+       dz=0.195..0.213): Bot_NavDirectMove gets blocked by the vertical riser
-+       face, so thrust directly toward the upper node while jumping and hold
-+       horizontal thrust in mid-air until landing on the upper step. */
-+    flex_t maxStepClimb=Main_bMotsCompat ? 0.32f : BOT_STEP_UP;
++    /* Step-up climb assist (e.g. Bespin central pit ring sec 15 -> sec 4..7/3,
++       dz=0.195..0.34): Bot_NavDirectMove / Bot_SafeDirection gets blocked by the
++       vertical riser face, so jump directly onto the upper step even while running
++       instead of pacing sideways in lip_escape! */
++    flex_t maxStepClimb=0.34f;
 +    if (mode==BOT_ROUTE_WALK && d.z>0.065f && d.z<=maxStepClimb && Bot_Horizontal(d)<0.75f &&
 +        !Bot_LowCeilingAt(self,self->position,self->sector)) {
 +        rdVector3 blocked;
 +        flex_t dh=Bot_Horizontal(d);
 +        int riserBlocked=!Bot_SafeDirection(self,d,0,dh,&blocked) && !botGroundFailDrop;
 +        if (self->attach_flags && bot.now>=bot.nextJump &&
-+            ((d.z<=BOT_STEP_UP && dh<0.48f) || riserBlocked) && Bot_Horizontal(self->physicsParams.vel)<0.55f) {
++            ((d.z<=BOT_STEP_UP && dh<0.48f && Bot_Horizontal(self->physicsParams.vel)<0.55f) ||
++             (riserBlocked && dh<0.55f))) {
 +            bot.keys[INPUT_FUNC_JUMP]=1; bot.nextJump=bot.now+0.65f;
 +            nav.stepJumpUntil=bot.now+0.45f;
++            bot.tele.moved=1;
++            if (BT_ON(ALWAYS_RUN)) { bot.keys[INPUT_FUNC_FAST]=1; bot.tele.asked=1; }
 +            Bot_ThrustAxes(self,d,0); return;
 +        }
 +    }
@@ -15717,6 +15836,8 @@ index 0000000..62355b4
 +        rdVector3 hiFrom={self->position.x,self->position.y,Bot_Max(self->position.z,node->pos.z)+0.02f};
 +        rdVector3 hiTo={node->pos.x,node->pos.y,hiFrom.z};
 +        if (Bot_Clear(self,self->sector,hiFrom,hiTo,self->collideSize*0.8f,0)) {
++            bot.tele.moved=1;
++            if (BT_ON(ALWAYS_RUN)) { bot.keys[INPUT_FUNC_FAST]=1; bot.tele.asked=1; }
 +            Bot_ThrustAxes(self,d,0); return;
 +        }
 +    }
@@ -15932,7 +16053,7 @@ index 0000000..62355b4
 +                rdVector3 outDir={-f->normal.x/nh,-f->normal.y/nh,0};
 +                flex_t pz=Bot_Clamp(self->position.z,pMinZ+0.08f,pMaxZ-0.06f);
 +                rdVector3 probe={pc.x+outDir.x*0.24f,pc.y+outDir.y*0.24f,pz};
-+                if (!(nb->flags&SITH_SECTOR_USETHRUST)) {
++                if (!Bot_SectorHasActiveThrust(nb)) {
 +                    rdVector3 flr; SithSector *fsec=NULL;
 +                    if (!Bot_Floor(probe,nb,1.65f,&flr,&fsec) || Bot_DropIsLethal(probe,nb))
 +                        continue;
@@ -15969,7 +16090,7 @@ index 0000000..62355b4
 +        for (int i=0;i<bot.nNodes;i++) {
 +            BotNode *n=&bot.nodes[i];
 +            if (nav.liftForNode[i] || !n->sector ||
-+                (n->sector->flags&(SITH_SECTOR_USETHRUST|SITH_SECTOR_UNDERWATER)) ||
++                (n->sector->flags&SITH_SECTOR_UNDERWATER) || Bot_SectorHasActiveThrust(n->sector) ||
 +                Bot_SectorIsSealedThrustCap(n->sector,NULL))
 +                continue;
 +            flex_t hd=Bot_Horizontal(Bot_Sub(n->pos,self->position));
@@ -16056,10 +16177,10 @@ index 0000000..62355b4
 +#endif
 diff --git a/src/AI/jkBotNavigation.inc b/src/AI/jkBotNavigation.inc
 new file mode 100644
-index 0000000..e42af13
+index 0000000..c2fab6e
 --- /dev/null
 +++ b/src/AI/jkBotNavigation.inc
-@@ -0,0 +1,4578 @@
+@@ -0,0 +1,4586 @@
 +/* Ordinary-input navigation; see jkBot.c for license.
 + * The graph is made from the loaded map, not a map-name waypoint lookup.
 + * CTF observes stock CTF_MAIN bindings and synchronized flag attachment state;
@@ -17705,7 +17826,7 @@ index 0000000..e42af13
 +        for (int j=0;j<bot.nNodes && nExits<32;j++) {
 +            BotNode *b=&bot.nodes[j];
 +            if (nav.liftForNode[j] || !b->sector ||
-+                (b->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST)) ||
++                (b->sector->flags&SITH_SECTOR_UNDERWATER) || Bot_SectorHasActiveThrust(b->sector) ||
 +                Bot_SectorIsSealedThrustCap(b->sector,NULL))
 +                continue;
 +            if (b->pos.z<=lowestEntryZ+0.35f) continue;
@@ -17839,12 +17960,12 @@ index 0000000..e42af13
 +    if (bot.nNodes>=BOT_NODES || !isfinite(px) || !isfinite(py) || !isfinite(surfZ)) return;
 +    rdVector3 probe={px,py,surfZ+BOT_FOOT_HEIGHT+0.04f};
 +    SithSector *psec=Bot_SectorAt(&probe,thing->sector);
-+    if (!Bot_SectorSafe(psec) || (psec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return;
++    if (!Bot_SectorSafe(psec) || Bot_SectorNonDryGround(psec)) return;
 +    rdVector3 standing; SithSector *fsec=NULL; int fixIdx=-1;
 +    if (!Bot_StandingFloor(probe,psec,0.30f,&standing,&fsec,0,&fixIdx,0)) return;
 +    if (fixIdx!=thingIdx || !Bot_SectorSafe(fsec) ||
 +        standing.z<surfZ+BOT_FOOT_HEIGHT-0.12f ||
-+        (fsec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return;
++        Bot_SectorNonDryGround(fsec)) return;
 +    /* Reject fixture tops whose overhead clearance is below standing
 +       clearance (<0.220u, e.g. 0.200u crate-under-bunker-ceiling pinch). */
 +    flex_t groundZ=standing.z-BOT_FOOT_HEIGHT;
@@ -18192,6 +18313,8 @@ index 0000000..e42af13
 +
 +/* Sample supporting floors: no water/void crossing, bounded rises and
 +   explicitly directed drops. Floors and clearance are checked separately. */
++static int Bot_OnFloorDoor(rdVector3 pos, SithSector *sector);
++
 +static int Bot_WalkableSpan(BotNode *a, BotNode *b, int *isDrop, flex_t minLength)
 +{
 +    rdVector3 delta=Bot_Sub(b->pos,a->pos);
@@ -18241,6 +18364,12 @@ index 0000000..e42af13
 +    }
 +    if (fabsf(previousZ-b->pos.z)>0.2f) return 0;
 +    if (!Bot_PortalGroundClear(a->sector,sweepA,sweepB)) return 0;
++    /* A drop edge must pass vertically from sweepB down to b->pos without
++       passing through a solid closed floor door or thin deck seam. */
++    if (dropping) {
++        SithSector *topSec=Bot_SectorAt(&sweepB,a->sector);
++        if (!topSec || !Bot_Clear(NULL,topSec,sweepB,b->pos,0.050f,1)) return 0;
++    }
 +    *isDrop=dropping;
 +    return 1;
 +}
@@ -18314,6 +18443,7 @@ index 0000000..e42af13
 +static int Bot_Walkable(BotNode *a, BotNode *b, int *isDrop)
 +{
 +    int ok=Bot_WalkableSpan(a,b,isDrop,0.025f) || Bot_WalkableStepped(a,b,isDrop);
++    if (ok && *isDrop && Bot_OnFloorDoor(a->pos,a->sector)) return 0;
 +    if (ok && *isDrop && a->pos.z-b->pos.z>0.16f &&
 +        Bot_CeilingHeightAt(NULL,b->pos,b->sector,0.36f)<0.32f)
 +        return 0;
@@ -18437,10 +18567,10 @@ index 0000000..e42af13
 +#endif
 +    rdVector3 delta=Bot_Sub(b->pos,a->pos);
 +    flex_t horizontal=Bot_Horizontal(delta), gravity=bot.world->gravity;
-+    flex_t maxArcDrop=Bot_MaxDropLimit()+(Main_bMotsCompat ? 0.0f : 0.25f);
++    flex_t maxArcDrop=Bot_MaxDropLimit()+(Main_bMotsCompat ? 0.0f : 0.35f);
 +    if (delta.z>=-0.18f || delta.z < -maxArcDrop || horizontal<0.02f || horizontal>1.25f ||
 +        gravity<0.1f || nav.jumpVelocity<0.1f || nav.maxRunSpeed<0.1f ||
-+        ((a->sector->flags|b->sector->flags)&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        Bot_SectorNonDryGround(a->sector) || Bot_SectorNonDryGround(b->sector)) return 0;
 +    if (Bot_OnFloorDoor(a->pos,a->sector)) return 0;
 +#ifdef JKBOT_MOTS_ACTIVE
 +    if (Main_bMotsCompat && !Bot_MotsDropLandingSafe(a->pos,b->pos,b->sector)) return 0;
@@ -18517,12 +18647,11 @@ index 0000000..e42af13
 +        !(self->actorParams.maxThrust>0 && bot.world->gravity>0)) return 0;
 +    rdVector3 delta=Bot_Sub(b->pos,a->pos);
 +    flex_t length=Bot_Horizontal(delta);
-+    const int unsafe=SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY;
 +    /* fjump_standstill also checks level and slightly lower landings this way. */
 +    flex_t lowest=BT_ON(FJUMP_STANDSTILL) ? -0.18f : 0.0f;
 +    if (!((length>=0.16f || (length>=0.02f && delta.z>0.3f)) && length<=1.2f && delta.z>lowest && delta.z<=1.6f) ||
 +        !Bot_SectorSafe(a->sector) || !Bot_SectorSafe(b->sector) ||
-+        ((a->sector->flags|b->sector->flags)&unsafe)) return 0;
++        Bot_SectorNonDryGround(a->sector) || Bot_SectorNonDryGround(b->sector)) return 0;
 +    flex_t dt=bot.physicsStep,control=Bot_Max(dt,bot.frameDt);
 +    if (BT_ON(FJUMP_MARGIN)) {
 +        /* fjump_margin: fly the check at the averaged frame time, not one
@@ -18585,7 +18714,7 @@ index 0000000..e42af13
 +            } else return 0;
 +        }
 +        swept=pos; sector=Bot_SectorAt(&pos,sector);
-+        if (!Bot_SectorSafe(sector) || (sector->flags&unsafe)) return 0;
++        if (!Bot_SectorSafe(sector) || Bot_SectorNonDryGround(sector)) return 0;
 +        if (lands) {
 +            rdVector3 standing; SithSector *floor=NULL;
 +            rdVector3 probe={pos.x,pos.y,pos.z+0.06f};
@@ -19135,7 +19264,7 @@ index 0000000..e42af13
 +                        for (int m=2;m>k;m--) { vertUp[m]=vertUp[m-1]; vertUpD[m]=vertUpD[m-1]; }
 +                        vertUp[k]=j; vertUpD[k]=key; break;
 +                    }
-+                } else if (d.z < -0.28f && d.z >= -maxDrop && h<=vertDownH) {
++                } else if (d.z < -0.28f && d.z >= -(maxDrop+(Main_bMotsCompat ? 0.0f : 0.35f)) && h<=vertDownH) {
 +                    flex_t key=h+0.15f*(-d.z)-(bot.nodes[j].item>=0 ? 0.15f : 0.0f);
 +                    for (int k=0;k<3;k++) if (key<vertDownD[k]) {
 +                        for (int m=2;m>k;m--) { vertDown[m]=vertDown[m-1]; vertDownD[m]=vertDownD[m-1]; }
@@ -19850,7 +19979,7 @@ index 0000000..e42af13
 +    if (best<0 && Bot_InUpwardThrustColumn(self,&ts)) {
 +        for (int i=0;i<bot.nNodes;i++) {
 +            BotNode *n=&bot.nodes[i];
-+            if (!n->sector || (n->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST))) continue;
++            if (!n->sector || (n->sector->flags&SITH_SECTOR_UNDERWATER) || Bot_SectorHasActiveThrust(n->sector)) continue;
 +            flex_t hd=Bot_Horizontal(Bot_Sub(n->pos,self->position));
 +            flex_t dz=fabsf(n->pos.z-self->position.z);
 +            if (hd>2.35f || dz>2.20f) continue;
@@ -19921,7 +20050,7 @@ index 0000000..e42af13
 +            SithThing *et=jkPlayer_playerInfos[i].pLocalPlayer;
 +            if (!et || et==self || (et->flags&SITH_TF_DEAD) || et->actorParams.health<=0.0f ||
 +                !et->sector || !Bot_SectorSafe(et->sector) ||
-+                (et->sector->flags&(SITH_SECTOR_USETHRUST|SITH_SECTOR_UNDERWATER)) ||
++                (et->sector->flags&SITH_SECTOR_UNDERWATER) || Bot_SectorHasActiveThrust(et->sector) ||
 +                Bot_SectorIsSealedThrustCap(et->sector,NULL))
 +                continue;
 +            int freshSeen=(bot.seenSlotAt[i]>0.0f && bot.now-bot.seenSlotAt[i]<10.0f);
@@ -20640,7 +20769,7 @@ index 0000000..e42af13
 +}
 diff --git a/src/AI/jkBotOrdnance.inc b/src/AI/jkBotOrdnance.inc
 new file mode 100644
-index 0000000..cf53aa1
+index 0000000..bcd702b
 --- /dev/null
 +++ b/src/AI/jkBotOrdnance.inc
 @@ -0,0 +1,718 @@
@@ -20759,7 +20888,7 @@ index 0000000..cf53aa1
 +                break;
 +            }
 +            SithSector *nsec=Bot_SectorAt(&nxt,sec);
-+            if (!Bot_SectorSafe(nsec) || (nsec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) {
++            if (!Bot_SectorSafe(nsec) || Bot_SectorNonDryGround(nsec)) {
 +                if (d<=0.86f) ok=0;
 +                break;
 +            }
@@ -20976,7 +21105,7 @@ index 0000000..cf53aa1
 +{
 +    if (bot.sabersOnly) return 0;
 +    if (!self || !self->sector || !(self->attach_flags&(SITH_ATTACH_SURFACE|SITH_ATTACH_THINGFACE)) ||
-+        (self->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY)) ||
++        Bot_SectorNonDryGround(self->sector) ||
 +        bot.routeMode==BOT_ROUTE_LIFT || nav.liftWaitAt>0 || nav.liftStep ||
 +        bot.now<nav.mineClearUntil || nav.jumpUntil>bot.now || nav.forceJumpPending) return 0;
 +    /* Do not place a mine on top of a moving lift deck itself. */
@@ -21841,10 +21970,10 @@ index 0000000..ca35a8d
 +}
 diff --git a/src/AI/jkBotRunJump.inc b/src/AI/jkBotRunJump.inc
 new file mode 100644
-index 0000000..e822a86
+index 0000000..9858dd0
 --- /dev/null
 +++ b/src/AI/jkBotRunJump.inc
-@@ -0,0 +1,1539 @@
+@@ -0,0 +1,1533 @@
 +/* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT */
 +/* Running jumps: a jump released at running speed keeps that speed through
 +   the air (the stock Force Jump script adds its upward velocity to the
@@ -22033,7 +22162,6 @@ index 0000000..e822a86
 +    rdVector3 delta=Bot_Sub(b->pos,a->pos);
 +    flex_t length=Bot_Horizontal(delta),radius=self->moveSize;
 +    rdVector3 direction={delta.x/length,delta.y/length,0};
-+    const int unsafe=SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY;
 +    const flex_t dt=0.02f;
 +    const flex_t control=Bot_Max(dt,bot.frameDt>0 && bot.frameDt<=0.10f ? bot.frameDt : 1.0f/30.0f);
 +    const flex_t decay=1.0f-dt*self->physicsParams.airDrag;
@@ -22054,7 +22182,7 @@ index 0000000..e822a86
 +            if (vz<0 && along>=0.5f*length && along<=length+0.4f) {
 +                SithSector *here=Bot_SectorAt(&pos,sector);
 +                rdVector3 standing; SithSector *floor=NULL;
-+                if (Bot_SectorSafe(here) && !(here->flags&unsafe) &&
++                if (Bot_SectorSafe(here) && !Bot_SectorNonDryGround(here) &&
 +                    Bot_Floor(pos,here,BOT_FOOT_HEIGHT+0.35f,&standing,&floor) &&
 +                    standing.z<=pos.z+0.10f && standing.z>=b->pos.z-0.9f) {
 +                    BotNode foothold={.pos=standing,.sector=floor}; int drop=0;
@@ -22071,7 +22199,7 @@ index 0000000..e822a86
 +                            if (!Bot_Clear(NULL,under,at,ahead,radius,1)) break;
 +                            rdVector3 rest; SithSector *support=NULL;
 +                            under=Bot_SectorAt(&ahead,under);
-+                            if (!Bot_SectorSafe(under) || (under->flags&unsafe) ||
++                            if (!Bot_SectorSafe(under) || Bot_SectorNonDryGround(under) ||
 +                                !Bot_Floor(ahead,under,BOT_FOOT_HEIGHT+0.06f,&rest,&support)) { safeCoast=0; break; }
 +#ifdef JKBOT_MOTS_ACTIVE
 +                            if (Main_bMotsCompat && Bot_NearLethalDrop(self,rest,support,JKBM_ABYSS_RUNJUMP_MARGIN)) {
@@ -22091,9 +22219,9 @@ index 0000000..e822a86
 +                pos.z>=b->pos.z-0.03f && pos.z<=b->pos.z+0.55f && vz<=1.2f) {
 +                SithSector *wallSec=Bot_SectorAt(&swept,sector);
 +                rdVector3 standing; SithSector *floor=NULL;
-+                if (Bot_SectorSafe(wallSec) && !(wallSec->flags&unsafe) &&
++                if (Bot_SectorSafe(wallSec) && !Bot_SectorNonDryGround(wallSec) &&
 +                    Bot_Floor(swept,wallSec,BOT_FOOT_HEIGHT+0.72f,&standing,&floor) &&
-+                    Bot_SectorSafe(floor) && !(floor->flags&unsafe) &&
++                    Bot_SectorSafe(floor) && !Bot_SectorNonDryGround(floor) &&
 +                    fabsf(standing.z-b->pos.z)<=0.10f) {
 +#ifdef JKBOT_MOTS_ACTIVE
 +                    if (Main_bMotsCompat && Bot_NearLethalDrop(self,standing,floor,JKBM_ABYSS_RUNJUMP_MARGIN))
@@ -22111,7 +22239,7 @@ index 0000000..e822a86
 +        }
 +        swept=pos; sector=Bot_SectorAt(&pos,sector);
 +        int leaving=runJumpSurf && vz>0 && sector==a->sector && pos.z<=a->pos.z+radius+0.05f;
-+        if (!Bot_SectorSafe(sector) || ((sector->flags&unsafe) && !leaving)) return 0;
++        if (!Bot_SectorSafe(sector) || (Bot_SectorNonDryGround(sector) && !leaving)) return 0;
 +#ifdef JKBOT_MOTS_ACTIVE
 +        if (Main_bMotsCompat && !leaving && Bot_DropIsLethal(pos,sector)) return 0;
 +#endif
@@ -22136,12 +22264,12 @@ index 0000000..e822a86
 +            if (!Bot_Clear(NULL,under,at,ahead,radius,1)) break;
 +            rdVector3 rest; SithSector *support=NULL;
 +            under=Bot_SectorAt(&ahead,under);
-+            if (!Bot_SectorSafe(under) || (under->flags&unsafe) || Bot_DropIsLethal(ahead,under)) return 0;
++            if (!Bot_SectorSafe(under) || Bot_SectorNonDryGround(under) || Bot_DropIsLethal(ahead,under)) return 0;
 +            flex_t stepTol=Main_bMotsCompat ? (BOT_FOOT_HEIGHT+0.06f) : (BOT_FOOT_HEIGHT+0.14f);
 +            if (!Bot_Floor(ahead,under,stepTol,&rest,&support)) {
 +                if (!Main_bMotsCompat && done>=0.24f &&
 +                    Bot_Floor(ahead,under,BOT_FOOT_HEIGHT+1.45f,&rest,&support) &&
-+                    Bot_SectorSafe(support) && !(support->flags&unsafe) &&
++                    Bot_SectorSafe(support) && !Bot_SectorNonDryGround(support) &&
 +                    !Bot_SectorLethalTrap(self,rest,support))
 +                    break;
 +                return 0;
@@ -22169,7 +22297,7 @@ index 0000000..e822a86
 +        sector=Bot_SectorAt(&start,a->sector);
 +    }
 +    flex_t probe=BOT_FOOT_HEIGHT+(start.z-a->pos.z)+0.35f+0.62f*length;
-+    if (!Bot_SectorSafe(sector) || (sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST)) ||
++    if (!Bot_SectorSafe(sector) || (sector->flags&SITH_SECTOR_UNDERWATER) || Bot_SectorHasActiveThrust(sector) ||
 +        !Bot_Floor(start,sector,probe,&floor,&support) || fabsf(floor.z-a->pos.z)>0.05f+0.62f*length) return 0;
 +    SithThing *self=sithPlayer_g_pLocalPlayerThing;
 +    flex_t r=(self && isfinite(self->moveSize) && self->moveSize>=0.02f && self->moveSize<=0.25f) ? self->moveSize : 0.065f;
@@ -22217,20 +22345,16 @@ index 0000000..e822a86
 +{
 +    if (!self || !(self->moveSize>=0.02f && self->moveSize<=0.25f) || !(bot.world->gravity>0) ||
 +        !(self->physicsParams.airDrag>=0 && self->physicsParams.airDrag<10) || !(self->actorParams.maxThrust>0)) return 0;
-+    const int unsafe=SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY;
 +    if (!Bot_SectorSafe(a->sector) || !Bot_SectorSafe(b->sector)) return 0;
++    if (Bot_SectorNonDryGround(a->sector) || Bot_SectorNonDryGround(b->sector)) return 0;
 +    flex_t maxDzUp=1.2f, maxDzDown=1.85f;
 +#ifdef JKBOT_SBX_ACTIVE
 +    if (Bot_SbxActive()) {
-+        if (((a->sector->flags|b->sector->flags)&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_NOGRAVITY)) ||
-+            Bot_SbxSectorHasActiveThrust(a->sector) || Bot_SbxSectorHasActiveThrust(b->sector))
-+            return 0;
 +        BotNavPhysicsProfile navProf=Bot_ActiveNavPhysicsProfile();
 +        maxDzUp=Bot_Min(navProf.maxJumpRise,1.60f);
 +        maxDzDown=Bot_Min(navProf.maxSafeFall,3.50f);
-+    } else
++    }
 +#endif
-+    if ((a->sector->flags|b->sector->flags)&unsafe) return 0;
 +#ifdef JKBOT_MOTS_ACTIVE
 +    if (Main_bMotsCompat &&
 +        (Bot_NearLethalDrop(self,a->pos,a->sector,JKBM_ABYSS_RUNJUMP_MARGIN) ||
@@ -22255,9 +22379,9 @@ index 0000000..e822a86
 +            if (!Bot_Clear(NULL,lastSec,lastOk,p,self->moveSize*0.85f,1)) break;
 +            SithSector *pSec=Bot_SectorAt(&p,lastSec);
 +            rdVector3 fl; SithSector *fSec=NULL;
-+            if (!Bot_SectorSafe(pSec) || (pSec->flags&unsafe) ||
++            if (!Bot_SectorSafe(pSec) || Bot_SectorNonDryGround(pSec) ||
 +                !Bot_Floor(p,pSec,BOT_FOOT_HEIGHT+0.14f,&fl,&fSec) ||
-+                !Bot_SectorSafe(fSec) || (fSec->flags&unsafe) ||
++                !Bot_SectorSafe(fSec) || Bot_SectorNonDryGround(fSec) ||
 +                fabsf(fl.z-lastOk.z)>0.08f) break;
 +            lastOk=fl; lastSec=fSec; adv=step;
 +        }
@@ -22267,7 +22391,7 @@ index 0000000..e822a86
 +            SithSector *pSec=Bot_SectorAt(&p,a->sector);
 +            rdVector3 fl; SithSector *fSec=NULL;
 +            if (Bot_SectorSafe(pSec) && Bot_Floor(p,pSec,BOT_FOOT_HEIGHT+0.40f,&fl,&fSec) &&
-+                Bot_SectorSafe(fSec) && !(fSec->flags&unsafe)) {
++                Bot_SectorSafe(fSec) && !Bot_SectorNonDryGround(fSec)) {
 +                lipNode.pos=fl; lipNode.sector=fSec; shiftedLip=1;
 +                a=&lipNode;
 +                delta=Bot_Sub(b->pos,a->pos);
@@ -22309,7 +22433,7 @@ index 0000000..e822a86
 +        rdVector3 b1={a->pos.x-0.18f*bestRunDir.x,a->pos.y-0.18f*bestRunDir.y,a->pos.z+0.12f};
 +        SithSector *s1=Bot_SectorAt(&b1,a->sector);
 +        rdVector3 f1; SithSector *sup1=NULL;
-+        if (Bot_SectorSafe(s1) && !(s1->flags&unsafe) &&
++        if (Bot_SectorSafe(s1) && !Bot_SectorNonDryGround(s1) &&
 +            Bot_Floor(b1,s1,BOT_FOOT_HEIGHT+0.40f,&f1,&sup1) &&
 +            a->pos.z>f1.z+0.015f) {
 +            flex_t slope1=(a->pos.z-f1.z)/0.18f, slope=slope1;
@@ -22317,7 +22441,7 @@ index 0000000..e822a86
 +                rdVector3 b2={a->pos.x-probeLen*bestRunDir.x,a->pos.y-probeLen*bestRunDir.y,a->pos.z+0.12f};
 +                SithSector *s2=Bot_SectorAt(&b2,a->sector);
 +                rdVector3 f2; SithSector *sup2=NULL;
-+                if (Bot_SectorSafe(s2) && !(s2->flags&unsafe) &&
++                if (Bot_SectorSafe(s2) && !Bot_SectorNonDryGround(s2) &&
 +                    Bot_Floor(b2,s2,BOT_FOOT_HEIGHT+0.55f,&f2,&sup2)) {
 +                    flex_t slope2=Bot_Max(0.0f,(a->pos.z-f2.z)/probeLen);
 +                    slope=Bot_Min(slope1,slope2);
@@ -22406,7 +22530,6 @@ index 0000000..e822a86
 +    rdVector3 delta=Bot_Sub(b->pos,a->pos);
 +    flex_t length=Bot_Horizontal(delta),radius=self->moveSize;
 +    rdVector3 direction={delta.x/length,delta.y/length,0};
-+    const int unsafe=SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY;
 +    const flex_t dt=0.02f;
 +    const flex_t control=Bot_Max(dt,bot.frameDt>0 && bot.frameDt<=0.10f ? bot.frameDt : 1.0f/30.0f);
 +    const flex_t decay=1.0f-dt*self->physicsParams.airDrag;
@@ -22423,7 +22546,7 @@ index 0000000..e822a86
 +        if (i%2!=1) continue;
 +        if (!Bot_WaterClear(sector,swept,pos,radius)) return 0;
 +        swept=pos; sector=Bot_SectorAt(&pos,sector);
-+        if (!Bot_SectorSafe(sector) || (sector->flags&unsafe)) return 0;
++        if (!Bot_SectorSafe(sector) || Bot_SectorUnstable(sector)) return 0;
 +        if (!(sector->flags&SITH_SECTOR_UNDERWATER)) continue;
 +        rdVector3 deeper=pos; deeper.z-=0.2f;
 +        return top-pos.z>=0.8f && Bot_WaterClear(sector,pos,deeper,radius) &&
@@ -22437,7 +22560,7 @@ index 0000000..e822a86
 +    if (!self || !(self->moveSize>=0.02f && self->moveSize<=0.25f) || !(bot.world->gravity>0) ||
 +        !(self->physicsParams.airDrag>=0 && self->physicsParams.airDrag<10) || !(self->actorParams.maxThrust>0) ||
 +        !Bot_SectorSafe(a->sector) || !Bot_SectorSafe(b->sector) ||
-+        (a->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        Bot_SectorNonDryGround(a->sector)) return 0;
 +    rdVector3 delta=Bot_Sub(b->pos,a->pos);
 +    flex_t distance=Bot_Horizontal(delta);
 +    if (!(distance>=0.3f && distance<=3.6f) || delta.z>-0.9f || delta.z<-9.0f) return 0;
@@ -22448,7 +22571,7 @@ index 0000000..e822a86
 +        rdVector3 ahead=pos; ahead.x+=0.04f*direction.x; ahead.y+=0.04f*direction.y;
 +        if (!Bot_Clear(NULL,sector,pos,ahead,self->moveSize,1)) { runJumpDropped[2]++; return 0; }
 +        pos=ahead; lip+=0.04f; sector=Bot_SectorAt(&pos,sector);
-+        if (!Bot_SectorSafe(sector) || (sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        if (!Bot_SectorSafe(sector) || Bot_SectorNonDryGround(sector)) return 0;
 +        if (!Bot_Floor(pos,sector,BOT_FOOT_HEIGHT+0.05f,&floor,&support)) break;
 +        if (fabsf(floor.z-a->pos.z)>0.05f || lip>0.9f || lip>=distance) { runJumpDropped[2]++; return 0; }
 +    }
@@ -22546,7 +22669,7 @@ index 0000000..e822a86
 +{
 +    if (!self || !(self->moveSize>=0.02f && self->moveSize<=0.25f) || !(bot.world->gravity>0) ||
 +        !(self->physicsParams.airDrag>=0 && self->physicsParams.airDrag<10) || !(self->actorParams.maxThrust>0) ||
-+        !Bot_SectorSafe(b->sector) || (b->sector->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST|SITH_SECTOR_NOGRAVITY))) return 0;
++        !Bot_SectorSafe(b->sector) || Bot_SectorNonDryGround(b->sector)) return 0;
 +    rdVector3 delta=Bot_Sub(b->pos,surface);
 +    flex_t distance=Bot_Horizontal(delta),radius=self->moveSize,thrust=self->actorParams.maxThrust;
 +    if (distance<0.10f) return 0;
@@ -23057,7 +23180,7 @@ index 0000000..e822a86
 +                    if (!Bot_Clear(self,bsec,base,to,r,1)) break;
 +                    SithSector *tsec=Bot_SectorAt(&to,bsec);
 +                    rdVector3 flr; SithSector *fsec=NULL;
-+                    if (!Bot_SectorSafe(tsec) || (tsec->flags&(SITH_SECTOR_UNDERWATER|SITH_SECTOR_USETHRUST)) ||
++                    if (!Bot_SectorSafe(tsec) || (tsec->flags&SITH_SECTOR_UNDERWATER) || Bot_SectorHasActiveThrust(tsec) ||
 +                        !Bot_Floor((rdVector3){to.x,to.y,to.z+0.04f},tsec,BOT_FOOT_HEIGHT+0.26f,&flr,&fsec) ||
 +                        fabsf(flr.z-a->pos.z)>0.20f) break;
 +                    sideScore[si]+=probeD[pi];
@@ -30271,10 +30394,10 @@ index 0000000..d704c81
 +}
 diff --git a/src/AI/jkBotTraps.inc b/src/AI/jkBotTraps.inc
 new file mode 100644
-index 0000000..2f380fd
+index 0000000..af09f9b
 --- /dev/null
 +++ b/src/AI/jkBotTraps.inc
-@@ -0,0 +1,2063 @@
+@@ -0,0 +1,2086 @@
 +/* Level traps: the switch-sprung hazards of the stock multiplayer levels.
 + *
 + *   Canyon Oasis     00_lightning.cog: the switch arms the grated ramp. The
@@ -31646,13 +31769,31 @@ index 0000000..2f380fd
 +           edgeIndex>=0 && edgeIndex<32 && (traps.fanEdge[from]&(1u<<edgeIndex))!=0;
 +}
 +
++/* True while a reactor trap (m4_reactorthrust.cog) is genuinely live: either
++   any reactor sector currently carries active thrust, OR switch cel==1 within
++   one reactor cycle (12s; a full open+close cycle finishes in <8s, expiring
++   stale joiner cel==1 if SetWallCel(0) arrived before bind or did not sync). */
++static int Bot_ReactorTrapLive(const BotTrap *t)
++{
++    if (!t || t->kind!=BOT_TRAP_REACTOR) return 0;
++    if (bot.world && bot.world->aSectors) {
++        for (int k=0;k<16 && t->sector[k]>=0;k++) {
++            if (t->sector[k]<(int)bot.world->numSectors &&
++                Bot_SectorHasActiveThrust(&bot.world->aSectors[t->sector[k]]))
++                return 1;
++        }
++    }
++    if (Bot_TrapCel(t)!=1) return 0;
++    return (bot.now - t->celSince) < 12.0f;
++}
++
 +static int Bot_SectorLethalTrap(SithThing *self, rdVector3 pos, SithSector *sector)
 +{
 +    if (!BT_ON(TRAP_AVOID) || !traps.count || !sector) return 0;
 +    for (int i=0;i<traps.count;i++) {
 +        const BotTrap *t=&traps.list[i];
 +        if (t->kind!=BOT_TRAP_FAN && t->kind!=BOT_TRAP_REACTOR) continue;
-+        int live=t->live || (t->kind==BOT_TRAP_REACTOR && Bot_TrapCel(t)==1);
++        int live=(t->kind==BOT_TRAP_REACTOR) ? Bot_ReactorTrapLive(t) : t->live;
 +        if (!live) continue;
 +        if (self && self->sector && Bot_TrapHolds(self,t,self->position,self->sector)) continue;
 +        if (Bot_TrapHolds(self,t,pos,sector)) return 1;
@@ -31666,7 +31807,7 @@ index 0000000..2f380fd
 +    for (int i=0;i<traps.count;i++) {
 +        const BotTrap *t=&traps.list[i];
 +        if (t->kind!=BOT_TRAP_FAN && t->kind!=BOT_TRAP_REACTOR) continue;
-+        int live=t->live || (t->kind==BOT_TRAP_REACTOR && Bot_TrapCel(t)==1);
++        int live=(t->kind==BOT_TRAP_REACTOR) ? Bot_ReactorTrapLive(t) : t->live;
 +        if (!live) continue;
 +        if (self && self->sector && Bot_TrapHolds(self,t,self->position,self->sector)) continue;
 +        if (Bot_PosDropsIntoTrap(self,t,probe,hint)) return 1;
@@ -31697,7 +31838,8 @@ index 0000000..2f380fd
 +           A field is live (dangerous to touch) while it is on. */
 +        t->live=(t->kind==BOT_TRAP_MANUAL_TURRET || t->kind==BOT_TRAP_CONSOLE) ? 0 :
 +            t->kind==BOT_TRAP_FAN ? !(cel==1 && t->changed && bot.now-t->celSince<t->offTime-2.5f) :
-+            t->kind==BOT_TRAP_FIELD ? !cel : cel==1;
++            t->kind==BOT_TRAP_FIELD ? !cel :
++            t->kind==BOT_TRAP_REACTOR ? Bot_ReactorTrapLive(t) : cel==1;
 +        if (t->kind==BOT_TRAP_FAN && t->live) traps.fanLive=1;
 +        if (!t->live || !BT_ON(TRAP_AVOID)) continue;
 +        for (int n=0;n<bot.nNodes;n++)
@@ -32090,7 +32232,7 @@ index 0000000..2f380fd
 +    int imminentReactor=0;
 +    for (int i=0;i<traps.count && !caught;i++) {
 +        BotTrap *t=&traps.list[i];
-+        int live=t->live || (t->kind==BOT_TRAP_REACTOR && Bot_TrapCel(t)==1);
++        int live=(t->kind==BOT_TRAP_REACTOR) ? Bot_ReactorTrapLive(t) : t->live;
 +        if (live && Bot_TrapHolds(self,t,self->position,self->sector)) { caught=t; break; }
 +        /* Proactive reactor dodge: if standing inside the reactor chamber while
 +           a living opponent is right beside the switch alcove (<0.85u), bolt out
@@ -32187,11 +32329,15 @@ index 0000000..2f380fd
 +    for (int i=0;i<traps.count;i++) {
 +        BotTrap *t=&traps.list[i];
 +        if (t->kind!=BOT_TRAP_REACTOR && t->kind!=BOT_TRAP_FAN) continue;
-+        int live=t->live || (t->kind==BOT_TRAP_REACTOR && Bot_TrapCel(t)==1);
++        int live=(t->kind==BOT_TRAP_REACTOR) ? Bot_ReactorTrapLive(t) : t->live;
 +        if (!live) continue;
 +        if (Bot_TrapHolds(self,t,self->position,self->sector)) continue;
++        /* Never grab bots on the opposite side of a solid wall (e.g. Bespin
++           sec 151/152 behind the 1cm wall from sec 109 switch stand)! */
 +        if (t->kind==BOT_TRAP_REACTOR &&
-+            (self->sector==t->stand.sector || Bot_Distance(self->position,t->stand.pos)<0.45f)) {
++            (self->sector==t->stand.sector ||
++             (Bot_Distance(self->position,t->stand.pos)<0.45f &&
++              Bot_Clear(self,self->sector,self->position,t->stand.pos,0.02f,1)))) {
 +            rdVector3 back=Bot_Sub(t->stand.pos,self->position);
 +            if (Bot_Horizontal(back)>0.025f) {
 +                Bot_ThrustAxes(self,back,0);

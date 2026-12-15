@@ -4,9 +4,9 @@
   "base_branch": "feat/jkzone-demo-playlist-watch",
   "base_commit": "cd1548d37daeeea1efab2eaad48bc2563e1e6563",
   "upstream_fork_head": "3fd058d4a78e9a98a0b59bc1f1f4bc0183c3978d",
-  "bot_branch_commit": "a0777a1a8d996acf6add9365a8919ebb02c2c6cc",
+  "bot_branch_commit": "02ff69966c966b0a1a8edbdf6fcd58a4e38364be",
   "patch": "native/candidate/bot-jkzone-mots-fixes-v170.patch",
-  "patch_sha256": "426e119aa3b5eed2b1fc3720ff5f1b08df65e9672794d24d9d619d8a931bd911",
+  "patch_sha256": "c933944845f87cd7a526fbbef6eff3328be6da92d51e505148c82e9a431fd9ea",
   "ai_drift_bytes_vs_v170": 0,
   "ai_compiler_warnings": 0,
   "jkzone_compiler_warnings": 0,
@@ -15,7 +15,7 @@
     "jkzone_playout_test": "80/80 passed",
     "jkzone_feed_test": "129/129 passed",
     "jkzone_demo_playlist_test": "69/69 passed",
-    "run_v156_unit_tests": "16/16 passed",
+    "run_v156_unit_tests": "17/17 passed",
     "run_sbx_unit_tests": "passed",
     "run_force_jump_ceiling_tests": "passed"
   },
@@ -40,5 +40,23 @@
     "wire_dss_thingpos_mean_dt_ms": 19.93,
     "wire_dss_thingpos_half_speed_steps": 0,
     "wire_dss_thingpos_clock_warps": 0
+  },
+  "benchmark_4_bots_jk1mpdem_m4_locomotion_qa": {
+    "nf_guns_run_pct_before": 52.0,
+    "nf_guns_run_pct_after": 73.8,
+    "nf_guns_want_pct_before": 66.9,
+    "nf_guns_want_pct_after": 86.0,
+    "nf_guns_pit_falls": 0,
+    "ff_guns_run_pct_before": 35.3,
+    "ff_guns_run_pct_after": 67.4,
+    "ff_guns_want_pct_before": 65.7,
+    "ff_guns_want_pct_after": 83.7,
+    "ff_guns_pit_falls": 0,
+    "sec19_confined_before": 150,
+    "sec19_confined_after": 0,
+    "sec151_152_reactor_pin_sec_before": 207.9,
+    "sec151_152_reactor_pin_sec_after": 0.0,
+    "frame_dt_sec": 0.017,
+    "native_headless_cpu_per_room_pct": 28.4
   }
 }

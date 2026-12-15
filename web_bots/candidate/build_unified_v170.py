@@ -17,7 +17,7 @@ MAIN_OBJ = "CMakeFiles/sith_engine.dir/src/Main/Main.c.o"
 JKMAIN_OBJ = "CMakeFiles/sith_engine.dir/src/Main/jkMain.c.o"
 C3_DOOR_PATCH = HERE / "c3-door-access.patch"
 UNIFIED_PATCH = HERE / "unified-v170.patch"
-UNIFIED_PATCH_SHA = "21cc8e107767de2fe29b3668d1678aec68ecde9bd4044595e00fffad5028f1a9"
+UNIFIED_PATCH_SHA = "8e8508f64e825181379006fc8332cefd3f95f14c579c5fa48b1babe294c5e15a"
 
 
 def digest(path: Path) -> str:
