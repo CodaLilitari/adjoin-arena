@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "b05ce089161a4dd9d3500432041382e1d2639cf7fe68a334f48a71ac5aad649d"
+      "sha256": "664af502eab06a2bb185eb0b696b097ba6366c71103044d96363f693face7348"
     },
     "LICENSE": {
       "mode": 420,
@@ -1222,7 +1222,7 @@
     },
     "native/jkzone-mots-fixes-v170-build.json": {
       "mode": 420,
-      "sha256": "2c7a3a1ede863a7ad3e1aef1db1fb98e4dfbc37d56aa5f00ef673e2a014e44b5"
+      "sha256": "d54bf9b3a8cd2a5268f0dd07850390f21b2ed0b4800e4071b9d35e24b3e86ce7"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
