@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "77a9649445223735e52acf96eace3ce6e488f3bebc585c2ca2e9f5a2b6761882"
+      "sha256": "4393d1767d13ac45a5a4a62ff1158d9ee07b9038324af95fbf2b6dd3c8a87a51"
     },
     "LICENSE": {
       "mode": 420,
@@ -390,7 +390,7 @@
     },
     "docs/CANDIDATES_V169_V170.md": {
       "mode": 420,
-      "sha256": "88bfdaa629268da264e178d664811b051ed5548feced9a7bdc4e4c38668294b7"
+      "sha256": "9998d65e5dfc90b5490c580069dfcb376603877a4d4b64e65e6f0b42bb4a15e7"
     },
     "docs/CANDIDATE_V140.md": {
       "mode": 420,
@@ -966,7 +966,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "75e4de1968c50f9a9f1d7d68f02dae9d7754b6d69e2f92f16157211d16ec60f7"
+      "sha256": "45f1111bbdd440267dc79eef2323bb3050674a975b5d57ff6b9f7f3941faaa48"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -1058,7 +1058,7 @@
     },
     "native/candidate/bot-jkzone-mots-fixes-v170.patch": {
       "mode": 420,
-      "sha256": "c933944845f87cd7a526fbbef6eff3328be6da92d51e505148c82e9a431fd9ea"
+      "sha256": "b408c7f79fefa3e766380018e8d8c363d80dc79ebf662fba08ac465f352f933d"
     },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
@@ -1226,7 +1226,7 @@
     },
     "native/jkzone-mots-fixes-v170-build.json": {
       "mode": 420,
-      "sha256": "d54bf9b3a8cd2a5268f0dd07850390f21b2ed0b4800e4071b9d35e24b3e86ce7"
+      "sha256": "357aff75f4eb68419d1f5392c874fcccfa783b979df3c14fea4338e1e5b7636f"
     },
     "native/navigation-memory.patch": {
       "mode": 420,

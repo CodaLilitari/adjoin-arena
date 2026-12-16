@@ -13,6 +13,7 @@ It was compiled on 16 December 2026. **Nothing here was re-run for this document
 | v170 hotfix and 60 Hz headless pacer | `6e972e3` | 2026-12-15 | `Bot_RunJumpUsable` NULL-plan guard under Force Speed, `Bot_Plan` goal bounds check, 60 Hz `SDL_DelayNS` headless pacer, headless 3D/HUD render skip, and `jkzone_rtc` offer-timer underflow fix |
 | v170 locomotion QA pass | `2f3efa2` | 2026-12-15 | Inert `SITH_SECTOR_USETHRUST` dry-ground gating, Always-Run corridor/lift retention, closed floor-door phantom-drop rejection and escape, wall-safe rail checks, reactor-pin expiry, and Bespin step/drop fixes across all three v170 targets |
 | `HostMod` `ext` and `name` fix | `f1a1f2c` | 2026-12-15 | Base `OpenJKDF2-MotS-Fixes` commit bumped to `e14bd394` so `KIND_MOD` `T_INFO` replies include `"ext"` (`"gob"`/`"goo"`) and `"name"` for JKWeb browser joiners |
+| Native JKZone CTF & late-join promotion | `jkzone-bots-v170` `9c2eff30` | 2026-12-16 | Promotes CTF spawn-slot cap preservation (`19781467`), multi-round timer reset / elevated flag-lift nav / Stage-4 late-join looks (`846826e8`), and CTF objective cognizance (`9c2eff30`) into `native/candidate/bot-jkzone-mots-fixes-v170.patch` |
 
 ## What is in the tree for Candidate v170
 
@@ -25,7 +26,7 @@ It was compiled on 16 December 2026. **Nothing here was re-run for this document
 Verified against the tree on 16 December 2026:
 - `bin/bots-jkweb/openjkdf2.wasm` (`4aa07fe8…`) and `bin/bots-jkweb/openjkdf2.js` (`89aaf6ae…`) match `web_bots/candidate/unified-v170-wasm.json`.
 - `bin/bots-linux-x86_64/jk-bot-competitive` (`01063a3a…`) and `native/competitive-relink-linux-x86_64.tar.gz` (`68769cd9…`) match `native/v170-stock-build.json`.
-- `native/candidate/bot-jkzone-mots-fixes-v170.patch` (`c9339448…`) matches `native/jkzone-mots-fixes-v170-build.json`, which records `ai_drift_bytes_vs_v170: 0`.
+- `native/candidate/bot-jkzone-mots-fixes-v170.patch` (`b408c7f7…`) matches `native/jkzone-mots-fixes-v170-build.json`, tracking `jkzone-bots-v170` `9c2eff30` on base `e14bd394` (verified `git apply --check` clean; adds CTF objective cognizance, multi-round timer reset, and Stage-4 late-join fixes on top of the packaged v170 AI).
 
 ## Changes by milestone
 
@@ -68,8 +69,17 @@ Receipt (`native/jkzone-mots-fixes-v170-build.json`, 95 s Demo Bespin `jk1mpdem:
 
 Bumps `native/jkzone-mots-fixes-v170-build.json` to `CodaLilitari/OpenJKDF2-MotS-Fixes` `feat/jkzone-demo-playlist-watch` commit `e14bd394` (`jkzone_demo_playlist_test` `83/83`). `xfer::HostMod()` now emits `"ext"` (`"gob"` for JK1, `"goo"` for MotS) and `"name"` in `KIND_MOD` `T_INFO` replies so JKWeb browser joiners no longer mistake native-hosted JK1 mods for Mysteries of the Sith.
 
+### Native JKZone CTF spawn-slot, late-join looks, and CTF objective cognizance (`9c2eff30`)
+
+Promotes three `OpenJKDF2-MotS-Fixes` `jkzone-bots-v170` commits (`19781467`, `846826e8`, `9c2eff30`) into `native/candidate/bot-jkzone-mots-fixes-v170.patch` on base `e14bd394`:
+- Preserves `jkPlayer_maxPlayers` across room-cap enforcement so CTF joiners never spawn outside the team start room (`19781467`).
+- Fixes multi-round bot timer reset, elevated CTF flag/lift navigation, and Stage-4 late-join player looks (`846826e8`).
+- Improves CTF objective cognizance with dedicated base defense, carrier cutoff intercepts, and urgent flag runs (`9c2eff30`).
+
+Verified on 16 December 2026: `git apply --check` clean on `e14bd394`, `jkzone_demo_playlist_test` `99/99`, `ctf_spawn_slot_test` `486/486`, `late_join_looks_test` `14/14` invariants + `26/26` runtime, `jkzone_hitcheck_test` `437/437`, `jkzone_playout_test` `80/80`, `jkzone_feed_test` `129/129`, `run_v156_unit_tests.py` `17/17`, `run_sbx_unit_tests.py`, and `run_force_jump_ceiling_tests.py`.
+
 ## What this record does not include
 
 - Raw match logs or `qa/*.json` match receipts for v169 or v170 (only the build and benchmark summaries recorded in the JSON build receipts).
 - A re-run of [`MAP_PLAY_COVERAGE.md`](MAP_PLAY_COVERAGE.md) or [`QUALIFICATION.md`](QUALIFICATION.md) on the v170 engines.
-- Later engine-only experiments on local `OpenJKDF2-MotS-Fixes` branches that have not been promoted into `native/candidate/bot-jkzone-mots-fixes-v170.patch` or the packaged `bin/` engines.
+- Rebuilding the packaged `bin/bots-linux-x86_64/jk-bot-competitive` and `bin/bots-jkweb/openjkdf2.wasm` binaries with the `9c2eff30` CTF objective cognizance additions (those currently live in `native/candidate/bot-jkzone-mots-fixes-v170.patch`).
