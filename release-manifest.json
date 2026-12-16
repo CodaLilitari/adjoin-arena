@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "664af502eab06a2bb185eb0b696b097ba6366c71103044d96363f693face7348"
+      "sha256": "77a9649445223735e52acf96eace3ce6e488f3bebc585c2ca2e9f5a2b6761882"
     },
     "LICENSE": {
       "mode": 420,
@@ -22,7 +22,7 @@
     },
     "NOTICE.md": {
       "mode": 420,
-      "sha256": "909bc55491c236ec405531e0271be3f3a5ea8df6c3ac5435032a805e6477475e"
+      "sha256": "ce37093732bd6da14fbd945b000de7f1c067744cfdf6f8acb0a8b2ce40b5c24c"
     },
     "PR4.md": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "abc630f915e99b6573ed7ebaf62a0723d7cfbef935c177d200aeeb80d8f2409f"
+      "sha256": "7068559abe1a8275cfe7ae7079254ad5b1350de9a016130a86f8f7dca9eff854"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -82,7 +82,7 @@
     },
     "bots/README.md": {
       "mode": 420,
-      "sha256": "b66ee73a520e6d71e7a22f9eb84ae3878a526a9fec355e1d53b7dfc6b661f9e0"
+      "sha256": "acad4da3c00fc99878ebd70840fe9d4dee261334559474a326e6ffafdcd0f8d1"
     },
     "bots/SOURCES.json": {
       "mode": 420,
@@ -358,7 +358,7 @@
     },
     "docs/ARCHITECTURE.md": {
       "mode": 420,
-      "sha256": "5bf9283d4cdc6b8f42ea980f2736115b492db80f9446b3b3443b903b20b7f595"
+      "sha256": "6c78fe01b9df1d1a6978d37214a6df306563b848241b6b4748eb26bd175afa6b"
     },
     "docs/BOTS_BEHAVIOR.md": {
       "mode": 420,
@@ -387,6 +387,10 @@
     "docs/CANDIDATES_V153_V168.md": {
       "mode": 420,
       "sha256": "90d9643b4bbb3fe91fb5f97605e2bd65ce7dcf1754456a4e5033243a600c8250"
+    },
+    "docs/CANDIDATES_V169_V170.md": {
+      "mode": 420,
+      "sha256": "88bfdaa629268da264e178d664811b051ed5548feced9a7bdc4e4c38668294b7"
     },
     "docs/CANDIDATE_V140.md": {
       "mode": 420,
@@ -506,7 +510,7 @@
     },
     "docs/README.md": {
       "mode": 420,
-      "sha256": "f7338e3a93330ac62fc6f6cca22a7ae695a96550511e20ee755934abddd1d613"
+      "sha256": "446815c710fe76f59a96f9c978e9b361481cd6615deeb3d398ec3d5ecfe5c997"
     },
     "docs/RED_DECISION_EXPERIMENT.md": {
       "mode": 420,
@@ -962,7 +966,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "1be4783c57607b532137c7f46fb2e15305c0a3d236ecc46b4ead3aa9489640c7"
+      "sha256": "75e4de1968c50f9a9f1d7d68f02dae9d7754b6d69e2f92f16157211d16ec60f7"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -3890,7 +3894,7 @@
     },
     "web_bots/README.md": {
       "mode": 420,
-      "sha256": "e0118d6d673ba1452ba59dc854f46781802c2d300cb56427f7d2511aee84f24d"
+      "sha256": "e7e0fd866d99b1a18af6885c303452db3ef6c151379e3874c79346819765463e"
     },
     "web_bots/bot-tactics-web.patch": {
       "mode": 420,

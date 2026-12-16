@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Documentation refresh for Candidate v170 and native headless JKZone bots
+
+- Add [`docs/CANDIDATES_V169_V170.md`](docs/CANDIDATES_V169_V170.md) recording Candidate v169/v170, the native `-headless` JKZone bot stack, the 60 Hz pacer and WebRTC timer fix, the v170 locomotion QA pass, and the `HostMod` `ext`/`name` fix from commit history and committed build receipts (nothing re-run).
+- Update [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`bots/README.md`](bots/README.md), [`web_bots/README.md`](web_bots/README.md), [`native/README.md`](native/README.md), and [`NOTICE.md`](NOTICE.md) to reflect Candidate v170 across all three bot targets and document `python3 -m bots.jkzone` and `native/candidate/bot-jkzone-mots-fixes-v170.patch`.
+- Refresh `release-manifest.json` and `SHA256SUMS` for the revised documents.
+
 ### Native `-headless` `OpenJKDF2-MotS-Fixes` JKZone Bot Stack (Candidate v170)
 
 - Add [bots/jkzone.py](bots/jkzone.py), a native zero-X11 `-headless` JKZone bot launcher for `CodaLilitari/OpenJKDF2-MotS-Fixes` (`feat/jkzone-demo-playlist-watch` `e14bd394`) supporting `host` and `join` across all JK1, MotS (`-motsCompat`), Free Demo Room (`--demo` / `jk1mpdem.gob`), SBX / custom `-path` mods, cross-episode Netcode 2 playlists (`--playlist`, `--cycle-maps`), Hit What You See / Classic hit rules, `libdatachannel` direct WebRTC links, and direct local-disk `navigation_memory.py` with zero Chromium/Xvfb/GPU overhead.
