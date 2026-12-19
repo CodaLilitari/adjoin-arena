@@ -263,7 +263,7 @@ def check_source_invariants(src_root: Path) -> None:
     assert "splashHopUntil" in bot_c_txt and "kiteCharging" in bot_c_txt and "0.85f" in bot_c_txt, (
         "jkBot.c missing v161 splashHopUntil / gun-vs-gun kite / Force-Speed ramp skim invariants"
     )
-    assert "maxSafeDrop=activeTrick ? 2.65f : 1.75f" in cbt_txt and "0.22f,0,0.38f" in cbt_txt, (
+    assert "maxSafeDrop=activeTrick ? 2.65f : 1.75f" in cbt_txt and ("0.22f,0,0.38f" in cbt_txt or "0.22f,0,maxDrop" in cbt_txt), (
         "jkBotCombat.inc missing v161 apex Bot_AirRecoilSafe (2.65u) or 0.22u cliff-clamp fallback"
     )
     assert "if (!onSurf) bot.keys[INPUT_FUNC_JUMP]=1;" in move_txt and "haveSwim" in move_txt, (
@@ -289,6 +289,23 @@ def check_source_invariants(src_root: Path) -> None:
         "jkBotNavigation.inc / jkBot.c missing v164 Super Shield 24.0 priority or Bot_NearbySuperShield"
     )
 
+    # v170 Always-Run locomotion, inert USETHRUST, floor-door drop, bridge wall & reactor hold invariants
+    assert "Bot_SectorHasActiveThrust" in bot_c_txt and "Bot_SectorNonDryGround" in bot_c_txt, (
+        "jkBot.c missing v170 Bot_SectorHasActiveThrust / Bot_SectorNonDryGround helpers"
+    )
+    assert "Bot_WallBetween" in bot_c_txt and "fullFallback" in bot_c_txt, (
+        "jkBot.c missing v170 Bot_WallBetween bridge-wall guard or fullFallback Always-Run retention"
+    )
+    assert "mergeAhead" in move_txt and "safeJump" in move_txt and "shoulderLethal" in move_txt and "maxStepClimb=0.34f" in move_txt, (
+        "jkBotNavigate.inc missing v170 leg_axis merge, safeJump, one-sided shoulderLethal, or 0.34u step-up climb assist"
+    )
+    assert "if (ok && *isDrop && Bot_OnFloorDoor(a->pos,a->sector)) return 0;" in nav_txt and "0.0f : 0.35f" in nav_txt, (
+        "jkBotNavigation.inc must reject phantom BOT_ROUTE_DROP edges through closed floor doors and allow 2.05u non-MotS drop arcs"
+    )
+    assert "Bot_ReactorTrapLive" in traps_txt and "Bot_Clear(self,self->sector,self->position,t->stand.pos,0.02f,1)" in traps_txt, (
+        "jkBotTraps.inc must expire stale joiner reactor cel==1 and guard Bot_ReactorHoldSafe with wall LOS"
+    )
+
 
 def build_and_run(src_root: Path) -> None:
     check_source_invariants(src_root)
@@ -298,6 +315,7 @@ def build_and_run(src_root: Path) -> None:
     cbt_txt = (ai_dir / "jkBotCombat.inc").read_text()
     force_txt = (ai_dir / "jkBotForce.inc").read_text()
     nav_txt = (ai_dir / "jkBotNavigation.inc").read_text()
+    rj_txt = (ai_dir / "jkBotRunJump.inc").read_text()
     mots_h_txt = (ai_dir / "jkBotMots.h").read_text()
 
     mots_skin_fns = "\n\n".join([
@@ -314,6 +332,9 @@ def build_and_run(src_root: Path) -> None:
     extracted = "\n\n".join([
         extract_fn(beh_txt, "static int Bot_EnemyBase("),
         extract_fn(cbt_txt, "static int Bot_ProtectedPlayer("),
+        extract_fn(bot_txt, "static int Bot_SectorHasActiveThrust("),
+        extract_fn(bot_txt, "static int Bot_SectorUnstable("),
+        extract_fn(bot_txt, "static int Bot_SectorNonDryGround("),
         extract_fn(bot_txt, "static int Bot_SectorIsSealedThrustCap("),
         extract_fn(bot_txt, "static int Bot_InRecessedRibPocket("),
         extract_fn(bot_txt, "static int Bot_InUpwardThrustColumn("),
@@ -341,6 +362,9 @@ def build_and_run(src_root: Path) -> None:
         extract_fn(cbt_txt, "static int Bot_EnemySaberGuarding("),
         extract_fn(cbt_txt, "static int Bot_SaberHeavy("),
         extract_fn(nav_txt, "static int Bot_OptionalSupply("),
+        extract_fn(rj_txt, "static int Bot_RunJumpRank("),
+        extract_fn(rj_txt, "static BotRunJump *Bot_RunJumpPlan("),
+        extract_fn(rj_txt, "static int Bot_RunJumpUsable("),
         real_item_value_fn,
     ])
 
@@ -480,7 +504,7 @@ typedef struct SithThing {{
     SithPuppetStub *puppet;
     flex_t moveSize, collideSize;
     char aName[32];
-    struct {{ flex_t health, fov; uint32_t flags; rdVector3 headPYR; SithPlayer *pPlayer; }} actorParams;
+    struct {{ flex_t health, fov, extraSpeed; uint32_t flags; rdVector3 headPYR; SithPlayer *pPlayer; }} actorParams;
     struct {{ rdVector3 vel; uint32_t flags; }} physicsParams;
     struct {{ uint32_t flags; flex_t secRespawnInterval; }} itemParams;
     struct {{
@@ -680,7 +704,12 @@ enum {{
 }};
 
 typedef struct BotNode {{ rdVector3 pos; SithSector *sector; int item; flex_t avoidUntil; }} BotNode;
-typedef struct BotRunJump {{ int dive, from, to; }} BotRunJump;
+typedef struct BotRunJump {{
+    int from, to, speedRank, jumpRank;
+    flex_t speed, hold, runway, sprint, seconds, failedUntil;
+    rdVector3 launch, runDir;
+    unsigned char boost, sped, force, dive, walk, surf, hasLaunch;
+}} BotRunJump;
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -701,7 +730,7 @@ typedef struct BotPeer {{
     flex_t pullRetryAt;
 }} BotPeer;
 
-enum {{ ABSORB_RESERVE=0, PULL_ON_MOVE=1, ITEM_PULL=2, HEAVY_HOLD=3 }};
+enum {{ ABSORB_RESERVE=0, PULL_ON_MOVE=1, ITEM_PULL=2, HEAVY_HOLD=3, RUN_JUMP=4 }};
 #define BT_ON(x) (1)
 #define BT(x) (20.0f)
 
@@ -1294,20 +1323,35 @@ static void TestMotsWeaponsAndOrdnance(void)
     assert(Bot_MotsTargetFrozen(&enemy) == 1);
     memset(&things[2], 0, sizeof(things[2]));
 
-    /* 2c. Scout Scope Rifle (133): top priority at range/elevation, NEVER presses FIRE2! */
+    /* 2c. Scout Scope Rifle (133): top priority at range (without overriding Conc at 3.2u),
+           NEVER presses FIRE2, and honors v169 settle delay + shot cooldown! */
     self.playerInfo->personality = JKBM_PERS_SCOUT;
     self.actorParams.pPlayer->curWeaponID = JKBM_STRIFLE;
-    enemy.position = (rdVector3){{0, 3.2f, 0}};
+    self.attach_flags = SITH_ATTACH_SURFACE;
+    enemy.position = (rdVector3){{0, 5.2f, 0}};
     bot.nextSelect = 0.0f;
     mots.wantWeapon = 0;
     memset(bot.keys, 0, sizeof(bot.keys));
-    Bot_MotsSelectWeapon(&self, 3.2f);
+    Bot_MotsSelectWeapon(&self, 5.2f);
     assert(mots.wantWeapon == JKBM_SCOPE);
     self.actorParams.pPlayer->curWeaponID = JKBM_SCOPE;
+    bot.now = 10.0f;
+    mots.scopeTargetSlot = -1;
+    mots.scopeAcquireAt = 0.0f;
+    mots.scopeCooldownUntil = 0.0f;
     memset(bot.keys, 0, sizeof(bot.keys));
     dummy.aim = enemy.position;
-    assert(Bot_MotsFireWeapon(&self, &enemy, JKBM_SCOPE, &dummy, 1.0f, 3.2f) == 1);
+    /* Frame 0: acquires target settle window instead of instant flick-aimbot */
+    assert(Bot_MotsFireWeapon(&self, &enemy, JKBM_SCOPE, &dummy, 1.0f, 5.2f) == 1);
+    assert(bot.keys[INPUT_FUNC_FIRE1] == 0 && bot.keys[INPUT_FUNC_FIRE2] == 0);
+    assert(mots.scopeAcquireAt >= bot.now + 0.55f);
+    /* After settle window elapses: fires FIRE1 (never FIRE2) and enters cooldown */
+    bot.now = mots.scopeAcquireAt + 0.02f;
+    mots.scopeLastLosAt = bot.now - 0.05f;
+    memset(bot.keys, 0, sizeof(bot.keys));
+    assert(Bot_MotsFireWeapon(&self, &enemy, JKBM_SCOPE, &dummy, 1.0f, 5.2f) == 1);
     assert(bot.keys[INPUT_FUNC_FIRE1] == 1 && bot.keys[INPUT_FUNC_FIRE2] == 0);
+    assert(mots.scopeCooldownUntil >= bot.now + 1.49f);
 
     /* 2d. Concussion Rifle (129): mode 1 hitscan +concblast2 inside <1.15 JKU, splash at range */
     enemy.position = (rdVector3){{0, 0.85f, 0}};
@@ -2852,6 +2896,151 @@ static void TestV161ExplosiveKiteSpeedAndStallFixes(void)
     puts("PASS [14f/14] Candidate v164 Grip restoration, Saber alt-fire (FIRE2), & Super Shield / Full Shield priority");
 }}
 
+static void TestV170MotsMagsealAndScoutSettle(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4];
+    SithThing self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 1;
+    /* Carbonite-frozen targets carry SITH_TF_MAGSEALED (0x4): blasters/bolts ricochet,
+       while melee, explosives, rail, conc, flash, and carbonite punch through. */
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_BRYAR) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_BLASTECH) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_STRIFLE) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_SCOPE) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_CROSSBOW) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_REPEATER) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_EWEB) == 1);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_FISTS) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_SABER) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_CARBONITE) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_RAIL) == 0);
+    assert(Bot_MotsIsMagsealDeflectedWeapon(JKBM_CONC) == 0);
+    /* Scout Trooper sniper settling window checks */
+    self.actorParams.pPlayer->curWeaponID = JKBM_SCOPE;
+    bot.now = 10.0f;
+    mots.scopeCooldownUntil = 9.0f;
+    mots.scopeAcquireAt = 10.10f;
+    assert(Bot_MotsScopeSettling(&self, &enemy, 1.0f) == 0);  /* too close */
+    assert(Bot_MotsScopeSettling(&self, &enemy, 2.5f) == 1);  /* inside settle window */
+    enemy.actorParams.flags |= SITH_AF_CONTROLSDISABLED;
+    assert(Bot_MotsScopeSettling(&self, &enemy, 2.5f) == 0);  /* frozen target exempt */
+    enemy.actorParams.flags &= ~SITH_AF_CONTROLSDISABLED;
+    bot.now = 8.5f;
+    assert(Bot_MotsScopeSettling(&self, &enemy, 2.5f) == 0);  /* on cooldown */
+    puts("PASS [15/16] Candidate v170 MotS carbonite magseal & Scout Trooper settle checks");
+}}
+
+static void TestV170RunJumpNullSafety(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4];
+    SithThing self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+    bot.forceEnabled = 1;
+    bot.now = 10.0f;
+    bot.nNodes = 3;
+    bot.nodes[0].pos = (rdVector3){{0.0f, 0.0f, 1.0f}};
+    bot.nodes[1].pos = (rdVector3){{1.0f, 0.0f, 0.5f}};
+    bot.nodes[2].pos = (rdVector3){{2.0f, 0.0f, 0.5f}};
+    GiveItem(&self, SITHBIN_F_SPEED, 4.0f);
+    GiveItem(&self, SITHBIN_F_JUMP, 4.0f);
+    GiveItem(&self, SITHBIN_FORCEMANA, 200.0f);
+
+    /* Plain non-sped, non-surf RunJump edge (0 -> 1) */
+    nav.runCount = 1;
+    memset(&nav.runEdges[0], 0, sizeof(nav.runEdges[0]));
+    nav.runEdges[0].from = 0;
+    nav.runEdges[0].to = 1;
+    nav.runEdges[0].speedRank = 4;
+    nav.runEdges[0].jumpRank = 4;
+
+    /* With Force Speed OFF, plan exists and minHp=20 applies for plain dropDz<=1.25 */
+    self.actorParams.extraSpeed = 0.0f;
+    self.actorParams.health = 25.0f;
+    assert(Bot_RunJumpPlan(&self, 0, 1) == &nav.runEdges[0]);
+    assert(Bot_RunJumpUsable(&self, 0, 1) == 1);
+
+    /* With Force Speed ACTIVE, Bot_RunJumpPlan returns NULL for non-sped/non-surf edges:
+       Bot_RunJumpUsable MUST return 0 cleanly instead of dereferencing plan->force! */
+    self.actorParams.extraSpeed = 2.5f;
+    assert(Bot_RunJumpPlan(&self, 0, 1) == NULL);
+    assert(Bot_RunJumpUsable(&self, 0, 1) == 0);
+    /* Missing edge (0 -> 2) also returns NULL -> 0 cleanly */
+    assert(Bot_RunJumpPlan(&self, 0, 2) == NULL);
+    assert(Bot_RunJumpUsable(&self, 0, 2) == 0);
+
+    /* With a sped=1 plan and Force Speed active, minHp=40 applies */
+    nav.runCount = 2;
+    memset(&nav.runEdges[1], 0, sizeof(nav.runEdges[1]));
+    nav.runEdges[1].from = 0;
+    nav.runEdges[1].to = 1;
+    nav.runEdges[1].speedRank = 4;
+    nav.runEdges[1].jumpRank = 4;
+    nav.runEdges[1].sped = 1;
+    assert(Bot_RunJumpPlan(&self, 0, 1) == &nav.runEdges[1]);
+    self.actorParams.health = 35.0f;
+    assert(Bot_RunJumpUsable(&self, 0, 1) == 0);
+    self.actorParams.health = 45.0f;
+    assert(Bot_RunJumpUsable(&self, 0, 1) == 1);
+
+    puts("PASS [16/17] Candidate v170 Bot_RunJumpUsable NULL-plan safety under active Force Speed");
+}}
+
+static void TestV170InertUseThrustDryGround(void)
+{{
+    SithWorld w; SithSector sec; SithThing things[4];
+    SithThing self, enemy; SithPlayer own, ep;
+    ResetHarness(&w, &sec, things, 4, &self, &own, &enemy, &ep);
+    Main_bMotsCompat = 0;
+
+    /* Bespin sec 102 / sec 155 carry static SITH_SECTOR_USETHRUST with thrust==(0,0,0)
+       while m4_reactorthrust.cog is idle: must behave as ordinary dry ground! */
+    sec.flags = SITH_SECTOR_USETHRUST;
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_SectorHasActiveThrust(&sec) == 0);
+    assert(Bot_SectorUnstable(&sec) == 0);
+    assert(Bot_SectorNonDryGround(&sec) == 0);
+
+    /* Active reactor thrust (0,0,8) or antigrav tube (0,0,5) IS unstable non-dry ground! */
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 8.0f}};
+    assert(Bot_SectorHasActiveThrust(&sec) == 1);
+    assert(Bot_SectorUnstable(&sec) == 1);
+    assert(Bot_SectorNonDryGround(&sec) == 1);
+
+    /* NOGRAVITY and UNDERWATER remain flagged regardless of thrust vector */
+    sec.flags = SITH_SECTOR_NOGRAVITY;
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_SectorHasActiveThrust(&sec) == 0);
+    assert(Bot_SectorUnstable(&sec) == 1);
+    assert(Bot_SectorNonDryGround(&sec) == 1);
+
+    sec.flags = SITH_SECTOR_UNDERWATER;
+    assert(Bot_SectorHasActiveThrust(&sec) == 0);
+    assert(Bot_SectorUnstable(&sec) == 0);
+    assert(Bot_SectorNonDryGround(&sec) == 1);
+
+    /* Bot_ShouldSaberKite must NOT be muted in an inert USETHRUST sector (Bespin 102/155),
+       and MUST still be muted when thrust is genuinely active! */
+    bot.elite = 1;
+    bot.sabersOnly = 0;
+    GiveItem(&self, SITHBIN_CONCUSSION_RIFLE, 1.0f);
+    GiveItem(&self, SITHBIN_POWER, 80.0f);
+    rdModel3 sabMod = {{"sabv.3do"}};
+    enemy.playerInfo = &ep;
+    ep.rd_thing.model3 = &sabMod;
+    self.position = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    enemy.position = (rdVector3){{1.0f, 0.0f, 0.0f}};
+    enemy.physicsParams.vel = (rdVector3){{-1.0f, 0.0f, 0.0f}};
+    sec.flags = SITH_SECTOR_USETHRUST;
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 0.0f}};
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 1.0f) == 1);
+    sec.thrust = (rdVector3){{0.0f, 0.0f, 8.0f}};
+    assert(Bot_ShouldSaberKite(&self, &enemy, SITHBIN_CONCUSSION_RIFLE, 1.0f) == 0);
+
+    puts("PASS [17/17] Candidate v170 inert USETHRUST dry-ground vs active thrust gating");
+}}
+
 int main(void)
 {{
     TestWeaponSelectAndTables();
@@ -2868,7 +3057,10 @@ int main(void)
     TestV159CustomCtfChutesAndModes();
     TestV160NarrowPortalAndChicaneNavigation();
     TestV161ExplosiveKiteSpeedAndStallFixes();
-    puts("ALL v156..v161 MOTS, CTF & JK1 UNIT TESTS PASSED!");
+    TestV170MotsMagsealAndScoutSettle();
+    TestV170RunJumpNullSafety();
+    TestV170InertUseThrustDryGround();
+    puts("ALL v156..v170 MOTS, CTF & JK1 UNIT TESTS PASSED!");
     return 0;
 }}
 """
