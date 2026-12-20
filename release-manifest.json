@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "e09847ab640025de26d23b28f648df2390079e6e4272ea6e551d078f18d77d7e"
+      "sha256": "488d61d1f5c9edc907e6d592d2da53db719584fe0551828236c57163292bdbc4"
     },
     "LICENSE": {
       "mode": 420,
@@ -22,7 +22,7 @@
     },
     "NOTICE.md": {
       "mode": 420,
-      "sha256": "3076018b81b8d28b3a03437ded97da48533037aa26f89ae0ee4a0ef5aad45458"
+      "sha256": "bac1c66d95ed0883fb5b637f0809ecaf9d0fccf7473cf9c6eec910e1c61084dc"
     },
     "PR4.md": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "de01a2b9062f2cb8dee240138d33139e54efe6722929b6d07129c6d8f2533e0b"
+      "sha256": "496bfec40262f34023861d2a7ed0e31aace92306dac984eedaa08cffd2c752e5"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "efabd6f533dbbcd3b680b56f73653d9a75f6a2e327bcb09421aa528149cd25e6"
+      "sha256": "28ddb84d75d898a3e523f4f015283ffa9495e7066f3b182097438db27213b897"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -90,7 +90,7 @@
     },
     "bots/README.md": {
       "mode": 420,
-      "sha256": "007351de8c261ecf03c9aa33ee756c80dc15cd9c921d5479c15d6e61d17a68ac"
+      "sha256": "a1d51dfb3df391f85d935594864537c8bbf05e8bf4d12bedb5ee35a4146dc936"
     },
     "bots/SOURCES.json": {
       "mode": 420,
@@ -366,7 +366,7 @@
     },
     "docs/ARCHITECTURE.md": {
       "mode": 420,
-      "sha256": "a998380c1e08be5d01bc939845d7f9375d85118ff1d6bc16fc3fdc259c061d16"
+      "sha256": "14658336f2dcc2ae935053724023e419d1712ce6d85e7e9aeaaf222cbcc46087"
     },
     "docs/BOTS_BEHAVIOR.md": {
       "mode": 420,
@@ -456,6 +456,10 @@
       "mode": 420,
       "sha256": "b9ef8ab1c1aac747e41b969f0b8aed740810c0124b513defc4298d32854d6ef9"
     },
+    "docs/CANDIDATE_V173.md": {
+      "mode": 420,
+      "sha256": "fca13f057347fd6fc2f0f20e3ffc8ef646d84138840c458483fb1e4ff239e7c3"
+    },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
       "sha256": "a424f328e2c9587842ff207024ac891f477519afa5eb3eeb73419ec5d8bd6abc"
@@ -526,7 +530,7 @@
     },
     "docs/README.md": {
       "mode": 420,
-      "sha256": "ba545be545f19d1bea07c43c1af1f09c8f9d9454a03c4ebcbf36cb6586ae4ca5"
+      "sha256": "a06dc98fe68a7a6fa8f54bffe60178869cb496854e4e0dd4bbe7c3d3f250e843"
     },
     "docs/RED_DECISION_EXPERIMENT.md": {
       "mode": 420,
@@ -1010,7 +1014,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "cf995c40879169a97caf425d7ce37526f886b051d44a1c2a868baefb76f806d6"
+      "sha256": "0ba51f934a509d1d368accd8f22f703824ae24083e27f212d81a9d407e4afe1d"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -1252,6 +1256,10 @@
       "mode": 420,
       "sha256": "edccc5a90e91619d95da3c88494dc6388e7f91897bdf02091c889764d3509b04"
     },
+    "native/candidate/jkzone-v172-to-v173.patch": {
+      "mode": 493,
+      "sha256": "641abf1b56330d353aecb5b1c45c4924be34a708a69ba8bf573ad4d2006ca53e"
+    },
     "native/candidate/sbx-v171-control.patch": {
       "mode": 420,
       "sha256": "c8840de300236635cada055c8cdea776f6213d7163da23a8d69c6f961c6dcdb5"
@@ -1300,9 +1308,13 @@
       "mode": 420,
       "sha256": "63a1cd1e41e18179800c4ec6caac0de295e573ba4e027945d18c6afe95ac48a0"
     },
+    "native/jkzone-mots-fixes-v173-build.json": {
+      "mode": 420,
+      "sha256": "39bc75c88b6bc206871541644cefc5c2f1d9308740ee43050b934848a7d9786a"
+    },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "996bd95a9479f30c8055fe1780ae4f45db879933d195317fadd45bd8003a4106"
+      "sha256": "30baf5377e77f2f07c9cd66d744662185770a615712c390af402a98b2562ab15"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -3135,6 +3147,26 @@
     "qa/sbx-v172.csv": {
       "mode": 420,
       "sha256": "404552508cf72c85f27156cd6898802704f1acecb2b6cf377032193a9ff809f2"
+    },
+    "qa/sbx-v173.csv": {
+      "mode": 420,
+      "sha256": "dad6cf03ced8d7989e18502c6afc1977951a26a0809af635966ce0bc953167d3"
+    },
+    "qa/sbx-v173/predict.patch": {
+      "mode": 420,
+      "sha256": "2a8c70643324fff5ad4b6e503b6b0edb38e21cb94cb997f5c30fb639d2f5d27e"
+    },
+    "qa/sbx-v173/pressure.patch": {
+      "mode": 420,
+      "sha256": "60dc795a8024aa8c78b8ce34bd8db9bb36fbae61fde61c1409f0b4fe3306f95f"
+    },
+    "qa/sbx-v173/test_entry.py": {
+      "mode": 420,
+      "sha256": "80923bf3ea839fb5acd4f15ddd34dc1c77bee8c61517aa818cba86979b8aa0c3"
+    },
+    "qa/sbx-v173/test_guard.py": {
+      "mode": 420,
+      "sha256": "4bfa25bd13bb7e39f36e631fc062d8e5158b3eb41c3d812eb707697bee2c7c29"
     },
     "qa/server-admin-build.json": {
       "mode": 420,

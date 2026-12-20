@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Native Linux JKZone v173 improves short-range SBX combat for Boc duals and the Maul staff against long sabers. Both can step inside for a standing hook kick. The guard also tracks both ends of selected opposing weapons. See [the matchup results](docs/CANDIDATE_V173.md).
+
 - Native Linux JKZone v172 improves Boc dual and Maul staff guards against a long saber. It circles at Grip range on safe ground and saves Force for Grip. See [the tests and limits](docs/CANDIDATE_V172.md).
 - Add controlled SBX exchange drills and paired scoring tools to the native engine patch. The practice overlay stays separate from the packaged client.
 

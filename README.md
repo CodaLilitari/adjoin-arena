@@ -14,7 +14,7 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-**Development build.** The native Linux JKZone client on this branch has [Candidate v172](docs/CANDIDATE_V172.md) for SBX long-saber fights. The published 0.8.0 downloads and the stock GNS and JKWeb clients remain on v171.
+**Development build.** The native Linux JKZone client on this branch has [Candidate v173](docs/CANDIDATE_V173.md) for SBX long-saber fights. The published 0.8.0 downloads and the stock GNS and JKWeb clients remain on v171.
 
 Adjoin Arena **0.8.0** ships [Candidate v171](docs/CANDIDATE_V171.md) for stock Linux GNS, JKWeb and native headless JKZone. The JKZone launcher now includes its Linux x86-64 client and WebRTC library. It runs the simulation on the CPU without a graphical display. Supply your own game data and mods.
 
