@@ -382,7 +382,8 @@ run that ends before all bots join also returns failure.
 `python3 -m bots.jkzone` hosts or joins JediKnight.Zone (or private WSRelay)
 rooms directly with native `-headless` `OpenJKDF2-MotS-Fixes` bot processes
 from the bundled Linux x86-64 `jk-bot-jkzone` executable. It uses
-`native/candidate/bot-jkzone-mots-fixes-v171.patch` (see
+`native/candidate/bot-jkzone-mots-fixes-v171.patch` followed by
+`native/candidate/jkzone-v171-to-v172.patch` (see
 [Native headless JKZone build](../native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes)).
 It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`
@@ -436,7 +437,7 @@ Key options:
   `--join-timeout`, `--stagger`, `--stats-interval` (periodic `/proc` RSS and
   CPU sampling), and `--keep-staged`.
 
-See [Candidate v171](../docs/CANDIDATE_V171.md) for the new build and pacing samples.
+See [Candidate v172](../docs/CANDIDATE_V172.md) for the current native JKZone build and pacing checks.
 In the earlier 60 Hz headless benchmark recorded in
 [`native/jkzone-mots-fixes-v170-build.json`](../native/jkzone-mots-fixes-v170-build.json),
 four native headless bots on `jk1mpdem:m4.jkl` used `26.7%` total CPU and

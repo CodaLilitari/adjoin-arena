@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Native Linux JKZone v172 improves Boc dual and Maul staff guards against a long saber. It circles at Grip range on safe ground and saves Force for Grip. See [the tests and limits](docs/CANDIDATE_V172.md).
+- Add controlled SBX exchange drills and paired scoring tools to the native engine patch. The practice overlay stays separate from the packaged client.
+
 ## 0.8.0 — 2026-12-19
 
 ### Candidate v171 and private SBX training
