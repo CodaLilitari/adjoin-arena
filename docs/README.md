@@ -83,7 +83,7 @@ Each of these describes the build or experiment named in it.
 
 ## Candidate records
 
-A candidate is one numbered build of the bot controller. The packaged engines on `main` are Candidate v170.
+A candidate is one numbered build of the bot controller. The packaged engines on `main` are Candidate v171.
 
 | Candidates | Record |
 |---|---|
@@ -100,6 +100,7 @@ A candidate is one numbered build of the bot controller. The packaged engines on
 | v151 | [`CANDIDATE_V151.md`](CANDIDATE_V151.md) |
 | v152 | [`CANDIDATE_V152.md`](CANDIDATE_V152.md) |
 | v153 to v168 | [`CANDIDATES_V153_V168.md`](CANDIDATES_V153_V168.md), compiled afterwards from the repository's history |
+| v171 | [Headless saber contact, T800, the private training runner and all three builds](CANDIDATE_V171.md) |
 | v169 and v170 | [`CANDIDATES_V169_V170.md`](CANDIDATES_V169_V170.md), covering v169/v170, the native headless JKZone stack, the 60 Hz pacer and locomotion QA |
 
 The [changelog](../CHANGELOG.md) describes what each promoted candidate changed. From v153 on it is the fullest description there is.

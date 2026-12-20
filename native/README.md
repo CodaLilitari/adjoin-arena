@@ -559,11 +559,74 @@ with earlier runs.
 
 ### Competitive native clients
 
-The ordinary launcher and newly configured supervisors select the packaged `bin/bots-linux-x86_64/jk-bot-competitive`. It uses the original engine clock. The packaged executable is Candidate v170: `candidate/bot-competitive-v170.patch` applied to the pinned upstream base. Its [receipt](v170-stock-build.json) records the patch, executable, GNS library and relink-archive hashes and the rebuilt objects; the relink archive is `competitive-relink-linux-x86_64.tar.gz`. The committed builder, `build_red_candidate.py`, and its receipt `red-candidate-build.json` stop at Candidate v164. Candidates v165 to v170 are recorded by their consolidated patch and `vNNN-stock-build.json` receipt only; no builder script for them is committed.
+The ordinary launcher and newly configured supervisors select the packaged
+`bin/bots-linux-x86_64/jk-bot-competitive`. Candidate v171 uses the original
+engine clock and stock GNS transport. Its [consolidated patch](candidate/bot-competitive-v171.patch)
+carries the shared JKZone v170 AI changes for CTF objectives, round resets,
+lift navigation and elevated flags, along with v171 SBX behavior.
+The [stock receipt](v171-stock-build.json) records the rebuilt controller,
+reused inputs, executable, ABI requirements and relink archive.
+The older `build_red_candidate.py` recipe ends at v164.
+
+#### Rebuild the stock v171 client
+
+The [v171 builder](build_stock_v171.py) first reproduces the v170 controller
+and executable byte for byte, then recompiles the AI with the v171 patch.
+It checks that the shared SBX header leaves the compiled `Main.c` code
+unchanged and verifies the executable again from the new relink archive.
+The v170 input archive comes from Arena commit
+[`5e6419e`](https://github.com/CodaLilitari/adjoin-arena/commit/5e6419ef0b9ae03491b130f188774e5f2a913a1a).
+The 0.7.5 download predates those inputs.
+
+The verified build host was Ubuntu 26.04 amd64 with GCC 15.2.0-16ubuntu1,
+GNU ld 2.46, Python 3.14, cogapp 3.6.1, GNU patch and the native development
+dependencies above plus `libsdl3-dev`. Exact hashes depend on the toolchain.
+Set `STOCK` to a local checkout of `shinyquagsire23/OpenJKDF2` with the pinned
+commit. Set `NOBLE_DEBS` to an external directory containing only the
+following verified amd64 packages from the Ubuntu 24.04 **noble** release
+pocket (main and universe). Use the original versions, including
+`libc6=2.39-0ubuntu8` and `libpng16-16t64=1.6.43-5build1`.
+
+```text
+libasound2t64 libatk1.0-0t64 libc6 libcairo-gobject2 libcairo2 libcurl4t64
+libgcc-s1 libgdk-pixbuf-2.0-0 libgl1 libglib2.0-0t64 libgnutls30t64
+libgtk-3-0t64 libharfbuzz0b liblcms2-2 libopenal1 libpango-1.0-0
+libpangocairo-1.0-0 libpangoft2-1.0-0 libpng16-16t64 libssh-4
+libssl3t64 libstdc++6 zlib1g
+```
+
+Run from the current Arena checkout with the pre-v171 commit available.
+Use an external temporary directory. The commands extract target libraries
+locally and leave the host runtime in place.
+
+```bash
+set -euo pipefail
+WORK=$(mktemp -d)
+mkdir "$WORK/arena-v170" "$WORK/noble"
+git archive 5e6419ef0b9ae03491b130f188774e5f2a913a1a native | tar -xf - -C "$WORK/arena-v170"
+git -C "$STOCK" archive --format=tar -o "$WORK/upstream.tar" b724b7f5bc8c01c4b587b959cb1b47b044f70cbd
+for deb in "$NOBLE_DEBS"/*.deb; do
+    dpkg-deb -x "$deb" "$WORK/noble"
+done
+python3 -B native/build_stock_v171.py --arena "$WORK/arena-v170" \
+    --upstream-tar "$WORK/upstream.tar" --noble "$WORK/noble/usr/lib/x86_64-linux-gnu" \
+    --patch native/candidate/bot-competitive-v171.patch --output "$WORK/stock-v171"
+cmp "$WORK/stock-v171/stage/bin/bots-linux-x86_64/jk-bot-competitive" bin/bots-linux-x86_64/jk-bot-competitive
+```
+
+Use `--cog-python` with the path to the Python interpreter containing cogapp
+if it lives in a separate environment. The patched source for tests is in
+`$WORK/stock-v171/src171`.
+
+To relink with a modified libsmacker, extract
+[`competitive-relink-linux-x86_64.tar.gz`](competitive-relink-linux-x86_64.tar.gz)
+in a separate directory and run its `python3 relink.py`. Use
+`--supplied-objects` to retain the precompiled libsmacker. These independent
+relinks use local libraries and may differ from the packaged executable.
 
 #### Native headless JKZone build (`OpenJKDF2-MotS-Fixes`)
 
-To host or join JKZone rooms directly from native Linux without Chromium or Xvfb (via [`python3 -m bots.jkzone`](../bots/README.md#native-headless-jkzone-launcher-botsjkzone)), apply `candidate/bot-jkzone-mots-fixes-v170.patch` on top of [CodaLilitari/OpenJKDF2-MotS-Fixes](https://github.com/CodaLilitari/OpenJKDF2-MotS-Fixes) branch `feat/jkzone-demo-playlist-watch` at commit `e14bd394021f6393ac6f240c6e501310c5a8c3a3`. That build compiles the Candidate v170 AI plus the `9c2eff30` CTF objective cognizance, multi-round timer reset, spawn-slot cap, and Stage-4 late-join look fixes (`0` AI or JKZone compiler warnings) alongside true zero-X11 `-headless` mode, a 60 Hz `SDL_DelayNS` headless pacer, headless 3D/HUD render skip, JKZone auto-host/auto-join hooks, `libdatachannel` direct WebRTC links, Free Demo Room support, and `HostMod` `ext`/`name` replies for JKWeb browser joiners. No binary for this fork target is committed in `bin/`; [jkzone-mots-fixes-v170-build.json](jkzone-mots-fixes-v170-build.json) pins the base commit, patch SHA-256, unit-test results, and headless benchmarks.
+[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. [The receipt](jkzone-mots-fixes-v171-build.json) pins the release files. [Candidate v171](../docs/CANDIDATE_V171.md) describes the source patch against the MotS fixes main branch, private practice, measured results and relinking. The [v170 receipt](jkzone-mots-fixes-v170-build.json) applies to the previous source-only build.
 
 The rest of this section describes the 0.6.1 competitive client and its receipts. The paced research client contains the same compiled Red controller and stock JK control object. A saved `bots_engine` path selects that executable, and an explicit `--engine` takes precedence on the command line.
 

@@ -14,7 +14,7 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-The packaged release version is `0.7.5`, with `main` updated to **Candidate v170** of the bots across three builds of one controller: the native Linux client `bin/bots-linux-x86_64/jk-bot-competitive` (upstream OpenJKDF2 `b724b7f5`), the JKWeb engine in `bin/bots-jkweb` (Tristamus's `web-mp` branch at `2bc6a33b`, kit 265), and the native zero-X11 `-headless` JKZone bot stack (`python3 -m bots.jkzone` with `native/candidate/bot-jkzone-mots-fixes-v170.patch` on `CodaLilitari/OpenJKDF2-MotS-Fixes` `e14bd394`). [Changes by release](CHANGELOG.md) · [Candidates v153 to v168](docs/CANDIDATES_V153_V168.md) · [Candidates v169 and v170](docs/CANDIDATES_V169_V170.md) · [Guide to the documentation](docs/README.md)
+Adjoin Arena **0.8.0** ships [Candidate v171](docs/CANDIDATE_V171.md) for stock Linux GNS, JKWeb and native headless JKZone. The JKZone launcher now includes its Linux x86-64 client and WebRTC library. It runs the simulation on the CPU without a graphical display. Supply your own game data and mods.
 
 | Added since 0.6.1 | First release | Guide |
 | --- | --- | --- |
@@ -24,8 +24,9 @@ The packaged release version is `0.7.5`, with `main` updated to **Candidate v170
 | Saber Battle X rooms (SBX-JK v31 with SBX Dual Sabers): stances, saber colours and SBX movement | 0.7.4, extended in 0.7.5 | [Mods and Saber Battle X rooms](web_bots/README.md#mods-and-saber-battle-x-rooms) |
 | Hosting and joining rooms that run one mod or several | 0.7.4 | [Mods and Saber Battle X rooms](web_bots/README.md#mods-and-saber-battle-x-rooms) |
 | Engines rebased onto current upstream JKWeb and OpenJKDF2 | 0.7.5 | [JKWeb build](web_bots/README.md#build-and-relink) · [native build](native/README.md) |
-| Candidate v169/v170: MotS ledge/carbonite/Scout fixes, BGJ No-Force cliff/ship jumps, and Always-Run locomotion QA | Unreleased (`main`) | [Candidates v169 and v170](docs/CANDIDATES_V169_V170.md) |
-| Native `-headless` JKZone bot stack (`bots.jkzone` on `OpenJKDF2-MotS-Fixes`): Free Demo Room, 60 Hz pacing, direct WebRTC, cross-episode playlists, no Chromium/Xvfb | Unreleased (`main`) | [Native headless JKZone launcher](bots/README.md#native-headless-jkzone-launcher-botsjkzone) · [Native JKZone build](native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes) |
+| Candidate v169/v170: MotS ledge/carbonite/Scout fixes, BGJ No-Force cliff/ship jumps, and Always-Run locomotion QA | 0.8.0 | [Candidates v169 and v170](docs/CANDIDATES_V169_V170.md) |
+| Native `-headless` JKZone bot stack (`bots.jkzone` on `OpenJKDF2-MotS-Fixes`): Free Demo Room, 60 Hz pacing, direct WebRTC, cross-episode playlists, no Chromium/Xvfb | 0.8.0 | [Native headless JKZone launcher](bots/README.md#native-headless-jkzone-launcher-botsjkzone) · [Native JKZone build](native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes) |
+| SBX headless blade contact, roster loadouts, T800 dual sabers and private training | 0.8.0 | [Candidate v171 and measured results](docs/CANDIDATE_V171.md) |
 
 The sections below record the experiments and the inherited server documentation in the order they were written. Each result belongs to the build it names.
 
@@ -178,13 +179,13 @@ Commercial game archives, retail executables, DirectPlay DLLs, and ISOs are not 
 
 ## Downloads for Windows, Linux and macOS
 
-Download Adjoin Arena 0.7.5 from [GitHub](https://github.com/CodaLilitari/adjoin-arena/releases/tag/v0.7.5) or [GitLab](https://gitlab.com/codalilitari/adjoin-arena/-/releases/v0.7.5). Choose the package for the machine hosting the server.
+Download Adjoin Arena 0.8.0 from [GitHub](https://github.com/CodaLilitari/adjoin-arena/releases/tag/v0.8.0) or [GitLab](https://gitlab.com/codalilitari/adjoin-arena/-/releases/v0.8.0). Choose the package for the machine hosting the server.
 
 | Host | Download | Runtime |
 | --- | --- | --- |
-| Windows | [Windows launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.7.5/JK_Cross_Server_0.7.5-windows-docker.zip) | Docker Desktop with Linux containers |
-| macOS | [macOS launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.7.5/JK_Cross_Server_0.7.5-macos-docker.zip) | Docker Desktop, with amd64 emulation on Apple Silicon |
-| Linux x86-64 | [Linux ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.7.5/JK_Cross_Server_0.7.5-linux-x86_64.zip) | Ubuntu 24.04-compatible runtime or Docker |
+| Windows | [Windows launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.0/JK_Cross_Server_0.8.0-windows-docker.zip) | Docker Desktop with Linux containers |
+| macOS | [macOS launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.0/JK_Cross_Server_0.8.0-macos-docker.zip) | Docker Desktop, with amd64 emulation on Apple Silicon |
+| Linux x86-64 | [Linux ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.0/JK_Cross_Server_0.8.0-linux-x86_64.zip) | Ubuntu 24.04-compatible runtime or Docker |
 
 Each ZIP includes the server, browser bot engine, operator tools and documentation. The release also provides the common updater ZIP and a SHA-256 checksum for every download. [Verify a ZIP and launch the server](docs/PLATFORMS.md)
 

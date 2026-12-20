@@ -8,8 +8,8 @@ players use their existing clients; the bots consume ordinary player slots.
 
 This extension adds managed rosters, live combat rules, legal Force character
 builds, weapon and pickup decisions, and stock CTF objectives. The packaged
-client is `bin/bots-linux-x86_64/jk-bot-competitive`, currently Candidate v170;
-its [build receipt](../native/v170-stock-build.json) names the patch and the
+client is `bin/bots-linux-x86_64/jk-bot-competitive`, currently Candidate v171;
+its [build receipt](../native/v171-stock-build.json) names the patch and the
 executable. The same controller runs in the [JKWeb engine](../web_bots/README.md)
 and in the native `-headless` [JKZone launcher](#native-headless-jkzone-launcher-botsjkzone)
 (`python3 -m bots.jkzone`).
@@ -381,7 +381,8 @@ run that ends before all bots join also returns failure.
 
 `python3 -m bots.jkzone` hosts or joins JediKnight.Zone (or private WSRelay)
 rooms directly with native `-headless` `OpenJKDF2-MotS-Fixes` bot processes
-built from `native/candidate/bot-jkzone-mots-fixes-v170.patch` (see
+from the bundled Linux x86-64 `jk-bot-jkzone` executable. It uses
+`native/candidate/bot-jkzone-mots-fixes-v171.patch` (see
 [Native headless JKZone build](../native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes)).
 It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`
@@ -435,7 +436,8 @@ Key options:
   `--join-timeout`, `--stagger`, `--stats-interval` (periodic `/proc` RSS and
   CPU sampling), and `--keep-staged`.
 
-In the 60 Hz headless benchmark recorded in
+See [Candidate v171](../docs/CANDIDATE_V171.md) for the new build and pacing samples.
+In the earlier 60 Hz headless benchmark recorded in
 [`native/jkzone-mots-fixes-v170-build.json`](../native/jkzone-mots-fixes-v170-build.json),
 four native headless bots on `jk1mpdem:m4.jkl` used `26.7%` total CPU and
 `1079.7 MiB` mean RSS across four processes at steady `0.017 s` frame cadence
