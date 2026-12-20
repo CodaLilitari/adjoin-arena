@@ -100,6 +100,7 @@ A candidate is one numbered build of the bot controller. The packaged engines on
 | v151 | [`CANDIDATE_V151.md`](CANDIDATE_V151.md) |
 | v152 | [`CANDIDATE_V152.md`](CANDIDATE_V152.md) |
 | v153 to v168 | [`CANDIDATES_V153_V168.md`](CANDIDATES_V153_V168.md), compiled afterwards from the repository's history |
+| v174 | [SBX staff, Academy duals and matched starts](CANDIDATE_V174.md) |
 | v173 | [SBX close entry, standing kicks and long-saber pressure tests](CANDIDATE_V173.md) |
 | v172 | [Native JKZone long-saber guard and private match results](CANDIDATE_V172.md) |
 | v171 | [Headless saber contact, T800, the private training runner and all three builds](CANDIDATE_V171.md) |
