@@ -29,6 +29,19 @@ its mixed-client results remain in the
 [historical prototype report](../docs/BOTS_PROTOTYPE.md); those results apply to
 that earlier executable.
 
+## Bot difficulty
+
+The native GNS, headless JKZone and JKWeb launchers set combat difficulty
+by profile. Every bot defaults to **Elite** (`JK_BOT_ELITE=1`), the highest
+setting, except **Scout Trooper** (`scout_trooper`, shown as `Bot_ScoutTrp`).
+He uses **Standard** (`JK_BOT_ELITE=0`) to keep his sniping in check.
+Cyborg Scout and other bots assigned the MotS Scout class stay on Elite.
+
+All bots default to the `competitive` Force build, including Scout Trooper.
+Changing Force rank or build leaves combat difficulty unchanged.
+The [MotS Scope Rifle rules](../docs/CANDIDATES_V169_V170.md#changes-by-milestone)
+still require all bots to steady their footing and aim before firing.
+
 ## Start bots from the server control panel
 
 The packaged bot executable targets Linux x86-64. Use your installed original JK
@@ -187,9 +200,10 @@ four stars in Jump, Speed, Seeing and Pull. Dark adds Grip and Destruction.
 Light adds Absorb and Healing. At lower ranks the planner adds one star per
 eligible power in that order, repeating until the budget is spent.
 
-Custom profiles can still select `balanced` (also the default when
-`force_style` is omitted) or `master`. Balanced distributes stars among
-neutral and accessible side powers. At rank 8 a master build puts four stars
+Custom profiles default to `competitive` when `force_style` is omitted.
+Set it to `balanced` or `master` to change how stars are spent.
+Balanced distributes stars among neutral and accessible side powers.
+At rank 8 a master build puts four stars
 in each side power and leaves eight stars unspent, allowing the stock game to
 derive Protection or Deadly Sight. A master uses the balanced allocation at
 lower ranks.

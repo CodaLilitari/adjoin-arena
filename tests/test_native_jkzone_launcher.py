@@ -404,6 +404,7 @@ class NativeJKZoneLauncherConfigTests(unittest.TestCase):
                 f"open({str(marker_dir)!r} + '/' + name + '.json', 'w').write(json.dumps({{\n"
                 "    'role': role, 'argv': sys.argv[1:], 'room': os.environ.get('JK_BOT_JKZONE_ROOM'),\n"
                 "    'demo': os.environ.get('OPENJKDF2_JKZONE_DEMO'),\n"
+                "    'elite': os.environ.get('JK_BOT_ELITE'), 'style': os.environ.get('JK_BOT_FORCE_STYLE'),\n"
                 "    'relay': os.environ.get('OPENJKDF2_JKZONE'),\n"
                 "    'display': os.environ.get('DISPLAY'),\n"
                 "    'ld': os.environ.get('LD_LIBRARY_PATH'),\n"
@@ -431,7 +432,7 @@ class NativeJKZoneLauncherConfigTests(unittest.TestCase):
                     "--runtime", str(runtime),
                     "--demo",
                     "--host-seat", "lily",
-                    "--seats", "boba",
+                    "--seats", "boba,scout_trooper",
                     "--nav-memory", str(nav_dir),
                     "--stagger", "0.05",
                     "--stats-interval", "0.1",
@@ -444,7 +445,7 @@ class NativeJKZoneLauncherConfigTests(unittest.TestCase):
             session = json.loads((run_dir / "session.json").read_text(encoding="utf-8"))
             self.assertEqual(session["result"], "duration_complete")
             self.assertEqual(session["room_id"], 77)
-            self.assertEqual(len(session["bots"]), 2)
+            self.assertEqual(len(session["bots"]), 3)
             self.assertTrue(all(b["joined"] for b in session["bots"]))
             self.assertIn("stats_summary", session)
             self.assertTrue((run_dir / "stats.jsonl").is_file())
@@ -452,6 +453,11 @@ class NativeJKZoneLauncherConfigTests(unittest.TestCase):
             # Verify host and joiner received exact env/args and zero DISPLAY.
             host_meta = json.loads((marker_dir / "Bot_Lilitari.json").read_text(encoding="utf-8"))
             join_meta = json.loads((marker_dir / "Bot_BobaFett.json").read_text(encoding="utf-8"))
+            scout_meta = json.loads((marker_dir / "Bot_ScoutTrp.json").read_text(encoding="utf-8"))
+            for meta, flag in ((host_meta, "1"), (join_meta, "1"), (scout_meta, "0")):
+                self.assertEqual(meta["elite"], flag)
+                self.assertEqual(meta["style"], "competitive")
+            self.assertEqual({b["id"] for b in session["bots"] if not b["elite"]}, {"scout_trooper"})
             self.assertEqual(host_meta["role"], "host")
             self.assertEqual(join_meta["role"], "join")
             self.assertEqual(join_meta["room"], "77")

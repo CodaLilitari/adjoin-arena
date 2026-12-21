@@ -1,5 +1,10 @@
 # JKWeb multiplayer bots
 
+**Bot difficulty.** JKWeb hosts and joiners default to **Elite**, the highest
+setting. Only Scout Trooper (`scout_trooper`) uses **Standard** to temper his
+sniping. Assigning another bot the `scout` class keeps that bot on Elite.
+[Difficulty and Force settings](../bots/README.md#bot-difficulty)
+
 ## Join an existing JediKnight.Zone game
 
 Use Python 3.11 or newer, a WebGL 2 browser, and a local installation of Jedi Knight: Dark Forces II. From the repository root, install the browser launcher's dependency and list currently advertised games.

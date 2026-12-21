@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Default native and JKWeb bots to [Elite difficulty](bots/README.md#bot-difficulty). Scout Trooper alone uses Standard to limit his sniping. Custom profiles that omit `force_style` now get `competitive`.
+
 - Native Linux JKZone v174 improves Maul staff defense against Maul and Sariss, and Boc duals against Academy duals. Long sabers keep the v173 spacing and guard. A private [paired training runner and results](docs/CANDIDATE_V174.md) compare controllers from the same start.
 
 - Native Linux JKZone v173 improves short-range SBX combat for Boc duals and the Maul staff against long sabers. Both can step inside for a standing hook kick. The guard also tracks both ends of selected opposing weapons. See [the matchup results](docs/CANDIDATE_V173.md).

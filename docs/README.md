@@ -8,8 +8,8 @@ Three kinds of document live here. **Guides** describe how to run the current re
 
 | Document | Describes | Last revised |
 |---|---|---|
-| [`README.md`](../README.md) | Overview, current release, the experiments in order, and the inherited server documentation | 2026-12-16 |
-| [`CHANGELOG.md`](../CHANGELOG.md) | Every release and promoted candidate, newest first | 2026-12-16 |
+| [`README.md`](../README.md) | Overview, current release, the experiments in order, and the inherited server documentation | 2026-12-21 |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Every release and promoted candidate, newest first | 2026-12-21 |
 | [`docs/PLATFORMS.md`](PLATFORMS.md) | Downloading, verifying and starting the server on Windows, macOS and Linux | 2026-12-07 † |
 | [`docs/UPDATES.md`](UPDATES.md) | The in-place updater, migration from JK Cross Server, and recovery | 2026-12-07 |
 | [`NOTICE.md`](../NOTICE.md) | Attribution, licences and what is not included | 2026-12-16 |
@@ -35,8 +35,8 @@ Three kinds of document live here. **Guides** describe how to run the current re
 
 | Document | Describes | Last revised |
 |---|---|---|
-| [`web_bots/README.md`](../web_bots/README.md) | JKWeb bots: joining a room, hosting headless games, MotS, mods and Saber Battle X, the four-bot arena, building the engine | 2026-12-16 |
-| [`bots/README.md`](../bots/README.md) | Native bots: the control panel roster, the standalone GNS launcher, the native headless JKZone launcher (`bots.jkzone`), rules, roster and diagnostics | 2026-12-16 |
+| [`web_bots/README.md`](../web_bots/README.md) | JKWeb bots: joining a room, hosting headless games, MotS, mods and Saber Battle X, the four-bot arena, building the engine | 2026-12-21 |
+| [`bots/README.md`](../bots/README.md) | [Bot difficulty](../bots/README.md#bot-difficulty), the control panel roster, the standalone GNS launcher, the native headless JKZone launcher (`bots.jkzone`), rules, roster and diagnostics | 2026-12-21 |
 | [`docs/COMPANION.md`](COMPANION.md) | Attaching a local controller to one running bot | 2026-11-22 |
 | [`docs/COMPETITIVE_LEARNING.md`](COMPETITIVE_LEARNING.md) | Practice, challengers and rollback for the learned pickup decision | 2026-11-26 |
 | [`docs/FAST_TRAINING.md`](FAST_TRAINING.md) | Accelerated practice, parallel matches and fit backends | 2026-11-26 |
@@ -59,7 +59,7 @@ Each of these describes the build or experiment named in it.
 
 | Document | Describes | Last revised |
 |---|---|---|
-| [`docs/BOTS_BEHAVIOR.md`](BOTS_BEHAVIOR.md) | Behaviour and evidence for the bot client as first qualified | 2026-11-22 † |
+| [`docs/BOTS_BEHAVIOR.md`](BOTS_BEHAVIOR.md) | Behaviour and evidence for the bot client as first qualified | 2026-12-21 |
 | [`docs/BOTS_PROTOTYPE.md`](BOTS_PROTOTYPE.md) | The earlier prototype and its recovery | 2026-10-25 |
 | [`bots/PROFILES_PROVENANCE.md`](../bots/PROFILES_PROVENANCE.md) | Where the recovered stock profile selection came from | 2026-10-24 |
 | [`docs/BOT_TACTICS.md`](BOT_TACTICS.md) | Movement, the named tactics and the coach seat, as first designed | 2026-11-25 † |

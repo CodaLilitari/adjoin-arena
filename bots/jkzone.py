@@ -49,8 +49,10 @@ from .run import (
     write_json,
 )
 from .settings import (
+    DEFAULT_FORCE_STYLE,
     MOTS_FLAG_RANKED_JEDI,
     MOTS_FLAG_SABERS,
+    default_elite,
     write_behavior,
 )
 from web_bots.join_room import ZONE_RELAY, archive_default_map
@@ -539,7 +541,8 @@ def build_seat_env(
     behavior_file: Path,
     persona_file: Path,
     force_side: str = "light",
-    force_style: str = "competitive",
+    force_style: str = DEFAULT_FORCE_STYLE,
+    elite: bool = True,
     taunts: bool = True,
     demo: bool = False,
     direct: bool = True,
@@ -597,6 +600,7 @@ def build_seat_env(
         "JK_BOT_TEAM": str(team),
         "JK_BOT_FORCE_SIDE": force_side,
         "JK_BOT_FORCE_STYLE": force_style,
+        "JK_BOT_ELITE": "1" if elite else "0",
     })
     if mots:
         env["OPENJKMOTS_ROOT"] = str(seat_dir)
@@ -1088,6 +1092,7 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
             "hosted": False,
             "requested_team": team,
             "force_side": force_side,
+            "elite": default_elite(ident),
             "saber_color": saber_color,
         }
         if mots:
@@ -1153,6 +1158,7 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
             behavior_file=behavior_file,
             persona_file=persona_file,
             force_side=force_side,
+            elite=record["elite"],
             taunts=not args.no_taunts,
             demo=bool(args.demo),
             direct=bool(args.direct),

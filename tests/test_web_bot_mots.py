@@ -117,6 +117,12 @@ class SharedTables(unittest.TestCase):
 
 
 class Profiles(unittest.TestCase):
+    def test_only_scout_trooper_defaults_to_standard_combat(self):
+        profiles = run.load_profiles(mots=True)
+        self.assertEqual({p["force_style"] for p in profiles.values()}, {"competitive"})
+        for roster in (profiles, serve.ROOM_PLAYERS):
+            self.assertEqual({key for key in roster if not settings.default_elite(key)}, {"scout_trooper"})
+
     def test_jk_roster_unchanged_and_specialists_opt_in(self):
         jk = run.load_profiles()
         self.assertEqual(tuple(jk), settings.PROFILE_IDS)
@@ -334,6 +340,18 @@ class HostedMots(unittest.IsolatedAsyncioTestCase):
         run_json = json.loads((host.runtime / "run.json").read_text())
         self.assertEqual(run_json["game"], "mots")
         self.assertEqual(set(run_json["personalities"].values()), set(settings.PERSONALITIES))
+
+    async def test_elite_exception_is_by_seat_not_personality_or_skin(self):
+        for ident, cls, flag in (("scout_trooper", "jedi", "0"), ("cyborg_scout", "scout", "1"),
+                                 ("jan", "scout", "1"), ("lily", "scout", "1")):
+            with self.subTest(ident=ident):
+                room = H.HostedRoom(LOCAL, ident, 8, "mdm02_freezer.jkl", "Practice", "JKM_MP", None, game="mots")
+                host = self.host(self.data, self.engine, self.root / ident, "Practice", None, False,
+                                 "personalities", hosted=room, personalities={ident: cls})
+                env = (await self.boot(await self.start(host), host, ident))["env"]
+                self.assertEqual(env["JK_BOT_PERSONALITY"], cls)
+                self.assertEqual(env["JK_BOT_FORCE_STYLE"], "competitive")
+                self.assertEqual(env["JK_BOT_ELITE"], flag)
 
     async def test_hosted_ktfy_and_ranked_sabers(self):
         hosted = H.HostedRoom(LOCAL, "mara", 8, "k1.jkl", "Fool_Room", "JKM_KFY", None, game="mots")
