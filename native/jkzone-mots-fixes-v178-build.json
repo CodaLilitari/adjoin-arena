@@ -13,7 +13,8 @@
     "native/candidate/jkzone-v176-to-v177.patch",
     "native/candidate/jkzone-v177-to-v178.patch",
     "native/candidate/jkzone-v178-spectator.patch",
-    "native/candidate/jkzone-v178-field.patch"
+    "native/candidate/jkzone-v178-field.patch",
+    "native/candidate/jkzone-v178-session.patch"
   ],
   "game_assets_included": false,
   "qa": "qa/arena-v178/verify.py",
@@ -21,9 +22,9 @@
   "baseline_client_sha256": "5cf48a3e57c3b24b5b8eb56748f8d17d8986644ab90f49c7a2ec07d6070572b6",
   "baseline_overlay": "Arena-v177-client.zip",
   "baseline_overlay_sha256": "c90d7c44720c0c194787b04fc7ecacbad378eb8d91f43c1950dee2bd502287d2",
-  "source_origin": "Apply the v177-to-v178 gameplay patch, the spectator patch and then the field controller patch in the listed order.",
+  "source_origin": "Apply the gameplay, spectator, field controller and session patches in the listed order after the v177 patches.",
   "engine_release_identifier": "880f6dfe4a322e845d09d9537dadd2d5cea7377f",
-  "build": "Ubuntu Clang 21.1.8 and GNU binutils 2.46. Recompiled the controller from the replayed field patch, replaced only jkBot.c.o in the spectator kit and relinked twice against Ubuntu 24.04 x86-64 target libraries.",
+  "build": "Ubuntu Clang 21.1.8 and GNU binutils 2.46. Reproduced both input objects, applied the session patch, recompiled jkzone_feed.cpp and jkzone_net.cpp and relinked twice against Ubuntu 24.04 x86-64 target libraries. The 329 other kit members match the field build.",
   "kit_members": 331,
   "controller_object": "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o",
   "controller_object_sha256": "f4540e0be86961e8f8b9bb7edaaf40036366f2ce5edb0b3a8d83a99553f40a32",
@@ -71,8 +72,8 @@
     "jkBotWaterExit.inc": "a49b9f685e10cb71228d722638140b1a54d32fe04c1220d76d0e5ef075478941"
   },
   "launcher_sha256": "96699e3331c5abd3becf481f3c3d79c1a0e042f9160e799d536873cdf9f1b287",
-  "client_sha256": "95406ed9f6728fb7128f6d92f89b338d3882ccf29289d72eee920abf375e7329",
-  "independent_relink_sha256": "95406ed9f6728fb7128f6d92f89b338d3882ccf29289d72eee920abf375e7329",
+  "client_sha256": "690efe6b46f2a0bdd1ecd51ddaa9b9b6c41e5b03b5ce76f672decefe1db1787b",
+  "independent_relink_sha256": "690efe6b46f2a0bdd1ecd51ddaa9b9b6c41e5b03b5ce76f672decefe1db1787b",
   "practice_clock_option": "--wait-for-roster",
   "native_sbx_policy": "v176",
   "notes": [
@@ -108,8 +109,8 @@
       "sha256": "5c6e16757a08c40eee873f97a9fe6f34d24b1c78080d9ab42925e3ab5c40e6e9"
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
-      "bytes": 10261376,
-      "sha256": "95406ed9f6728fb7128f6d92f89b338d3882ccf29289d72eee920abf375e7329"
+      "bytes": 10257280,
+      "sha256": "690efe6b46f2a0bdd1ecd51ddaa9b9b6c41e5b03b5ce76f672decefe1db1787b"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "bytes": 3687248,
@@ -136,12 +137,12 @@
       "sha256": "27a1240c043418c43d215f9b60574899c210b68017109eddc193a297f30f113e"
     },
     "docs/CANDIDATE_V178.md": {
-      "bytes": 6112,
-      "sha256": "93d82d59c367692ac08f47cd24208f0bf704e28cc8f41564ca7fb0cea4fecf01"
+      "bytes": 6624,
+      "sha256": "7f04c31beb8332c82521515a636caeedee1168cac02e2a00addaa594e80c677e"
     },
     "native/README.md": {
-      "bytes": 49819,
-      "sha256": "65adc7d09220123497cc90f53c8db65a1e798909e1950f2e9e4a5977fbf85ac9"
+      "bytes": 50231,
+      "sha256": "bd0fff2327447156d97bcc4c1cad60d0edc99786b4189beadaec675b2fb33ca0"
     },
     "native/candidate/bot-jkzone-mots-fixes-v171.patch": {
       "bytes": 2232110,
@@ -179,6 +180,10 @@
       "bytes": 59625,
       "sha256": "62d9fd98d98cec7b49e4ee55aa664c8688f004c1ce55ca1e6700a4eac02e8fdf"
     },
+    "native/candidate/jkzone-v178-session.patch": {
+      "bytes": 4501,
+      "sha256": "a99530755449e51a8d48b128f8e426a89cbcc9e144e4cb061f48b5ac886426c0"
+    },
     "native/candidate/jkzone-v178-spectator.patch": {
       "bytes": 22386,
       "sha256": "a5ee274992d86c2610a146ccde97cc5d4a29e790bb1cc3922401e4cf6c5df640"
@@ -186,6 +191,10 @@
     "native/jkzone-mots-fixes-v177-build.json": {
       "bytes": 10948,
       "sha256": "60625f061e960a86b88bb84ea8395b45bf57b7dd3b71ea70655c48d9fa885bb3"
+    },
+    "native/jkzone-mots-fixes-v178-field.json": {
+      "bytes": 14443,
+      "sha256": "0b5bedf4ba74f30f6c663fc65207ccf7596751ac07851082ade2d674e993e992"
     },
     "native/jkzone-mots-fixes-v178-gameplay.json": {
       "bytes": 11201,
@@ -196,8 +205,8 @@
       "sha256": "ab6bfbc6eebad5eb3a48f3f918fbc3e246d061acadd02c9b9643a1c961c6e8a9"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
-      "bytes": 7840530,
-      "sha256": "f722d482f7e7eedf6e625f17e3ef084cf95e8c66efacc826f9c69a556f1ebb00"
+      "bytes": 7840553,
+      "sha256": "6dae2e5571bd357a3fca400225718ca4274935b12baf56939411c2f0fac17b1f"
     },
     "qa/arena-v177/verify.py": {
       "bytes": 7218,
@@ -244,8 +253,8 @@
       "sha256": "f6a1e99ce2a4982e70007ee52c2d411d12d448e85ab52493dfcf9f93a1d986bd"
     },
     "qa/arena-v178/verify.py": {
-      "bytes": 10358,
-      "sha256": "4b92d3bf9d82102123e2698bcf3482b2724b7c3dde7604d5613a1e9f1b5c3bf5"
+      "bytes": 12851,
+      "sha256": "9f1d8b2fdd31c589a0f388b7231f485ce9359b6916baa0d4f5e31f6e31e2441f"
     },
     "tests/jkzone_mock_lobby.py": {
       "bytes": 57545,
@@ -290,5 +299,26 @@
       "jkBotPurgatory.inc"
     ],
     "unchanged_members_sha256": "5c93bf2a019a5ff071a2c2ec21abdbef12b92559b557cca5020a47da95c79cea"
+  },
+  "session": {
+    "previous_receipt": "native/jkzone-mots-fixes-v178-field.json",
+    "patch": "native/candidate/jkzone-v178-session.patch",
+    "before": {
+      "src/Platform/Networking/JKZone/jkzone_feed.cpp": "018e3bffceecb247348cb1ee73e5a381ab8c889879153def2868520f6b5aa705",
+      "src/Platform/Networking/JKZone/jkzone_net.cpp": "797ca221f7fa60759e53b1f7a559bbc6ad2b8845300f4046c72720dd1c2ab994"
+    },
+    "after": {
+      "src/Platform/Networking/JKZone/jkzone_feed.cpp": "16e8192ff9801ce3c06731dbf7abf479ec31cfbb4c4ac5653926a26f335396eb",
+      "src/Platform/Networking/JKZone/jkzone_net.cpp": "89ee1502cb06b68c8984fd291060f270039bc3355932c10e0701ae5b969da641"
+    },
+    "previous_objects": {
+      "CMakeFiles/sith_engine.dir/src/Platform/Networking/JKZone/jkzone_feed.cpp.o": "f2cde668b4caef02ccf46f9f5bc1f0d190d4595c4577895d541a343c346559f3",
+      "CMakeFiles/sith_engine.dir/src/Platform/Networking/JKZone/jkzone_net.cpp.o": "8bc14a80494d4d75153215c28995da68bb2f43ca5cc152744c7efc0e7c1b33b0"
+    },
+    "objects": {
+      "CMakeFiles/sith_engine.dir/src/Platform/Networking/JKZone/jkzone_feed.cpp.o": "63d4c3a5ebec76af785dfd3d0d6e6f2710f7e10daf6af0fa34c032a27e972f30",
+      "CMakeFiles/sith_engine.dir/src/Platform/Networking/JKZone/jkzone_net.cpp.o": "debd3e46c09cdad4dc6f672cb407be6d5a1f797d41c613650dae62376e7e82d2"
+    },
+    "unchanged_members_sha256": "e15ed50f3ea7c9df846d121252ddb44c08b04cbfd4df8d58dd1c2d6867c871dc"
   }
 }

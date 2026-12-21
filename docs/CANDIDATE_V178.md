@@ -37,7 +37,9 @@ The controller checks the loaded ManoWar 2 COG bindings before treating weapon 7
 
 The revised host sends custom assets to the spectator feed in independent 1 MiB blocks. The host tries level 6 raw DEFLATE and sends the original bytes if compression does not shrink the block. Up to two HTTP connections share one budget of 1 MiB/s of encoded data by default. A busy response (HTTP 409, 425, 429 or 5xx) triggers backoff and serial uploads for the rest of that asset. For transient connection failures the host opens a fresh connection and retries the same block, preserving the progress already made. See the [host setting](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) for tuning. The original stream hashes, map files and mod fingerprints stay the same.
 
-The [spectator receipt](../native/jkzone-mots-fixes-v178-spectator.json) records the feed update. The [current receipt](../native/jkzone-mots-fixes-v178-build.json) records the subsequent controller update. That step replaces only `jkBot.c.o`. All 330 other kit members, including the feed, match the spectator build. The standalone feed tests check compression, raw fallback, rate bounds and pacing.
+The [spectator receipt](../native/jkzone-mots-fixes-v178-spectator.json) records the feed update. The [field receipt](../native/jkzone-mots-fixes-v178-field.json) records the subsequent controller update. That step replaces only `jkBot.c.o`. All 330 other kit members, including the feed, match the spectator build. The standalone feed tests check compression, raw fallback, rate bounds and pacing.
+
+The [current receipt](../native/jkzone-mots-fixes-v178-build.json) covers the final session update. Leaving a room and handling incoming feed commands now use the same connection lock. New feed sessions track uploads separately, so a cancelled transfer cannot suppress a new request for the same asset. Verbose network logs show only the incoming lobby command name. The update replaces `jkzone_net.cpp.o` and `jkzone_feed.cpp.o`. The other 329 kit members, including the field controller, remain byte-identical.
 
 ## Evidence and limits
 

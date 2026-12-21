@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify v178 gameplay evidence, spectator uploads, field controller and optional source replay."""
+"""Verify v178 gameplay evidence, spectator sessions, field controller and optional source replay."""
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
@@ -27,7 +27,12 @@ FIELD_DELTA = "native/candidate/jkzone-v178-field.patch"
 FIELD_SHA = "62d9fd98d98cec7b49e4ee55aa664c8688f004c1ce55ca1e6700a4eac02e8fdf"
 FIELD_OBJECT_SHA = "f4540e0be86961e8f8b9bb7edaaf40036366f2ce5edb0b3a8d83a99553f40a32"
 FIELD_SOURCES_SHA = "4944aa4613aa14dbd265d4d98854714d70538b134054cc2833c5d833e65f25a5"
-EXPECTED = "95406ed9f6728fb7128f6d92f89b338d3882ccf29289d72eee920abf375e7329"
+FIELD = "native/jkzone-mots-fixes-v178-field.json"
+FIELD_RECEIPT_SHA = "0b5bedf4ba74f30f6c663fc65207ccf7596751ac07851082ade2d674e993e992"
+SESSION_DELTA = "native/candidate/jkzone-v178-session.patch"
+SESSION_PATCH_SHA = "a99530755449e51a8d48b128f8e426a89cbcc9e144e4cb061f48b5ac886426c0"
+SESSION_SHA = "11e48ff68c82a9329a7603dea4a944e0c5ddd50422609e7bfba8e43e38adc5a5"
+EXPECTED = "690efe6b46f2a0bdd1ecd51ddaa9b9b6c41e5b03b5ce76f672decefe1db1787b"
 NO_MEDIA = {".gob", ".goo", ".jkl", ".3do", ".key", ".mat", ".wav", ".cog", ".iso", ".sft", ".bm", ".cmp", ".pup", ".snd"}
 
 def require(ok, detail):
@@ -70,8 +75,8 @@ def check_tree(source, old, gameplay, current):
             print(f"Verified {label} controller against {len(receipt['controller_sources'])} source hashes.")
 
 
-def check_feed_tree(source, feed):
-    """Replay only the spectator update on checked copies of the four inputs."""
+def check_feed_tree(source, feed, session):
+    """Replay the spectator and session patches on copies of their original inputs."""
     with tempfile.TemporaryDirectory() as tmp:
         for name, before in feed["before"].items():
             require(local_name(name) and digest(source / name) == before, f"pre-feed {name}")
@@ -83,12 +88,26 @@ def check_feed_tree(source, feed):
         require({path.relative_to(tmp).as_posix(): digest(path)
                  for path in Path(tmp).rglob("*") if path.is_file()} == feed["after"], "feed patch outputs")
         print("Spectator replay matched all four source hashes.")
+        for name, before in session["before"].items():
+            require(local_name(name), name)
+            dest = Path(tmp) / name
+            if name not in feed["after"]:
+                require(digest(source / name) == before, f"pre-session {name}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source / name, dest)
+            require(digest(dest) == before, f"session input {name}")
+        subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i",
+                        str(ROOT / SESSION_DELTA)], cwd=tmp, check=True, timeout=30)
+        require({path.relative_to(tmp).as_posix(): digest(path)
+                 for path in Path(tmp).rglob("*") if path.is_file()} == feed["after"] | session["after"],
+                "session patch outputs")
+        print("Session replay matched both network sources.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--v177-tree", type=Path, help="apply both controller patches to temporary copies of v177 src/AI")
-    parser.add_argument("--feed-tree", type=Path, help="replay spectator changes against the pre-update v178 source tree")
+    parser.add_argument("--feed-tree", type=Path, help="replay spectator and session changes against the pre-update v178 source tree")
     opts = parser.parse_args()
     read = lambda name: json.loads((ROOT/name).read_text(encoding="utf8"))
     new = read(ACTIVE)
@@ -101,7 +120,18 @@ def main():
     require(hashes[SPECTATOR] == SPECTATOR_SHA, "spectator receipt")
     spectator = read(SPECTATOR)
     require(spectator["patches"] == gameplay["patches"] + [FEED_DELTA], "feed patch order")
-    require(new["patches"] == spectator["patches"] + [FIELD_DELTA] and hashes[FIELD_DELTA] == FIELD_SHA,
+    require(hashes[FIELD] == FIELD_RECEIPT_SHA, "field receipt")
+    built = read(FIELD)
+    require(new["patches"] == built["patches"] + [SESSION_DELTA] and
+            hashes[SESSION_DELTA] == SESSION_PATCH_SHA, "session patch order and content")
+    session = new["session"]
+    require(hashlib.sha256(json.dumps(session, sort_keys=True).encode()).hexdigest() == SESSION_SHA,
+            "session source and object hashes")
+    require(session["previous_receipt"] == FIELD and session["patch"] == SESSION_DELTA, "session inputs")
+    for key in built:
+        if key not in {"patches", "source_origin", "build", "files", "client_sha256", "independent_relink_sha256"}:
+            require(new[key] == built[key], "session preserved " + key)
+    require(built["patches"] == spectator["patches"] + [FIELD_DELTA] and hashes[FIELD_DELTA] == FIELD_SHA,
             "field patch order and content")
     for key in ("base_commit", "repository", "controller_object_sha256", "controller_sources",
                 "practice_launcher_sha256", "changed_sources", "kit_members"):
@@ -141,6 +171,13 @@ def main():
         require(len(items)==len(set(t.name for t in items))==new["kit_members"],"relink members")
         require(all(t.isfile() and local_name(t.name) for t in items),"relink contents")
         members = {t.name: hashlib.sha256(bundle.extractfile(t).read()).hexdigest() for t in items}
+        for name, expected in session["objects"].items():
+            require(members.pop(name) == expected, name)
+        unchanged = json.dumps(members, sort_keys=True).encode()
+        require(hashlib.sha256(unchanged).hexdigest() == session["unchanged_members_sha256"],
+                "unchanged session kit members")
+        # Restore both pre-session object hashes to verify the archived field build.
+        members.update(session["previous_objects"])
         require(members.pop(OBJECT) == new["controller_object_sha256"] == FIELD_OBJECT_SHA, "field controller object")
         remaining = json.dumps(members, sort_keys=True).encode()
         require(hashlib.sha256(remaining).hexdigest() == field["unchanged_members_sha256"], "non-controller members")
@@ -163,9 +200,9 @@ def main():
     for group in ("jet","native-proof"):
         subprocess.run([sys.executable,"-B",str(ROOT/"qa/arena-v178"/group/"verify.py")],check=True,timeout=30)
     if opts.v177_tree is not None:
-        check_tree(opts.v177_tree.resolve(), previous, gameplay, new)
+        check_tree(opts.v177_tree.resolve(), previous, gameplay, built)
     if opts.feed_tree is not None:
-        check_feed_tree(opts.feed_tree.resolve(), feed)
+        check_feed_tree(opts.feed_tree.resolve(), feed, session)
     print("v178 package consistent. No game launched.")
 
 if __name__=="__main__":

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the native JKZone spectator feed tied to the current room. Reconnecting spectators can request the same map or mod while an old upload winds down. Verbose logs now omit incoming lobby command arguments to protect seat keys and feed tokens.
+
 - Teach the native JKZone bots to leave the graves and pool on supported versions of SM Sith Lord’s Purgatory. The [v178 controller update](docs/CANDIDATE_V178.md#purgatory-and-manowar-combat) also improves jetpack steering, weapon selection and targeting in ManoWar.
 
 - Speed up the native JKZone host’s spectator map and mod uploads with per-block lossless compression and up to two connections sharing one [configurable upload rate](bots/README.md#native-headless-jkzone-launcher-botsjkzone).

@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "a3a5537a503f40b7b04a7762ca362c09a0645ac3a881b06de4e8a009f31f1bc7"
+      "sha256": "663b819527bc3ffa215f1cfe4630fe316e1e1ccec3e419a66353e08823575011"
     },
     "LICENSE": {
       "mode": 420,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "95406ed9f6728fb7128f6d92f89b338d3882ccf29289d72eee920abf375e7329"
+      "sha256": "690efe6b46f2a0bdd1ecd51ddaa9b9b6c41e5b03b5ce76f672decefe1db1787b"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -478,7 +478,7 @@
     },
     "docs/CANDIDATE_V178.md": {
       "mode": 420,
-      "sha256": "93d82d59c367692ac08f47cd24208f0bf704e28cc8f41564ca7fb0cea4fecf01"
+      "sha256": "7f04c31beb8332c82521515a636caeedee1168cac02e2a00addaa594e80c677e"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -1034,7 +1034,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "65adc7d09220123497cc90f53c8db65a1e798909e1950f2e9e4a5977fbf85ac9"
+      "sha256": "bd0fff2327447156d97bcc4c1cad60d0edc99786b4189beadaec675b2fb33ca0"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -1304,6 +1304,10 @@
       "mode": 420,
       "sha256": "62d9fd98d98cec7b49e4ee55aa664c8688f004c1ce55ca1e6700a4eac02e8fdf"
     },
+    "native/candidate/jkzone-v178-session.patch": {
+      "mode": 420,
+      "sha256": "a99530755449e51a8d48b128f8e426a89cbcc9e144e4cb061f48b5ac886426c0"
+    },
     "native/candidate/jkzone-v178-spectator.patch": {
       "mode": 420,
       "sha256": "a5ee274992d86c2610a146ccde97cc5d4a29e790bb1cc3922401e4cf6c5df640"
@@ -1378,6 +1382,10 @@
     },
     "native/jkzone-mots-fixes-v178-build.json": {
       "mode": 420,
+      "sha256": "c5450a36920147f8b6c79ed51d0aa724fc0a213b06b0247bcdae93611a8ebd03"
+    },
+    "native/jkzone-mots-fixes-v178-field.json": {
+      "mode": 420,
       "sha256": "0b5bedf4ba74f30f6c663fc65207ccf7596751ac07851082ade2d674e993e992"
     },
     "native/jkzone-mots-fixes-v178-gameplay.json": {
@@ -1390,7 +1398,7 @@
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "f722d482f7e7eedf6e625f17e3ef084cf95e8c66efacc826f9c69a556f1ebb00"
+      "sha256": "6dae2e5571bd357a3fca400225718ca4274935b12baf56939411c2f0fac17b1f"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -2374,7 +2382,7 @@
     },
     "qa/arena-v178/verify.py": {
       "mode": 420,
-      "sha256": "4b92d3bf9d82102123e2698bcf3482b2724b7c3dde7604d5613a1e9f1b5c3bf5"
+      "sha256": "9f1d8b2fdd31c589a0f388b7231f485ce9359b6916baa0d4f5e31f6e31e2441f"
     },
     "qa/bespin-rim-guard-pair-paced-2x.json": {
       "mode": 420,
