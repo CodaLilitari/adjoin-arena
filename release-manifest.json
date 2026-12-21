@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "f635cf7c91585fb87d13fe0e596c1904547252c15d82a9ecb7b1f3e72fecccda"
+      "sha256": "a2c702c3d9fc40d5a992eca184ad492ae272714be7fb1295fbf5fda623c1bc51"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "c6f808ff0dc2385f04c701322e8d2ff63c902430f6d35e5bc627e9a55af2b664"
+      "sha256": "5cf48a3e57c3b24b5b8eb56748f8d17d8986644ab90f49c7a2ec07d6070572b6"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -90,7 +90,7 @@
     },
     "bots/README.md": {
       "mode": 420,
-      "sha256": "184d6179c12c7883f1c2cf24ef69575ca452f2731e5b43d95eeb674591ca6991"
+      "sha256": "2d36d796d4427ad0893c1459b657eb40a6aa5e001a1819baa88b69139b1bc758"
     },
     "bots/SOURCES.json": {
       "mode": 420,
@@ -130,7 +130,7 @@
     },
     "bots/jkzone.py": {
       "mode": 493,
-      "sha256": "8e44dc2ad708e63140a0b7f27e8b509e60e3ac358446bd6a7228f41e7d5b26a4"
+      "sha256": "b2f3a3be96f37fb877ea9717343984c054ba3ca932f0a7c3c4bedf4a88f08891"
     },
     "bots/lilivane_policy.py": {
       "mode": 420,
@@ -463,6 +463,18 @@
     "docs/CANDIDATE_V174.md": {
       "mode": 420,
       "sha256": "e5014290ad332c6b1d8b2f1fdd24b56d4817fbc72771448b581368d8ea05dc61"
+    },
+    "docs/CANDIDATE_V175.md": {
+      "mode": 420,
+      "sha256": "5aaafce95d674ed73165d28702b55edb95831171b9f085bd1f29a249a7441883"
+    },
+    "docs/CANDIDATE_V176.md": {
+      "mode": 420,
+      "sha256": "0279ab6a42e7adddf28c3f8ebd02ef11fa8889fae636e5d0e448cb5c61197998"
+    },
+    "docs/CANDIDATE_V177.md": {
+      "mode": 420,
+      "sha256": "70d14575b813fd93ad7c5ac8597f0a9f6ba9be2d0c14a4b0b5df0e62119dfb23"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -1018,7 +1030,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "6e4b74d2925f9f5dd4cd5c8a7120cfefe68acf1571c8861782d15aaa2bd690de"
+      "sha256": "94d69890fd177d7b3c62ee8aa88d0cf9323b88eab914316ad5b525b7f771aa42"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -1268,6 +1280,18 @@
       "mode": 420,
       "sha256": "16298ed1dd84c9dffc36e613fdea6ae1c818862d0a9d53f4e525574778202d1f"
     },
+    "native/candidate/jkzone-v174-to-v175.patch": {
+      "mode": 420,
+      "sha256": "70902be90621930337d6a461355e6615f497be5659afc98bdc2b88d9900837b5"
+    },
+    "native/candidate/jkzone-v175-to-v176.patch": {
+      "mode": 420,
+      "sha256": "c69a291bce90b742dbff7e1cf8c4c361aaf6aafc733ae43babcef4b6d039671e"
+    },
+    "native/candidate/jkzone-v176-to-v177.patch": {
+      "mode": 420,
+      "sha256": "9798b480d6ed2f8220f8da9658553bdccd836c1e446588352faa0742e470f4a2"
+    },
     "native/candidate/sbx-v171-control.patch": {
       "mode": 420,
       "sha256": "c8840de300236635cada055c8cdea776f6213d7163da23a8d69c6f961c6dcdb5"
@@ -1324,9 +1348,21 @@
       "mode": 420,
       "sha256": "706151b09d03c40a86d902e475bde74802c7995efbe1628d446d53951d23908c"
     },
+    "native/jkzone-mots-fixes-v175-build.json": {
+      "mode": 420,
+      "sha256": "f309cebf190d054244a9c64d69ac2caf636542fa99cf95d5c9fc62b59310d0ac"
+    },
+    "native/jkzone-mots-fixes-v176-build.json": {
+      "mode": 420,
+      "sha256": "9172daaa2b327a2f07e677390010554b69b6c26c15c5dc16765b7c43a722361f"
+    },
+    "native/jkzone-mots-fixes-v177-build.json": {
+      "mode": 420,
+      "sha256": "60625f061e960a86b88bb84ea8395b45bf57b7dd3b71ea70655c48d9fa885bb3"
+    },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "3c8effa4bfb89bf4505500f3377647caa945a14c37c98850ef86bf05f2152de4"
+      "sha256": "b7c0c7ed44f5c96ce4a5b677fc6a1ea242b23977acf67173332550d1a41602dd"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -2056,6 +2092,218 @@
       "mode": 420,
       "sha256": "d57e98e12452fdcb6b66c02c8c64868dccab4d155c02e28631ce7dff65e61ce4"
     },
+    "qa/arena-v176/cadence.csv": {
+      "mode": 420,
+      "sha256": "021cd6cc347d89627db4aa04171312f00630ceb998e6e19b7325b21097ef3001"
+    },
+    "qa/arena-v176/classic/README.md": {
+      "mode": 420,
+      "sha256": "eb7550bf64e8f28f0c8e76176f89a3b084caa3a49444e0d684555ac7098de4e6"
+    },
+    "qa/arena-v176/classic/SHA256SUMS": {
+      "mode": 420,
+      "sha256": "c8077cf5ca30c202a132ddc34e7cf27d165141cc427cdf74d657dcf3db6248cb"
+    },
+    "qa/arena-v176/classic/cadence.csv": {
+      "mode": 420,
+      "sha256": "a850e576f8e1820ffbae9c44b9be2807e53eb1a877aa7ec3b282747aead05fd1"
+    },
+    "qa/arena-v176/classic/matches.csv": {
+      "mode": 420,
+      "sha256": "ab5905ae0d742b6bb110be6cc293cbdec139c0879b624c7cccb3e0702bd556aa"
+    },
+    "qa/arena-v176/classic/pairs.csv": {
+      "mode": 420,
+      "sha256": "ca697588c857d1ef42b531366d49ac5192db285c8f1f253b5845071c49b6f81e"
+    },
+    "qa/arena-v176/classic/seats.json": {
+      "mode": 420,
+      "sha256": "b7182ca945c5dadd762a7437a8107806f383f6174923c1ef9e26f06127efea91"
+    },
+    "qa/arena-v176/classic/summary.json": {
+      "mode": 420,
+      "sha256": "fe7c1e4a59a18bb00b466f6a04ac6f7a5701868a96cccc64300ccbdba9d73234"
+    },
+    "qa/arena-v176/classic/verify.py": {
+      "mode": 420,
+      "sha256": "ca492d9c6338ad885826a193b6f81acaeb624bbaee31357f316d5598b151eab1"
+    },
+    "qa/arena-v176/events.csv": {
+      "mode": 420,
+      "sha256": "4e550b26331e4283f13a033b5af57eb8b264efb9a010fdff98d2d42ea5cb09d3"
+    },
+    "qa/arena-v176/k1.csv": {
+      "mode": 420,
+      "sha256": "58f4731bbcb985891b2ad7b0c74979623d33104befc79dcea428788ece66450e"
+    },
+    "qa/arena-v176/mod-inputs.json": {
+      "mode": 420,
+      "sha256": "ac70557736d6867ef73db8e80be74ac5cbc24016e54e17d54408da463502360a"
+    },
+    "qa/arena-v176/mots/mots-v176-v175.csv": {
+      "mode": 420,
+      "sha256": "2880886b394a1300f133bb7481c650f9b811b4cb5661222eda3834a8940c742a"
+    },
+    "qa/arena-v176/mots/verify_mots.py": {
+      "mode": 420,
+      "sha256": "aee7edb48560c792324b1caea310019512a115f450fa2d571b96f1d7f431878d"
+    },
+    "qa/arena-v176/navigation.csv": {
+      "mode": 420,
+      "sha256": "4cf7cce45e9462a77870cd58b695e0fef50ddb45fee41361311e95ff77f0f428"
+    },
+    "qa/arena-v176/practice.csv": {
+      "mode": 420,
+      "sha256": "ddb59f2321fa53d14b12ecd244c00e65cd4ec01505e8ace4b53c630ea3af2ccc"
+    },
+    "qa/arena-v176/recovery.csv": {
+      "mode": 420,
+      "sha256": "599023dd52917579af24c265a8e7c59ef337b5d7f686f494b4fa4d1fbb925b41"
+    },
+    "qa/arena-v176/sbx/README.md": {
+      "mode": 420,
+      "sha256": "13228c7dfdf741ae1abef70be5300a1e1586434ea742261d6a594c50dd68ef89"
+    },
+    "qa/arena-v176/sbx/inputs.json": {
+      "mode": 420,
+      "sha256": "3f3f4d5bdc8edcaeb3112bad1659c8ccd287bca6f8e3d9e66dd13b26f1be9d5a"
+    },
+    "qa/arena-v176/sbx/pairs.csv": {
+      "mode": 420,
+      "sha256": "af409afc0597eae81ffd7ba3fa9bd9fb151cb57de66e7dd277d2aea7bdfc0e54"
+    },
+    "qa/arena-v176/sbx/scores.csv": {
+      "mode": 420,
+      "sha256": "c6ba56883bce49990928957a0e1f4e0de49e6f1e88330f37f80f8ca765f0200b"
+    },
+    "qa/arena-v176/sbx/spacing.patch": {
+      "mode": 420,
+      "sha256": "b667c7366bbb980af12d899339884145714ed2ea9fa43753d51a7e4eb32b0874"
+    },
+    "qa/arena-v176/sbx/test_spacing.py": {
+      "mode": 420,
+      "sha256": "40a628e1dc7c6c5e167d6393ebc43c52b63d9264de7453acd3265181db85e2fc"
+    },
+    "qa/arena-v176/sbx/verify.py": {
+      "mode": 420,
+      "sha256": "223c982e65291ecc86eec307298a2e2297aae168432d8275d8513e456a5ba409"
+    },
+    "qa/arena-v176/test_recovery.py": {
+      "mode": 420,
+      "sha256": "3a1c97c3e362d4c4845b5f395ef74e8933d97175190f13493877d8d604fbebbb"
+    },
+    "qa/arena-v176/verify.py": {
+      "mode": 420,
+      "sha256": "a8f43ffc12ebb1a999557326070db83cd7260fa62db6058ce71e9eada31714f0"
+    },
+    "qa/arena-v177/cadence.csv": {
+      "mode": 420,
+      "sha256": "5d6c589ced25f8cf45511ced3e716fc630e48349330cc579f4dfd461ff7bf13c"
+    },
+    "qa/arena-v177/events.csv": {
+      "mode": 420,
+      "sha256": "31277bd9e33a2934c546e408ef21b1111bb56ecbdc93dc8df1a63eb226f54548"
+    },
+    "qa/arena-v177/flights.csv": {
+      "mode": 420,
+      "sha256": "571374895a6288730c6209dee76bc1a9022d934f0498940d735bab2b6593508f"
+    },
+    "qa/arena-v177/k1/k1-lift.csv": {
+      "mode": 420,
+      "sha256": "1d37b25fb54c166eb3ece98d33917c13b06831d0eda850da239bd543edabb840"
+    },
+    "qa/arena-v177/k1/merged.csv": {
+      "mode": 420,
+      "sha256": "a62f8f6d436547104dcbded128ea2c20775cabdb056692b19d9f8d5efc8c48e3"
+    },
+    "qa/arena-v177/k1/verify_k1.py": {
+      "mode": 420,
+      "sha256": "017be5f2a96f31cd7c73d1b48ebb2de7a2345c6b5fa23bd95f49267e52c5b721"
+    },
+    "qa/arena-v177/mano/README.md": {
+      "mode": 420,
+      "sha256": "dd8f191a4d74c59995c252c9a1051fc20d6bb4b923516a1011fed31b5cfb921a"
+    },
+    "qa/arena-v177/mano/SHA256SUMS": {
+      "mode": 420,
+      "sha256": "8daaad85338815549be02ab09ec19ceeda64fb73761fccc42f97c78157dab7f6"
+    },
+    "qa/arena-v177/mano/practice.json": {
+      "mode": 420,
+      "sha256": "c70a079019d30071d84c1b2425e1936d33fa00aa977b73de76307983fa7c26de"
+    },
+    "qa/arena-v177/mano/summary.json": {
+      "mode": 420,
+      "sha256": "9562797a6a6360a8472c759a453761d75f640078584d8da68d3d74006278fdf3"
+    },
+    "qa/arena-v177/mano/verify.py": {
+      "mode": 420,
+      "sha256": "35a1a5eaebfe1e887d335c0349ba4aba8141df08de5bf9ae754b45dc79e02a8d"
+    },
+    "qa/arena-v177/mots/mots-v177-v176.csv": {
+      "mode": 420,
+      "sha256": "38e5743711c95f612d33592b83a5e45d7423525c6d7c545d1c84b0e1b9a172c0"
+    },
+    "qa/arena-v177/mots/repeat/mots-v177-v176.csv": {
+      "mode": 420,
+      "sha256": "57110615a01ebb7245a4ffb4e9d0275b01af4ebe5e933521e50001ca7c315042"
+    },
+    "qa/arena-v177/mots/repeat/verify_mots.py": {
+      "mode": 420,
+      "sha256": "c50b34cda4131717f0814ef5e4edd161fd5ed3c64c06d681cc844c2aae96a97b"
+    },
+    "qa/arena-v177/mots/verify_mots.py": {
+      "mode": 420,
+      "sha256": "2e642506ced3c69aca73724e86561045dc4620fbd6eb1fa693520fda050411d3"
+    },
+    "qa/arena-v177/navigation.csv": {
+      "mode": 420,
+      "sha256": "021910bb8c98eb1f67e6bf78060d63303283b3150de7200f2313692ef153cd81"
+    },
+    "qa/arena-v177/practice.csv": {
+      "mode": 420,
+      "sha256": "6e2756320fe481020d8a6311cd700f5ae0015abb398b1bbfb113beea4fab877f"
+    },
+    "qa/arena-v177/sbx/README.md": {
+      "mode": 420,
+      "sha256": "873a87fe6467befaec6ffce33b541664c31125a9cf08c2a898da5be714511589"
+    },
+    "qa/arena-v177/sbx/SHA256SUMS": {
+      "mode": 420,
+      "sha256": "171c8ad91d4fcda6063346997f31bcf607918cc01fd53d5b3f050f59108c016f"
+    },
+    "qa/arena-v177/sbx/inputs.json": {
+      "mode": 420,
+      "sha256": "002974f0311917da5d5b0361bfcf9197a3d53f11dac57259f7521d0743b44929"
+    },
+    "qa/arena-v177/sbx/movement.csv": {
+      "mode": 420,
+      "sha256": "3b3d93891916cc4297eb07519522082aabb9884e2bb40a05ec9312a0bbfbbd14"
+    },
+    "qa/arena-v177/sbx/sbx-v177.csv": {
+      "mode": 420,
+      "sha256": "a824afc19ab7f691a6959f1b241a6d0fdd7b3605fa7316a9fd2293fbafb48141"
+    },
+    "qa/arena-v177/sbx/selection.csv": {
+      "mode": 420,
+      "sha256": "26b9994ccda28349eb4b5beafe37729a94d7f85e1a1300213a94a3b296111e7c"
+    },
+    "qa/arena-v177/sbx/v177-experiment.patch": {
+      "mode": 420,
+      "sha256": "5f9fb704274cfd192b6c05eac246a95058faee1f317d09b3c05c701b0fc439fe"
+    },
+    "qa/arena-v177/sbx/verify.py": {
+      "mode": 420,
+      "sha256": "033f4bc556b7e651a160718258006abed49bacff891d502c5b4336a8090622a2"
+    },
+    "qa/arena-v177/test_recovery.py": {
+      "mode": 420,
+      "sha256": "3a1c97c3e362d4c4845b5f395ef74e8933d97175190f13493877d8d604fbebbb"
+    },
+    "qa/arena-v177/verify.py": {
+      "mode": 420,
+      "sha256": "cd2b369f416dc7e654ef046ebbc35fefb085b8640ed637abdc444a127b104690"
+    },
     "qa/bespin-rim-guard-pair-paced-2x.json": {
       "mode": 420,
       "sha256": "ddf78874addcc4b894faaa9e3a6cddb5e07a45b958a44af7f3e792c45de28c79"
@@ -2691,6 +2939,30 @@
     "qa/directplay-protocol-tests.json": {
       "mode": 420,
       "sha256": "7b41bf14849e4232237bc9ad60590615fefe998158e0a0fc5489f8859c780236"
+    },
+    "qa/duel-v175/cadence.csv": {
+      "mode": 420,
+      "sha256": "c73532620cc6a32946242f3197780f92aaea06e3316d1aefd231c82877efb740"
+    },
+    "qa/duel-v175/games.csv": {
+      "mode": 420,
+      "sha256": "016a59d6a0ebbe2f8f0ab5332b37d17302ac89fe6931a9b4f20e663c72551666"
+    },
+    "qa/duel-v175/jerec.csv": {
+      "mode": 420,
+      "sha256": "72986db256a705ea930cc8c80b6b6a6a14cbe1311c5d2cf4c90c16fc937eb200"
+    },
+    "qa/duel-v175/movement.csv": {
+      "mode": 420,
+      "sha256": "5c94b7460c2cda6b69941b5c7a72faf471532b26dba47a8de069db69f926c301"
+    },
+    "qa/duel-v175/seats.csv": {
+      "mode": 420,
+      "sha256": "84b1bc0fd33a702732f17b5305aedc77e4a93b7af91c98d5e1e2330e7a681bb9"
+    },
+    "qa/duel-v175/verify.py": {
+      "mode": 420,
+      "sha256": "2cc981fe73f529c9e7c8853404e80c9f9a0a5d6d5b75d5c2a7c5f450a7b24614"
     },
     "qa/evidence/browser-movement.png": {
       "mode": 420,
@@ -3812,9 +4084,17 @@
       "mode": 420,
       "sha256": "3ec1d14f0c005d42ba6d4be5d61d22ae3e9b12543b6fadc0eab84638981d21f4"
     },
+    "tests/test_gameplay_mods.py": {
+      "mode": 420,
+      "sha256": "5954c60f89ba77796dd1d20189e8c4c13f074ca1e0760df4f0462c7779316764"
+    },
     "tests/test_jhs_roof.py": {
       "mode": 420,
       "sha256": "e00644507239b956aeabd23c15c22a858bedaa9985870619d8b51f55e4869c0d"
+    },
+    "tests/test_jkzone_roster_timer.py": {
+      "mode": 420,
+      "sha256": "ff61cbbd9b56b37ced54d8eda4ab9a6af600449c494ae9d178c29588e5881893"
     },
     "tests/test_launcher.py": {
       "mode": 420,
@@ -3911,6 +4191,10 @@
     "tests/test_manager.py": {
       "mode": 420,
       "sha256": "57cddaf0b67eff37f942a015917cc067a595dba544c4e742d6e7c4dbb8f728dc"
+    },
+    "tests/test_manowar3.py": {
+      "mode": 420,
+      "sha256": "f4d05672118f8aa800e1a31b4162f13432dc68f6adba2b7be011c2af96389b61"
     },
     "tests/test_map_coverage.py": {
       "mode": 420,

@@ -56,6 +56,10 @@ from .settings import (
 from web_bots.join_room import ZONE_RELAY, archive_default_map
 from web_bots.mods import (
     ModMount,
+    _scan_gob_metadata_from_paths,
+    clean_mod_name,
+    encode_tail,
+    fingerprint_sources,
     parse_gob_table,
     parse_mod_gobs,
     resolve_mod_mount,
@@ -979,6 +983,8 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
         }
     if mod_mount is not None:
         session["mod"] = mod_mount.public()
+        if args.gameplay_mod:
+            session["gameplay_mod"] = args.gameplay_mod
 
     receipt_path = run_dir / "session.json"
     stats_path = run_dir / "stats.jsonl"
@@ -1035,6 +1041,20 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
             profiles=profiles,
         )
 
+        mano_class = None
+        if args.gameplay_mod == "manowar3" and mode_settings.personalities:
+            mano_class = MANOWAR3_CLASSES.get(personality)
+            # The mod reassigns stock soldier models to Alliance and nearly all
+            # stock bounty hunters to Alliance. Use class-correct mod skins for
+            # those two classes. Team colors still take priority in team modes.
+            if not mode_settings.teams and mod_mount is not None:
+                custom = {"bounty": ("bobafett.3do", "kyBobaFett.snd"),
+                          "soldier": ("vanguard.3do", "kyBobaFett.snd")}.get(personality)
+                if personality == "jedi" and skin.casefold() == "ky.3do":
+                    custom = ("katarn.3do", "ky.snd")
+                if custom and custom[0] in mod_mount.gob_models:
+                    skin, sound = custom
+
         persona_file = seat_dir / "persona.tsv"
         persona_file.write_text(persona_tsv(ident, profiles) if not args.no_taunts else "", encoding="ascii")
 
@@ -1072,6 +1092,8 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
         }
         if mots:
             record["personality"] = personality
+            if mano_class:
+                record["manowar3_class"] = mano_class
         if seat_style:
             record["sbx_style"] = seat_style
 
@@ -1244,6 +1266,9 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
 
         run_started = time.monotonic()
         next_sample = run_started
+        # Lobby handshakes can take multiple engine ticks per seat. Timed
+        # practice can opt in to a full interval with the entire roster.
+        duration_start = None if args.wait_for_roster else run_started
         session["result"] = "running"
         publish()
 
@@ -1263,7 +1288,12 @@ def launch(args: argparse.Namespace) -> tuple[int, Path]:
                     flush=True,
                 )
                 next_sample = now + args.stats_interval
-            if args.seconds > 0 and now - run_started >= args.seconds:
+            if duration_start is None and all(c.record.get("joined") for c in children):
+                duration_start = now
+                session["roster_wait_seconds"] = round(now - run_started, 3)
+                print(f"BOT_ROSTER_READY seats={len(children)} wait={now - run_started:.3f}", flush=True)
+                publish()
+            if args.seconds > 0 and duration_start is not None and now - duration_start >= args.seconds:
                 if not all(c.record.get("joined") for c in children):
                     raise RuntimeError("Duration ended before all bots joined; increase --seconds or inspect logs.")
                 session["result"] = "duration_complete"
@@ -1329,6 +1359,114 @@ class _suppress_all:
         return True
 
 
+# Exact rules archives only. Levels remain separate --episode-gob inputs.
+# One distinctive member per file catches substituted or mislabeled archives
+# without tying the launcher to one binary revision of a mod.
+GAMEPLAY_MODS = {
+    "ninja-kage": ("jk1", "Ninja Kage", "nf-guns", {
+        "Ninja Kage.gob": "misc/snd/kunai.snd",
+    }),
+    "manowar2": ("jk1", "Manowar 2", "ff-guns", {
+        "ManoV2.gob": "cog/jp_up.cog",
+        "ManoSk2.gob": "misc/snd/mp2fett.snd",
+    }),
+    "manowar3": ("mots", "Manowar 3", "personalities", {
+        "Mano3sk.goo": "misc/per/bounty.per",
+        "Mano3sd.goo": "sound/rocketdart.wav",
+    }),
+}
+
+
+# Manowar 3 GUI_PERSONALITY1..4 correspond to the four stock .per *filenames*.
+# Keep the engine, saved character and navigation interfaces in native MotS terms.
+MANOWAR3_CLASSES = {"jedi": "Jedi", "bounty": "Mandalorian",
+                    "scout": "Alliance", "soldier": "VanGuard"}
+
+
+def _native_personalities(text: str, *, allow_manowar3: bool) -> list[str]:
+    names = {label.casefold(): key for key, label in MANOWAR3_CLASSES.items()}
+    result = []
+    for item in text.split(","):
+        seat, sep, label = item.partition("=")
+        token = (label if sep else seat).strip().casefold()
+        if token in names and token != "jedi":
+            if not allow_manowar3:
+                raise ValueError(f"{token} requires --gameplay-mod manowar3.")
+            item = (seat + "=" if sep else "") + names[token]
+        result.append(item)
+    try:
+        return parse_personalities(",".join(result))
+    except argparse.ArgumentTypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def gameplay_options(args: argparse.Namespace) -> None:
+    """Fill missing game and mode, preserving explicit compatible choices."""
+    key = args.gameplay_mod
+    if isinstance(args.personalities, str):
+        args.personalities = _native_personalities(args.personalities, allow_manowar3=key == "manowar3")
+    if not key:
+        args.mode = args.mode or "ff-guns"
+        return
+    game, _, default_mode, rules = GAMEPLAY_MODS[key]
+    if args.game not in (None, "auto", game):
+        raise ValueError(f"{key} requires --game {game}.")
+    if args.demo:
+        raise ValueError("--gameplay-mod requires retail game data, not --demo.")
+    if args.model_gob or args.mod_pack or args.mod_gobs:
+        raise ValueError("--gameplay-mod uses --mod-dir alone. Remove --model-gob, --mod-pack and --mod-gobs.")
+    if not args.mod_dir or not args.mod_dir.is_dir():
+        raise ValueError(f"{key} requires --mod-dir pointing to an extracted directory with {', '.join(rules)}.")
+    if args.sbx == "1" or args.sbx_style is not None or args.sbx_styles:
+        raise ValueError("--gameplay-mod cannot be combined with --sbx on, --sbx-style or --sbx-styles.")
+    args.game = game
+    args.mode = args.mode or default_mode
+    args.sbx = "0"
+    ext = ".goo" if game == "mots" else ".gob"
+    for archive in args.episode_gobs:
+        if archive.suffix.casefold() != ext or archive.name.casefold() in {n.casefold() for n in rules}:
+            raise ValueError(f"{key}: --episode-gob expects a separate {ext} level archive, got {archive.name!r}.")
+
+
+def gameplay_mount(args: argparse.Namespace) -> ModMount:
+    """Match a clean --mod-dir fingerprint without mounting the rest of a download."""
+    game, title, _, rules = GAMEPLAY_MODS[args.gameplay_mod]
+    if args.personalities and not args.mode_settings.personalities:
+        raise ValueError("--personalities needs a class-based mode, e.g. --mode personalities.")
+    episodes = [getattr(args, "episode", "")] + [ep for ep, _, _ in args.playlist_entries]
+    for ep in episodes:
+        if (game == "jk1" and ep.casefold().startswith("jkm")) or (
+            game == "mots" and ep.casefold() in ("jk1mp", "jk1ctf", "jk1mpdem")
+        ):
+            raise ValueError(f"{args.gameplay_mod}: episode {ep!r} is incompatible with --game {game}.")
+    root = args.mod_dir.resolve()
+    files = []
+    try:
+        names = list(root.iterdir())
+        for filename, marker in sorted(rules.items()):
+            matches = [p for p in names if p.name.casefold() == filename.casefold()]
+            if not matches:
+                raise ValueError(f"{args.gameplay_mod}: missing {filename} in {root}. Required: {', '.join(rules)}.")
+            if len(matches) != 1 or matches[0].is_symlink() or not matches[0].is_file():
+                raise ValueError(f"{args.gameplay_mod}: expected one regular file named {filename} in {root}.")
+            path = matches[0]
+            members = {name.replace("\\", "/").lstrip("/").casefold()
+                       for name, _, size in parse_gob_table(path) if size}
+            if marker not in members:
+                raise ValueError(f"{args.gameplay_mod}: wrong archive {path.name}, missing {marker}.")
+            files.append((filename, path))
+        models, is_sbx = _scan_gob_metadata_from_paths(p for _, p in files)
+        if is_sbx:
+            raise ValueError("--gameplay-mod cannot mount SBX content.")
+        fp = fingerprint_sources(files)
+    except OSError as exc:
+        raise ValueError(f"Could not read {args.gameplay_mod} from {root}: {exc}") from exc
+    name = clean_mod_name(args.mod_name or title)
+    return ModMount(kind="mod_dir", vfs_path=MOD_REL_PATH, name=name, fingerprint=fp,
+                    tail=encode_tail(fp, name), files=tuple(files), gob_models=models,
+                    entry_names=tuple(rel for rel, _ in files))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1347,7 +1485,7 @@ def build_parser() -> argparse.ArgumentParser:
         cmd_p.add_argument("--game", choices=("jk1", "mots") if cmd_p is host_p else ("auto", "jk1", "mots"),
                            default=None if cmd_p is host_p else "auto",
                            help="Target game (jk1 or mots; auto-inferred when omitted).")
-        cmd_p.add_argument("--mode", choices=ALL_MODES, default="ff-guns",
+        cmd_p.add_argument("--mode", choices=ALL_MODES, default=None,
                            help="JK1: ff-guns, nf-guns, ff-sabers, nf-sabers, ctf, nf-ctf. "
                                 "MotS: personalities, ranked-jedi, sabers, ktfy, ctf.")
         cmd_p.add_argument("--demo", action="store_true",
@@ -1360,6 +1498,10 @@ def build_parser() -> argparse.ArgumentParser:
                            help="Single -path model/skin GOB/GOO archive.")
         cmd_p.add_argument("--mod-pack", type=Path, default=None,
                            help="JKWeb packed mod GOB/GOO unpacked into each seat's -path folder.")
+        cmd_p.add_argument("--gameplay-mod", choices=tuple(GAMEPLAY_MODS),
+                           help="Select only required archives in --mod-dir. Defaults: ninja-kage "
+                                "(JK1 nf-guns), manowar2 (JK1 ff-guns), manowar3 (MotS personalities, "
+                                "use --personalities lily=Mandalorian,jan=VanGuard). Override with --mode.")
         cmd_p.add_argument("--mod-dir", type=Path, default=None,
                            help="Unpacked -path mod directory staged into each seat.")
         cmd_p.add_argument("--mod-gobs", action="extend", nargs="+", default=None,
@@ -1375,8 +1517,10 @@ def build_parser() -> argparse.ArgumentParser:
                            default=("lily",), help="Comma-separated seats using a red saber.")
         cmd_p.add_argument("--saber-colors", type=parse_saber_colors, default=None,
                            help="Per-seat saber colors (seat=color,... from " + ", ".join(SABER_COLORS) + ").")
-        cmd_p.add_argument("--personalities", type=parse_personalities, default=None,
-                           help="MotS Personalities classes (seat=class,... or positional).")
+        cmd_p.add_argument("--personalities", default=None,
+                           help="MotS classes (seat=class,... or positional). With --gameplay-mod manowar3 "
+                                "use Jedi, Mandalorian, Alliance, VanGuard or the native jedi, bounty, "
+                                "scout, soldier aliases respectively.")
         cmd_p.add_argument("--seat-teams", type=parse_seat_teams, default=None,
                            help="Team assignments (seat=1|2|red|gold,... or positional).")
         cmd_p.add_argument("--tactics-model", type=Path, default=None,
@@ -1393,6 +1537,8 @@ def build_parser() -> argparse.ArgumentParser:
         cmd_p.add_argument("--multi-flags", default=None, help="Optional sithMultiModeFlags override (dec or 0x hex).")
         cmd_p.add_argument("--seconds", type=float, default=0.0,
                            help="Run duration in seconds after startup (0 = run until SIGINT/SIGTERM).")
+        cmd_p.add_argument("--wait-for-roster", action="store_true",
+                           help="Start --seconds once all requested seats have joined. Join timeouts still apply.")
         cmd_p.add_argument("--join-timeout", type=float, default=60.0,
                            help="Seconds to wait for host/joiners to enter the match.")
         cmd_p.add_argument("--stats-interval", type=float, default=5.0,
@@ -1454,6 +1600,7 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
             if not SBX_STYLE_RE.fullmatch(args.sbx_style):
                 raise ValueError("--sbx-style must be 1..31 ASCII letters, digits, underscores, or hyphens.")
 
+        gameplay_options(args)
         parsed_flags = parse_int_flags(args.multi_flags) if args.multi_flags is not None else None
 
         if args.command == "host":
@@ -1571,7 +1718,7 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
                 raise ValueError("--saber-colors seats not in this run: " + ", ".join(extra))
 
         args.mod_gobs = parse_mod_gobs(args.mod_gobs)
-        args.mod_mount = resolve_mod_mount(
+        args.mod_mount = gameplay_mount(args) if args.gameplay_mod else resolve_mod_mount(
             model_gob=args.model_gob,
             mod_pack=args.mod_pack,
             mod_dir=args.mod_dir,

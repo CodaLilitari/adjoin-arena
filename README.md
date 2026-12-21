@@ -14,7 +14,7 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-**Development build.** The native Linux JKZone client on this branch has [Candidate v174](docs/CANDIDATE_V174.md) for SBX staff and dual-saber fights. The published 0.8.0 downloads and the stock GNS and JKWeb clients remain on v171.
+**Development build.** The Linux JKZone client uses [Candidate v177](docs/CANDIDATE_V177.md). It supports all four Manowar 3 personalities, improves K1 lift transfers and can wait for a full roster before timing play. SBX combat stays at v176. See the [offline checks](qa/arena-v177/verify.py) for results. Published downloads, GNS and JKWeb binaries are unchanged.
 
 Adjoin Arena **0.8.0** ships [Candidate v171](docs/CANDIDATE_V171.md) for stock Linux GNS, JKWeb and native headless JKZone. The JKZone launcher now includes its Linux x86-64 client and WebRTC library. It runs the simulation on the CPU without a graphical display. Supply your own game data and mods.
 
