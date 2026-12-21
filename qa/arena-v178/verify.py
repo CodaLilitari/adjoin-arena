@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the packaged v178 JKZone client. Optional read-only v177 source check."""
+"""Verify v178 gameplay evidence, the spectator update and optional source replay."""
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
@@ -17,7 +17,11 @@ ACTIVE = "native/jkzone-mots-fixes-v178-build.json"
 KIT = "native/jkzone-relink-linux-x86_64.tar.gz"
 OBJECT = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
 EVIDENCE = "qa/arena-v178/native-proof"
-EXPECTED = "36852654ac91e6b487b767e80d0adf7ef74abacd0be33c8c9aaad1e0efd377e8"
+GAMEPLAY = "native/jkzone-mots-fixes-v178-gameplay.json"
+GAMEPLAY_SHA = "cbc21ef542fc5f3006d175a64b0ec84ba04235e9aa393ab99448b30981cf5a7f"
+FEED_DELTA = "native/candidate/jkzone-v178-spectator.patch"
+FEED_OBJECT = "CMakeFiles/sith_engine.dir/src/Platform/Networking/JKZone/jkzone_feed.cpp.o"
+EXPECTED = "7781c67fc7b1d1b041e2af43daf229411a2d7daa58358b43b03a220dab004b57"
 NO_MEDIA = {".gob", ".goo", ".jkl", ".3do", ".key", ".mat", ".wav", ".cog", ".iso", ".sft", ".bm", ".cmp", ".pup", ".snd"}
 
 def require(ok, detail):
@@ -56,16 +60,43 @@ def check_tree(source, old, new):
         require({f.name:digest(f) for f in dest.iterdir()}==new["controller_sources"], "patched controller")
         print("Controller replay matched all v178 source hashes.")
 
+def check_feed_tree(source, feed):
+    """Replay only the spectator update on checked copies of the four inputs."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, before in feed["before"].items():
+            require(local_name(name) and digest(source / name) == before, f"pre-feed {name}")
+            dest = Path(tmp) / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, dest)
+        subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i",
+                        str(ROOT / FEED_DELTA)], cwd=tmp, check=True, timeout=30)
+        require({path.relative_to(tmp).as_posix(): digest(path)
+                 for path in Path(tmp).rglob("*") if path.is_file()} == feed["after"], "feed patch outputs")
+        print("Spectator replay matched all four source hashes.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--v177-tree", type=Path, help="verify historical src/AI and apply the delta in a temporary copy")
+    parser.add_argument("--feed-tree", type=Path, help="replay spectator changes against the pre-update v178 source tree")
     opts = parser.parse_args()
     read = lambda name: json.loads((ROOT/name).read_text(encoding="utf8"))
     new = read(ACTIVE)
     hashes = manifest(new)
     previous = read(new["baseline_receipt"])
     require(previous["repository"]==new["repository"] and previous["base_commit"]==new["base_commit"],"origin")
-    require(new["patches"]==previous["patches"]+["native/candidate/jkzone-v177-to-v178.patch"],"patch order")
+    require(hashes[GAMEPLAY] == GAMEPLAY_SHA, "original v178 receipt")
+    gameplay = read(GAMEPLAY)
+    require(gameplay["patches"] == previous["patches"] + ["native/candidate/jkzone-v177-to-v178.patch"], "AI patch order")
+    require(new["patches"] == gameplay["patches"] + [FEED_DELTA] and FEED_DELTA in hashes, "feed patch order")
+    for key in ("base_commit", "repository", "controller_object_sha256", "controller_sources",
+                "practice_launcher_sha256", "changed_sources", "kit_members"):
+        require(new[key] == gameplay[key], "preserved v178 " + key)
+    for name in gameplay["patches"]:
+        require(hashes[name] == gameplay["files"][name]["sha256"], name)
+    feed = new["spectator"]
+    require(feed["object"] == FEED_OBJECT and feed["before"].keys() == feed["after"].keys()
+            and len(feed["before"]) == 4, "feed input set")
     require(new["candidate"] == "v178-jkzone-mots-fixes" and not new["game_assets_included"], "candidate")
     require(new["qa"] in hashes and new["baseline_receipt"] in hashes, "QA and baseline")
     require(new["controller_sources"].keys() == previous["controller_sources"].keys(), "source inventory")
@@ -83,19 +114,27 @@ def main():
         require(all(t.isfile() and local_name(t.name) for t in items),"relink contents")
         obj = bundle.extractfile(OBJECT)
         require(obj and hashlib.sha256(obj.read()).hexdigest()==new["controller_object_sha256"],"controller object")
+        members = {t.name: hashlib.sha256(bundle.extractfile(t).read()).hexdigest() for t in items}
+        require(members.pop(FEED_OBJECT) == feed["object_sha256"], "feed object")
+        remaining = json.dumps(members, sort_keys=True).encode()
+        require(hashlib.sha256(remaining).hexdigest() == feed["unchanged_members_sha256"], "remaining kit members")
+
+    # These matches ran before the spectator upgrade. Keep their original hashes.
     native = read(EVIDENCE+"/runs.json")
     harness = native["harness_sha256"]
-    require(harness["final/relink.tar.gz"]==hashes[KIT] and harness["final/delta.patch"]==hashes[new["patches"][-1]],"QA build inputs")
+    require(harness["final/relink.tar.gz"] == gameplay["files"][KIT]["sha256"] and harness["final/delta.patch"] == hashes[gameplay["patches"][-1]],"QA build inputs")
     for f in new["changed_sources"]:
         require(harness["final/src/AI/"+f]==new["controller_sources"][f], f)
     for case in native["runs"]:
         bound = case["bound_files"]
-        require(bound["jk-bot-jkzone"]==hashes[ENGINE] and bound["jkzone.py"]==new["practice_launcher_sha256"],case["id"])
+        require(bound["jk-bot-jkzone"] == gameplay["client_sha256"] and bound["jkzone.py"]==new["practice_launcher_sha256"],case["id"])
     print(f"Checked {len(hashes)} files and {len(items)} kit members.",flush=True)
     for group in ("jet","native-proof"):
         subprocess.run([sys.executable,"-B",str(ROOT/"qa/arena-v178"/group/"verify.py")],check=True,timeout=30)
     if opts.v177_tree is not None:
-        check_tree(opts.v177_tree.resolve(),previous,new)
+        check_tree(opts.v177_tree.resolve(), previous, gameplay)
+    if opts.feed_tree is not None:
+        check_feed_tree(opts.feed_tree.resolve(), feed)
     print("v178 package consistent. No game launched.")
 
 if __name__=="__main__":

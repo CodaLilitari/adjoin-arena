@@ -612,6 +612,12 @@ def build_seat_env(
         env["JK_BOT_PASSWORD"] = password
 
     if role == "host":
+        # Only the host uploads spectator assets. Keep all other inherited
+        # JKZone settings filtered and leave invalid rates at the native default.
+        rate_key = "OPENJKDF2_JKZONE_FEED_KIBPS"
+        rate = source_env.get(rate_key, "").lstrip("0")
+        if re.fullmatch(r"[0-9]{3,4}", rate) and 128 <= int(rate) <= 4096:
+            env[rate_key] = rate
         env.update({
             "JK_BOT_JKZONE_HOST": "1",
             "JK_BOT_ROOM_NAME": room_name,

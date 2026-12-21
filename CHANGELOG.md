@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up the native JKZone host’s spectator map and mod uploads with per-block lossless compression and up to two connections sharing one [configurable upload rate](bots/README.md#native-headless-jkzone-launcher-botsjkzone). The v178 bot controller is unchanged.
+
 - Update the Linux JKZone bot to [v178](docs/CANDIDATE_V178.md). ManoWar 2 and 3 get fuel-aware jetpack controls, team deathmatch and objective mode checks. ManoWar 3 also supports friendly hunters and short zero-gravity bursts. The host checks the selected maps against the rules before starting a room.
 
 - Default native and JKWeb bots to [Elite difficulty](bots/README.md#bot-difficulty). Scout Trooper alone uses Standard to limit his sniping. Custom profiles that omit `force_style` now get `competitive`.

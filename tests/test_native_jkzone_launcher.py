@@ -179,6 +179,26 @@ class NativeJKZoneLauncherConfigTests(unittest.TestCase):
                 with self.subTest(bad=bad), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     parse(*bad)
 
+    def test_spectator_upload_rate_only_reaches_the_host(self):
+        key = "OPENJKDF2_JKZONE_FEED_KIBPS"
+        def build(role, rate):
+            return J.build_seat_env(
+                engine=Path("openjkdf2"), seat_dir=Path("seat"), run_dir=Path("run"),
+                relay=LOCAL_RELAY, role=role, index=0, name="Bot_Jan", skin="ky.3do",
+                sound="ky.snd", mode_settings=J.compute_mode_settings("jk1", "ff-guns"),
+                behavior_file=Path("behavior.cfg"), persona_file=Path("persona.tsv"),
+                room_id=1, base_env={key: rate, "OPENJKDF2_JKZONE_STALE": "bad"},
+            )
+
+        for value in ("128", "002048", "4096"):
+            with self.subTest(rate=value):
+                env = build("host", value)
+                self.assertEqual(env[key], str(int(value)))
+                self.assertNotIn("OPENJKDF2_JKZONE_STALE", env)
+                self.assertNotIn(key, build("join", value))
+        for value in ("", "0", "127", "4097", "-256", "512K", "2.5", " 512", "9" * 5000):
+            self.assertNotIn(key, build("host", value))
+
     def test_command_and_env_generation_contracts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

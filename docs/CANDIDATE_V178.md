@@ -25,9 +25,15 @@ ManoWar 3 accepts **Mandalorian**, **VanGuard**, **Alliance** and **Jedi**. For 
 
 Keep WBW CTF and KTFY inventories separate. They assign different objects to bin 81. A mismatched rules pair can otherwise start with the wrong objective.
 
+## Spectator uploads
+
+The revised host sends custom assets to the spectator feed in independent 1 MiB blocks. The host tries level 6 raw DEFLATE and sends the original bytes if compression does not shrink the block. Up to two HTTP connections share one budget of 1 MiB/s of encoded data by default. A busy response (HTTP 409, 425, 429 or 5xx) triggers backoff and serial uploads for the rest of that asset. For transient connection failures the host opens a fresh connection and retries the same block, preserving the progress already made. See the [host setting](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) for tuning. The original stream hashes, map files and mod fingerprints stay the same.
+
+The [current receipt](../native/jkzone-mots-fixes-v178-build.json) records the updated executable and the one replacement object in the Linux relink kit. The 330 other members retain their original bytes, including the v178 bot controller. The standalone feed tests check compression, raw fallback, rate bounds and pacing.
+
 ## Evidence and limits
 
-The [ten recorded rooms](../qa/arena-v178/native-proof/README.md) used the v178 binary and the original practice launcher. The [build receipt](../native/jkzone-mots-fixes-v178-build.json) identifies that launcher separately from the integrated launcher with Elite defaults. Both games reached the timer in DM, TDM and CTF. MotS also covered both KTFY variants, all four personalities and zero gravity. In the original custom manoctf C1 case one guest remained unassigned. The private episode correction is separate. The runs did not establish a flag capture, a complete carrier cycle or a win-rate increase.
+The [ten recorded rooms](../qa/arena-v178/native-proof/README.md) used the original v178 binary and practice launcher before the spectator update. The [original build receipt](../native/jkzone-mots-fixes-v178-gameplay.json) identifies that launcher separately from the integrated launcher with Elite defaults. Both games reached the timer in DM, TDM and CTF. MotS also covered both KTFY variants, all four personalities and zero gravity. In the original custom manoctf C1 case one guest remained unassigned. The private episode correction is separate. The runs did not establish a flag capture, a complete carrier cycle or a win-rate increase.
 
 The [jetpack observations](../qa/arena-v178/jet/README.md) cover separately identified builds. They show lift, fuel use and motor stops. Recovery from deep shafts remains inconsistent. In the integrated zero-gravity trial both players stayed in their starting sectors.
 

@@ -401,6 +401,20 @@ It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`
 directly on local disk (`--nav-memory` / `--no-nav-memory`).
 
+**Spectator downloads.** When a spectator requests a custom map or mod, the
+bundled Linux host sends it over up to two HTTP connections. They share a
+single upload budget of 1,024 KiB/s of encoded data by default. The host
+uses level 6 raw DEFLATE when it makes a block smaller. If the feed is busy,
+the host slows down and sends the remaining blocks one at a time. After
+a connection failure, it retries the affected block on a fresh connection.
+
+Set
+`OPENJKDF2_JKZONE_FEED_KIBPS=2048` before starting the host to allow up to
+2,048 KiB/s. Use an integer from 128 to 4096. Invalid values select the
+default. Reduce the budget on a narrow uplink if latency increases. This
+setting affects the host's uploads to the spectator feed. Players joining a
+room use a separate transfer path with direct links and relay fallback.
+
 Two subcommands are provided: `host` (1 host bot plus 0 or more joining bots)
 and `join` (1 or more joining bots entering an existing room by `--room-id` or
 exact `--room-name`).

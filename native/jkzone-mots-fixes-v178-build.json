@@ -11,7 +11,8 @@
     "native/candidate/jkzone-v174-to-v175.patch",
     "native/candidate/jkzone-v175-to-v176.patch",
     "native/candidate/jkzone-v176-to-v177.patch",
-    "native/candidate/jkzone-v177-to-v178.patch"
+    "native/candidate/jkzone-v177-to-v178.patch",
+    "native/candidate/jkzone-v178-spectator.patch"
   ],
   "game_assets_included": false,
   "qa": "qa/arena-v178/verify.py",
@@ -19,9 +20,9 @@
   "baseline_client_sha256": "5cf48a3e57c3b24b5b8eb56748f8d17d8986644ab90f49c7a2ec07d6070572b6",
   "baseline_overlay": "Arena-v177-client.zip",
   "baseline_overlay_sha256": "c90d7c44720c0c194787b04fc7ecacbad378eb8d91f43c1950dee2bd502287d2",
-  "source_origin": "The v178 delta applies to the verified v177 AI tree after the preceding patches.",
+  "source_origin": "The v178 controller delta applies after v177. The final spectator patch updates the feed and associated build and test files on top of v178.",
   "engine_release_identifier": "880f6dfe4a322e845d09d9537dadd2d5cea7377f",
-  "build": "Ubuntu Clang 21.1.8, GNU binutils 2.46. Compiled the controller in the configured JKZone engine environment and replaced the sole changed object in the v177 kit. Relinked against Ubuntu 24.04 x86-64 target libraries.",
+  "build": "Ubuntu Clang 21.1.8 and GNU binutils 2.46. Replaced only the spectator feed object in the original v178 kit and independently relinked twice against the Ubuntu 24.04 x86-64 target libraries.",
   "kit_members": 331,
   "controller_object": "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o",
   "controller_object_sha256": "0ac27be609be4f6b7f106ba252db68736011e2ac4074e6f10b5b5786fff09c07",
@@ -62,24 +63,46 @@
     "jkBotTraps.inc": "7e1e62c2de05e507a27c053fe46f28c768957616977f8635c2556079db53c850",
     "jkBotWaterExit.inc": "a49b9f685e10cb71228d722638140b1a54d32fe04c1220d76d0e5ef075478941"
   },
-  "launcher_sha256": "e8c1efd40356290c5a3552bcf920ab593ce5e9f7acc93c76fc3191218b7ef4a7",
-  "client_sha256": "36852654ac91e6b487b767e80d0adf7ef74abacd0be33c8c9aaad1e0efd377e8",
-  "independent_relink_sha256": "36852654ac91e6b487b767e80d0adf7ef74abacd0be33c8c9aaad1e0efd377e8",
+  "launcher_sha256": "96699e3331c5abd3becf481f3c3d79c1a0e042f9160e799d536873cdf9f1b287",
+  "client_sha256": "7781c67fc7b1d1b041e2af43daf229411a2d7daa58358b43b03a220dab004b57",
+  "independent_relink_sha256": "7781c67fc7b1d1b041e2af43daf229411a2d7daa58358b43b03a220dab004b57",
   "practice_clock_option": "--wait-for-roster",
   "native_sbx_policy": "v176",
   "notes": [
     "The v177 receipt records the original v177 files. The ten v178 runs used the practice launcher before the Elite default change.",
-    "The native-proof runs use the integrated binary. The jet study used separately identified builds.",
+    "The native-proof runs use the original v178 client identified by the gameplay receipt. The jet study used separately identified builds.",
     "The optional mock demo directory in the packaged test helper is relative to the tests directory."
   ],
+  "baseline_checkout": "f602cae5f9614323ada2c11213ef25dde0e9ee35",
+  "practice_launcher_sha256": "de47fc02bed5c654a593847e4eee703bb3ef8892779c8136ee544cd35e4659f3",
+  "spectator": {
+    "gameplay_receipt": "native/jkzone-mots-fixes-v178-gameplay.json",
+    "patch": "native/candidate/jkzone-v178-spectator.patch",
+    "object": "CMakeFiles/sith_engine.dir/src/Platform/Networking/JKZone/jkzone_feed.cpp.o",
+    "object_sha256": "f2cde668b4caef02ccf46f9f5bc1f0d190d4595c4577895d541a343c346559f3",
+    "previous_object_sha256": "4809f474e579a412259cbdd178b7aeb13bca80303df9a172405e76a4a1a089bc",
+    "unchanged_members_sha256": "4a858751bb2a6968db719e81d1dada5d9807034d768a7ebfa299320d00c18727",
+    "before": {
+      "CMakeLists.txt": "9b4142c38f0825028b2d4ba2022faffe7ef5081f3fd661d27631fbf5ad8d7629",
+      "src/Platform/Networking/JKZone/jkzone_feed.cpp": "3bdb32a1417edcb38c1e67b0c7c89bb2ea4ab1f3c3a3369cacea6d24454505c0",
+      "src/Platform/Networking/JKZone/jkzone_feed.h": "07afae7b67dcab500381afba3075a217170b84051e59992ce48f8f3caf0be5bd",
+      "src/Platform/Networking/JKZone/test/jkzone_feed_test.cpp": "a58f3e0944aa6b0ee83b8dd6df89ce36d6dfa4fb295056fc214ace74b57e5c2e"
+    },
+    "after": {
+      "CMakeLists.txt": "5931f06ff453931510b54e513e050bd263eaa5133ad7be0b0835e5e85b1db5a5",
+      "src/Platform/Networking/JKZone/jkzone_feed.cpp": "018e3bffceecb247348cb1ee73e5a381ab8c889879153def2868520f6b5aa705",
+      "src/Platform/Networking/JKZone/jkzone_feed.h": "e84bd7a5d90e7032878244a232613fbe760cec707c2da7cf42a6e0959ddeef28",
+      "src/Platform/Networking/JKZone/test/jkzone_feed_test.cpp": "8ccdde44171aa89fe7bd14a1012cdbaed8df4b2436789a1718a5f3bd6b3a9dd1"
+    }
+  },
   "files": {
     "NOTICE.md": {
       "bytes": 3607,
       "sha256": "5c6e16757a08c40eee873f97a9fe6f34d24b1c78080d9ab42925e3ab5c40e6e9"
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
-      "bytes": 10216320,
-      "sha256": "36852654ac91e6b487b767e80d0adf7ef74abacd0be33c8c9aaad1e0efd377e8"
+      "bytes": 10220416,
+      "sha256": "7781c67fc7b1d1b041e2af43daf229411a2d7daa58358b43b03a220dab004b57"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "bytes": 3687248,
@@ -89,9 +112,13 @@
       "bytes": 4332032,
       "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
     },
+    "bots/README.md": {
+      "bytes": 32362,
+      "sha256": "3bb5dcdb5bb63425275d6b0dcb651dbf650cf393f5fe3722869ad14889412d99"
+    },
     "bots/jkzone.py": {
-      "bytes": 85039,
-      "sha256": "e8c1efd40356290c5a3552bcf920ab593ce5e9f7acc93c76fc3191218b7ef4a7"
+      "bytes": 85409,
+      "sha256": "96699e3331c5abd3becf481f3c3d79c1a0e042f9160e799d536873cdf9f1b287"
     },
     "bots/run.py": {
       "bytes": 42621,
@@ -102,12 +129,12 @@
       "sha256": "27a1240c043418c43d215f9b60574899c210b68017109eddc193a297f30f113e"
     },
     "docs/CANDIDATE_V178.md": {
-      "bytes": 3792,
-      "sha256": "9a152a52ed7b0eba3520ef68122da4dbcb3775b63f48b0d579f95bd509000d30"
+      "bytes": 4865,
+      "sha256": "eba1fe8ac9d01131c449f952c8b53f2237df795430e34fe867735f77d5e0f2e4"
     },
     "native/README.md": {
-      "bytes": 48579,
-      "sha256": "973b327704f0046592f41331a18af92be975314c5f36a26e9e49e6c8ed928242"
+      "bytes": 49479,
+      "sha256": "64392bf65ab8ee27f2064ecd5f512371565286dfb494103a95e1b7b951423835"
     },
     "native/candidate/bot-jkzone-mots-fixes-v171.patch": {
       "bytes": 2232110,
@@ -141,13 +168,21 @@
       "bytes": 20425,
       "sha256": "be148135af52f3c1be6c08e8ad4c476347d8ada7b17166765b46b3c71bde5d9d"
     },
+    "native/candidate/jkzone-v178-spectator.patch": {
+      "bytes": 22386,
+      "sha256": "a5ee274992d86c2610a146ccde97cc5d4a29e790bb1cc3922401e4cf6c5df640"
+    },
     "native/jkzone-mots-fixes-v177-build.json": {
       "bytes": 10948,
       "sha256": "60625f061e960a86b88bb84ea8395b45bf57b7dd3b71ea70655c48d9fa885bb3"
     },
+    "native/jkzone-mots-fixes-v178-gameplay.json": {
+      "bytes": 11201,
+      "sha256": "cbc21ef542fc5f3006d175a64b0ec84ba04235e9aa393ab99448b30981cf5a7f"
+    },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
-      "bytes": 7814826,
-      "sha256": "0fd1011cf7db2fe6a085c264bc4998f78769cc099a0a5e161519cbdfaddc439e"
+      "bytes": 7815582,
+      "sha256": "27c4dbc7429ae89cfb4796a426df9b85dd71f7a8dfe2fb9bf15baa80be8fca36"
     },
     "qa/arena-v177/verify.py": {
       "bytes": 7218,
@@ -194,8 +229,8 @@
       "sha256": "f6a1e99ce2a4982e70007ee52c2d411d12d448e85ab52493dfcf9f93a1d986bd"
     },
     "qa/arena-v178/verify.py": {
-      "bytes": 5457,
-      "sha256": "45f4d6fc34bcae9f8d11ca5fdba7e5f5939dc2192b9fd75c0ffb3ec267a93dc4"
+      "bytes": 8075,
+      "sha256": "83c56efc247913285750849ac61c882a12219b5c3108c2a92f02eebf22d244a3"
     },
     "tests/jkzone_mock_lobby.py": {
       "bytes": 57545,
@@ -218,14 +253,12 @@
       "sha256": "f70319a00df1e12b9fe34ca996258cb9d4724d701afae3a85d2e90c6fd033bbe"
     },
     "tests/test_native_jkzone_launcher.py": {
-      "bytes": 45219,
-      "sha256": "27b4f4cc1022df410eaa845be5c46da91c496837bb24a2618638ee47b3e29695"
+      "bytes": 46304,
+      "sha256": "64cf138e0ba9e6d7653cd2abf4260b3d3786ca06dc5d1b3b216acdd86984f51b"
     },
     "tests/test_web_bot_mots.py": {
       "bytes": 63444,
       "sha256": "09ccdbe1b80c0b8178beedb8d13e0a40f7d249d8645d8ab7ae0b6b1723e8ecc6"
     }
-  },
-  "baseline_checkout": "f602cae5f9614323ada2c11213ef25dde0e9ee35",
-  "practice_launcher_sha256": "de47fc02bed5c654a593847e4eee703bb3ef8892779c8136ee544cd35e4659f3"
+  }
 }
