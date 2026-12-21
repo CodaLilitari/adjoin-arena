@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "6f5fd89eb066507ffe30fa01e2008b2cdbfc7cc5ebbc4aa5950fc7f14e7b47ac"
+      "sha256": "a3a5537a503f40b7b04a7762ca362c09a0645ac3a881b06de4e8a009f31f1bc7"
     },
     "LICENSE": {
       "mode": 420,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "7781c67fc7b1d1b041e2af43daf229411a2d7daa58358b43b03a220dab004b57"
+      "sha256": "95406ed9f6728fb7128f6d92f89b338d3882ccf29289d72eee920abf375e7329"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -478,7 +478,7 @@
     },
     "docs/CANDIDATE_V178.md": {
       "mode": 420,
-      "sha256": "eba1fe8ac9d01131c449f952c8b53f2237df795430e34fe867735f77d5e0f2e4"
+      "sha256": "93d82d59c367692ac08f47cd24208f0bf704e28cc8f41564ca7fb0cea4fecf01"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -1034,7 +1034,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "64392bf65ab8ee27f2064ecd5f512371565286dfb494103a95e1b7b951423835"
+      "sha256": "65adc7d09220123497cc90f53c8db65a1e798909e1950f2e9e4a5977fbf85ac9"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -1300,6 +1300,10 @@
       "mode": 420,
       "sha256": "be148135af52f3c1be6c08e8ad4c476347d8ada7b17166765b46b3c71bde5d9d"
     },
+    "native/candidate/jkzone-v178-field.patch": {
+      "mode": 420,
+      "sha256": "62d9fd98d98cec7b49e4ee55aa664c8688f004c1ce55ca1e6700a4eac02e8fdf"
+    },
     "native/candidate/jkzone-v178-spectator.patch": {
       "mode": 420,
       "sha256": "a5ee274992d86c2610a146ccde97cc5d4a29e790bb1cc3922401e4cf6c5df640"
@@ -1374,15 +1378,19 @@
     },
     "native/jkzone-mots-fixes-v178-build.json": {
       "mode": 420,
-      "sha256": "ab6bfbc6eebad5eb3a48f3f918fbc3e246d061acadd02c9b9643a1c961c6e8a9"
+      "sha256": "0b5bedf4ba74f30f6c663fc65207ccf7596751ac07851082ade2d674e993e992"
     },
     "native/jkzone-mots-fixes-v178-gameplay.json": {
       "mode": 420,
       "sha256": "cbc21ef542fc5f3006d175a64b0ec84ba04235e9aa393ab99448b30981cf5a7f"
     },
+    "native/jkzone-mots-fixes-v178-spectator.json": {
+      "mode": 420,
+      "sha256": "ab6bfbc6eebad5eb3a48f3f918fbc3e246d061acadd02c9b9643a1c961c6e8a9"
+    },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "27c4dbc7429ae89cfb4796a426df9b85dd71f7a8dfe2fb9bf15baa80be8fca36"
+      "sha256": "f722d482f7e7eedf6e625f17e3ef084cf95e8c66efacc826f9c69a556f1ebb00"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -2366,7 +2374,7 @@
     },
     "qa/arena-v178/verify.py": {
       "mode": 420,
-      "sha256": "83c56efc247913285750849ac61c882a12219b5c3108c2a92f02eebf22d244a3"
+      "sha256": "4b92d3bf9d82102123e2698bcf3482b2724b7c3dde7604d5613a1e9f1b5c3bf5"
     },
     "qa/bespin-rim-guard-pair-paced-2x.json": {
       "mode": 420,

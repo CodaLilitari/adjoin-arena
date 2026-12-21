@@ -25,11 +25,19 @@ ManoWar 3 accepts **Mandalorian**, **VanGuard**, **Alliance** and **Jedi**. For 
 
 Keep WBW CTF and KTFY inventories separate. They assign different objects to bin 81. A mismatched rules pair can otherwise start with the wrong objective.
 
+## Purgatory and ManoWar combat
+
+The Linux JKZone client recognizes SM Sith Lord’s Jedi Knight map by JKL name, geometry counts and one of three exact file hashes. On those revisions it waits through scripted transfers, jumps clear of the graves, avoids known hazards and swims to a wide bank if it falls into the pool. Only the enhanced 31-start revision enables the route from the northern field through the bowl to the tower. Combat takes priority over that route. The level controls spawn placement. Supply the episode separately.
+
+Set `ADJOIN_PURG_TRACE=1` for sector transitions and return attempts. The `BOT_RESPAWN` line reports the first live tick with life number, time, sector, mask and position. This records where a bot reappears even if it dies and returns in the same sector.
+
+The controller checks the loaded ManoWar 2 COG bindings before treating weapon 7 as a concussion cannon or using a remapped Force key as a wrist launcher. It checks blast clearance, leads visible pilots and looks for a reachable landing when braking near a drop. ManoWar 3 pilots can switch to automatic fire beyond freeze range and move closer before attempting a shatter.
+
 ## Spectator uploads
 
 The revised host sends custom assets to the spectator feed in independent 1 MiB blocks. The host tries level 6 raw DEFLATE and sends the original bytes if compression does not shrink the block. Up to two HTTP connections share one budget of 1 MiB/s of encoded data by default. A busy response (HTTP 409, 425, 429 or 5xx) triggers backoff and serial uploads for the rest of that asset. For transient connection failures the host opens a fresh connection and retries the same block, preserving the progress already made. See the [host setting](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) for tuning. The original stream hashes, map files and mod fingerprints stay the same.
 
-The [current receipt](../native/jkzone-mots-fixes-v178-build.json) records the updated executable and the one replacement object in the Linux relink kit. The 330 other members retain their original bytes, including the v178 bot controller. The standalone feed tests check compression, raw fallback, rate bounds and pacing.
+The [spectator receipt](../native/jkzone-mots-fixes-v178-spectator.json) records the feed update. The [current receipt](../native/jkzone-mots-fixes-v178-build.json) records the subsequent controller update. That step replaces only `jkBot.c.o`. All 330 other kit members, including the feed, match the spectator build. The standalone feed tests check compression, raw fallback, rate bounds and pacing.
 
 ## Evidence and limits
 

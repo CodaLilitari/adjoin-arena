@@ -628,7 +628,7 @@ relinks use local libraries and may differ from the packaged executable.
 
 [The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v178 build receipt](jkzone-mots-fixes-v178-build.json) identifies the current client, relink kit and controller. [Candidate v178](../docs/CANDIDATE_V178.md) describes the supported rules and tests.
 
-Start from OpenJKDF2-MotS-Fixes at `12d43b064e28f1ffd49d8fc50b63420145726b56`. Apply every entry in the receipt’s `patches` array in order. The v177-to-v178 delta replaces three controller sources. The final [spectator patch](candidate/jkzone-v178-spectator.patch) updates the feed, its tests and the zlib links for the standalone probe and tests. The [original v178 receipt](jkzone-mots-fixes-v178-gameplay.json) identifies the gameplay evidence recorded before the spectator update. The original [v177 receipt](jkzone-mots-fixes-v177-build.json) records that input. The [v171 receipt](jkzone-mots-fixes-v171-build.json) describes tag v0.8.0.
+Start from OpenJKDF2-MotS-Fixes at `12d43b064e28f1ffd49d8fc50b63420145726b56`. Apply every entry in the receipt’s `patches` array in order. The v177-to-v178 delta replaces three controller sources. The [spectator patch](candidate/jkzone-v178-spectator.patch) updates the feed, its tests and the zlib links for the standalone probe and tests. The [field patch](candidate/jkzone-v178-field.patch) follows it, changing six AI files and adding `src/AI/jkBotPurgatory.inc`. The [spectator receipt](jkzone-mots-fixes-v178-spectator.json) identifies the inputs to that last step. The [original v178 receipt](jkzone-mots-fixes-v178-gameplay.json) identifies the gameplay evidence recorded before the spectator update. The original [v177 receipt](jkzone-mots-fixes-v177-build.json) records that input. The [v171 receipt](jkzone-mots-fixes-v171-build.json) describes tag v0.8.0.
 
 From the Arena root, check the packaged files and optionally replay the controller and spectator patches against the corresponding external trees with GNU patch. The verifier works on temporary copies.
 
@@ -636,7 +636,7 @@ From the Arena root, check the packaged files and optionally replay the controll
     python3 -B qa/arena-v178/verify.py --v177-tree "$CLEAN_V177"
     python3 -B qa/arena-v178/verify.py --feed-tree "$V178_BEFORE_SPECTATOR"
 
-The second source check needs the four pre-update files listed in the build receipt under `spectator.before`. In a fully patched engine tree, run the CMake target `jkzone_feed_test` or compile the standalone test in an external output directory.
+The first source check verifies the original v178 controller and then the field update on the same temporary tree. The second source check needs the four pre-update files listed in the build receipt under `spectator.before`. In a fully patched engine tree, run the CMake target `jkzone_feed_test` or compile the standalone test in an external output directory.
 
     cd "$PATCHED_ENGINE/src/Platform/Networking/JKZone"
     c++ -std=c++17 -O2 -DJKZONE_FEED_CORE_ONLY test/jkzone_feed_test.cpp \
