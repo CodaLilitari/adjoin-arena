@@ -14,7 +14,7 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-**Development build.** The Linux JKZone client uses [Candidate v177](docs/CANDIDATE_V177.md). It supports all four Manowar 3 personalities, improves K1 lift transfers and can wait for a full roster before timing play. SBX combat stays at v176. See the [offline checks](qa/arena-v177/verify.py) for results. Published downloads, GNS and JKWeb binaries are unchanged.
+**Development build.** The Linux JKZone client uses [Candidate v178](docs/CANDIDATE_V178.md) for ManoWar 2 and 3. It manages jetpack fuel, supports team and objective modes, and checks the selected maps against the rules. [Offline checks](qa/arena-v178/verify.py) cover the client and recorded test rooms. SBX combat stays at v176. Published downloads and the GNS and JKWeb engine binaries are unchanged.
 
 **Bot difficulty.** In the development build, the native and JKWeb launchers default to **Elite**, the highest combat setting. Only Scout Trooper (`scout_trooper`) uses **Standard** to keep his sniping in check. [Difficulty and Force settings](bots/README.md#bot-difficulty)
 

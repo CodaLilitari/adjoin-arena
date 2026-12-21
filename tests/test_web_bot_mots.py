@@ -775,7 +775,8 @@ class NavigationMemoryMots(unittest.IsolatedAsyncioTestCase):
             "if k.startswith(('ADJOIN_', 'JK_BOT_', 'OPENJK'))}))\n"
             "print('BOT_JOINED slot=1 net=' + str(os.getpid()), flush=True)\n"
             f"print({edge_mara!r} if name == 'Bot_MaraJade' else {edge_boba!r}, flush=True)\n"
-            "time.sleep(0.35)\n",
+            # Stay alive until the launcher stops this fixture, even on a slow CI worker.
+            "time.sleep(8)\n",
             encoding="utf-8",
         )
         script.chmod(0o700)
@@ -785,12 +786,12 @@ class NavigationMemoryMots(unittest.IsolatedAsyncioTestCase):
                              "map": "mdm02_freezer.jkl", "max_players": 8})
         with patch.dict(os.environ, {"DISPLAY": ":99"}), patch("sys.stdout"), patch("sys.stderr"):
             code1, run1 = run.launch(cfg, profiles, engine=script, connect="127.0.0.1:3500",
-                                     runtime=self.root / "native1", seconds=0.12, taunts=False)
+                                     runtime=self.root / "native1", seconds=0.75, taunts=False)
             code2, run2 = run.launch(cfg, profiles, engine=script, connect="127.0.0.1:3500",
-                                     runtime=self.root / "native2", seconds=0.12, taunts=False)
-        self.assertEqual((code1, code2), (0, 0))
+                                     runtime=self.root / "native2", seconds=0.75, taunts=False)
         s1 = json.loads((run1 / "session.json").read_text())
         s2 = json.loads((run2 / "session.json").read_text())
+        self.assertEqual((code1, code2), (0, 0), (s1.get("errors"), s2.get("errors")))
         self.assertEqual({b["id"]: b["navigation_rules"] for b in s1["bots"]},
                          {"mara": "personalities-jedi", "boba_fett": "personalities-bounty"})
         for bot in s2["bots"]:

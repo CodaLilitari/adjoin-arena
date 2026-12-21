@@ -626,7 +626,23 @@ relinks use local libraries and may differ from the packaged executable.
 
 #### Native headless JKZone build (`OpenJKDF2-MotS-Fixes`)
 
-[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. [The v175 receipt](jkzone-mots-fixes-v175-build.json) pins the current files. [Candidate v175](../docs/CANDIDATE_V175.md) covers the new client and tests. Apply [the v172 delta](candidate/jkzone-v171-to-v172.patch) after the v171 JKZone patch, followed by [the v173 delta](candidate/jkzone-v172-to-v173.patch), [the v174 delta](candidate/jkzone-v173-to-v174.patch) and [the v175 delta](candidate/jkzone-v174-to-v175.patch). The [v174 receipt](jkzone-mots-fixes-v174-build.json) describes the preceding build. The [v173 receipt](jkzone-mots-fixes-v173-build.json) describes the files at af26e1b. [Candidate v172](../docs/CANDIDATE_V172.md) gives the build order and private tests. The [v171 receipt](jkzone-mots-fixes-v171-build.json) describes the files at tag v0.8.0. [Candidate v171](../docs/CANDIDATE_V171.md) describes the source patch against the MotS fixes main branch, private practice, measured results and relinking. The [v170 receipt](jkzone-mots-fixes-v170-build.json) applies to the previous source-only build.
+[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v178 build receipt](jkzone-mots-fixes-v178-build.json) identifies the current client, relink kit and controller. [Candidate v178](../docs/CANDIDATE_V178.md) describes the supported rules and tests.
+
+Start from OpenJKDF2-MotS-Fixes at `12d43b064e28f1ffd49d8fc50b63420145726b56`. Apply every entry in the receipt’s `patches` array in order. The final delta replaces three controller sources in the v177 tree. The original [v177 receipt](jkzone-mots-fixes-v177-build.json) records that input. The [v171 receipt](jkzone-mots-fixes-v171-build.json) describes tag v0.8.0.
+
+From the Arena root, check the packaged files and optionally replay the last patch against an external v177 tree with GNU patch. The verifier works on temporary copies.
+
+    python3 -B qa/arena-v178/verify.py
+    python3 -B qa/arena-v178/verify.py --v177-tree "$CLEAN_V177"
+
+To relink the supplied objects on Linux x86-64 with the Ubuntu 24.04 target libraries, set `NOBLE_LIBDIR` to their directory and use an external build directory.
+
+    CHECK="$(mktemp -d)"
+    tar -xzf native/jkzone-relink-linux-x86_64.tar.gz -C "$CHECK"
+    (cd "$CHECK" && python3 -B relink.py --original-objects --noble "$NOBLE_LIBDIR")
+    cmp "$CHECK/jk-bot-jkzone" bin/bots-linux-x86_64/jk-bot-jkzone
+
+Omit `--original-objects` to rebuild the included libsmacker sources. Building a modified controller also requires the configured engine headers. The recorded relink check uses the original objects.
 
 The rest of this section describes the 0.6.1 competitive client and its receipts. The paced research client contains the same compiled Red controller and stock JK control object. A saved `bots_engine` path selects that executable, and an explicit `--engine` takes precedence on the command line.
 

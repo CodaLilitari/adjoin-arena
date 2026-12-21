@@ -35,24 +35,25 @@ def check_build():
     # Keep the v177 build and its two practice launchers bound to the original evidence.
     assert sha(receipt) == "60625f061e960a86b88bb84ea8395b45bf57b7dd3b71ea70655c48d9fa885bb3"
     obj = json.loads(receipt.read_text())
-    # The packaged launcher and this verifier changed after the recorded matches.
-    package = json.loads((root / "release-manifest.json").read_text())["files"]
-    assert sha(root / "bots/jkzone.py") == "77ebf9c45806a12946e089171798a6b14de43cfb3fc9fc56f1b78b06dfdf6344"
-    assert sha(root / "bots/settings.py") == "27a1240c043418c43d215f9b60574899c210b68017109eddc193a297f30f113e"
+    # The archived evidence identifies the original v177 executable and launchers.
+    # Check their replacements against the current package without changing those inputs.
+    active = json.loads((root / "native/jkzone-mots-fixes-v178-build.json").read_text())
+    assert active["baseline_receipt"] == receipt.relative_to(root).as_posix()
+    assert active["baseline_client_sha256"] == obj["files"][client]["sha256"]
     assert obj["candidate"] == "v177-jkzone-mots-fixes" and not obj["game_assets_included"]
+    replaced = {client, "native/jkzone-relink-linux-x86_64.tar.gz", "bots/jkzone.py", obj["qa"]}
     for name, item in obj["files"].items():
         p = root / name
         assert root in p.resolve().parents, name
-        if name in ("bots/jkzone.py", obj["qa"]):
-            assert sha(p) == package[name]["sha256"], name
-        else:
-            assert p.stat().st_size == item["bytes"] and sha(p) == item["sha256"], name
+        if name in replaced:
+            item = active["files"][name]
+        assert p.stat().st_size == item["bytes"] and sha(p) == item["sha256"], name
     old = json.loads((root / obj["baseline_receipt"]).read_text())["controller_sources"]
     changes = {k for k, v in obj["controller_sources"].items() if old.get(k) != v}
     assert old.keys() == obj["controller_sources"].keys()
     assert changes == {"jkBot.c", "jkBotNavigation.inc", "jkBotManowar.inc", "jkBotMots.inc"}
     assert set(obj["patches"]) <= obj["files"].keys()
-    print("Verified v177 build and current launcher revision")
+    print("Verified v177 evidence and files superseded by v178")
     return obj
 
 

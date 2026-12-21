@@ -395,13 +395,8 @@ run that ends before all bots join also returns failure.
 
 `python3 -m bots.jkzone` hosts or joins JediKnight.Zone (or private WSRelay)
 rooms directly with native `-headless` `OpenJKDF2-MotS-Fixes` bot processes
-from the bundled Linux x86-64 `jk-bot-jkzone` executable. It uses
-`native/candidate/bot-jkzone-mots-fixes-v171.patch` followed by
-`native/candidate/jkzone-v171-to-v172.patch`,
-`native/candidate/jkzone-v172-to-v173.patch`,
-`native/candidate/jkzone-v173-to-v174.patch` and
-`native/candidate/jkzone-v174-to-v175.patch` (see
-[Native headless JKZone build](../native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes)).
+from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v178 receipt](../native/jkzone-mots-fixes-v178-build.json) lists the patches in application order. See the
+[native build guide](../native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes) for verification and relinking.
 It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`
 directly on local disk (`--nav-memory` / `--no-nav-memory`).
@@ -454,7 +449,13 @@ Key options:
   `--join-timeout`, `--stagger`, `--stats-interval` (periodic `/proc` RSS and
   CPU sampling), and `--keep-staged`.
 
-See [Candidate v175](../docs/CANDIDATE_V175.md) for the current native JKZone build and pacing checks.
+For [ManoWar 2 and 3](../docs/CANDIDATE_V178.md), select the mod with
+`--gameplay-mod manowar2` or `--gameplay-mod manowar3` and pass its extracted
+rules directory with `--mod-dir`. Both support `--mode dm`, `tdm` and `ctf`.
+ManoWar 3 also accepts `ktfy` and `ktfy-friendly`. Add `--wait-for-roster`
+to start the match timer once the requested bots have joined. The
+[v175 pacing checks](../docs/CANDIDATE_V175.md) describe an earlier client.
+
 In the earlier 60 Hz headless benchmark recorded in
 [`native/jkzone-mots-fixes-v170-build.json`](../native/jkzone-mots-fixes-v170-build.json),
 four native headless bots on `jk1mpdem:m4.jkl` used `26.7%` total CPU and
