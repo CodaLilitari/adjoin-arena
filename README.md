@@ -14,7 +14,7 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-**Development build.** The Linux JKZone client uses [Candidate v178](docs/CANDIDATE_V178.md) for ManoWar 2 and 3. It manages jetpack fuel, supports team and objective modes, and checks the selected maps against the rules. [Offline checks](qa/arena-v178/verify.py) cover the client and recorded test rooms. SBX combat stays at v176. Published downloads and the GNS and JKWeb engine binaries are unchanged.
+**Development build.** The Linux JKZone client uses [Candidate v179](docs/CANDIDATE_V179.md). In ManoWar 2 rooms on Jedi Knight the bots now cross large maps with their jetpacks to reach each other. They also keep hunting an opponent who has respawned, and in CTF they no longer all stay at home. [Offline checks](qa/arena-v179/verify.py) cover the client and the recorded test rooms. Team, objective and ManoWar 3 support came with [v178](docs/CANDIDATE_V178.md). SBX combat stays at v176. Published downloads and the GNS and JKWeb engine binaries are unchanged.
 
 **Bot difficulty.** In the development build, the native and JKWeb launchers default to **Elite**, the highest combat setting. Only Scout Trooper (`scout_trooper`) uses **Standard** to keep his sniping in check. [Difficulty and Force settings](bots/README.md#bot-difficulty)
 

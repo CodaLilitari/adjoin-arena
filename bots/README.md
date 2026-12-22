@@ -395,7 +395,7 @@ run that ends before all bots join also returns failure.
 
 `python3 -m bots.jkzone` hosts or joins JediKnight.Zone (or private WSRelay)
 rooms directly with native `-headless` `OpenJKDF2-MotS-Fixes` bot processes
-from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v178 receipt](../native/jkzone-mots-fixes-v178-build.json) lists the patches in application order. See the
+from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v179 receipt](../native/jkzone-mots-fixes-v179-build.json) lists the patches in application order. See the
 [native build guide](../native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes) for verification and relinking.
 It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`
@@ -469,6 +469,13 @@ rules directory with `--mod-dir`. Both support `--mode dm`, `tdm` and `ctf`.
 ManoWar 3 also accepts `ktfy` and `ktfy-friendly`. Add `--wait-for-roster`
 to start the match timer once the requested bots have joined. The
 [v175 pacing checks](../docs/CANDIDATE_V175.md) describe an earlier client.
+
+With the ManoWar 2 rules on Jedi Knight, bots
+[travel by jetpack](../docs/CANDIDATE_V179.md#jet-travel) between places that
+no walking route joins. `ADJOIN_MW_GROUND=1` in the launcher's environment
+turns that off. `ADJOIN_FLY_TRACE=1` and `ADJOIN_PEER_TRACE=1` add
+[diagnostic lines](../docs/CANDIDATE_V179.md#switches-for-tests) to each
+bot's log.
 
 In the earlier 60 Hz headless benchmark recorded in
 [`native/jkzone-mots-fixes-v170-build.json`](../native/jkzone-mots-fixes-v170-build.json),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify v178 gameplay evidence, spectator sessions, field controller and optional source replay."""
+"""Verify the archived v178 gameplay evidence, spectator sessions, field controller and optional source replay."""
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINE = "bin/bots-linux-x86_64/jk-bot-jkzone"
 LAUNCHER = "bots/jkzone.py"
 ACTIVE = "native/jkzone-mots-fixes-v178-build.json"
+CURRENT = "native/jkzone-mots-fixes-v179-build.json"
 KIT = "native/jkzone-relink-linux-x86_64.tar.gz"
 OBJECT = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
 EVIDENCE = "qa/arena-v178/native-proof"
@@ -112,6 +113,12 @@ def main():
     read = lambda name: json.loads((ROOT/name).read_text(encoding="utf8"))
     new = read(ACTIVE)
     hashes = manifest(new)
+    # v179 replaced the client, one kit object and the guides. Check those files
+    # against its receipt and everything else against the original evidence.
+    current = read(CURRENT)
+    require(current["baseline_receipt"] == ACTIVE and current["baseline_client_sha256"] == new["client_sha256"]
+            and current["baseline_controller_object_sha256"] == new["controller_object_sha256"], "v179 baseline")
+    replaced = {ENGINE, KIT, new["qa"], "qa/arena-v177/verify.py", "NOTICE.md", "bots/README.md", "native/README.md"}
     previous = read(new["baseline_receipt"])
     require(previous["repository"]==new["repository"] and previous["base_commit"]==new["base_commit"],"origin")
     require(hashes[GAMEPLAY] == GAMEPLAY_SHA, "original v178 receipt")
@@ -158,11 +165,12 @@ def main():
     require(new["controller_sources"].keys() == previous["controller_sources"].keys() | {"jkBotPurgatory.inc"}, "source inventory")
     require(new["client_sha256"] == new["independent_relink_sha256"] == EXPECTED, "client hash")
     for name, data in new["files"].items():
+        data = current["files"][name] if name in replaced else data
         require(hashes[name]==data["sha256"] and (ROOT/name).stat().st_size==data["bytes"],name)
     for name in previous["patches"]+[ENGINE.rsplit("/",1)[0]+"/"+x for x in ["libdatachannel.so","libGameNetworkingSockets.so"]]:
         require(hashes[name]==previous["files"][name]["sha256"], name)
     require(new["baseline_client_sha256"]==previous["files"][ENGINE]["sha256"],"v177 client")
-    require(hashes[ENGINE]==EXPECTED and hashes[LAUNCHER]==new["launcher_sha256"],"active files")
+    require(hashes[LAUNCHER]==new["launcher_sha256"],"launcher")
     since_v177 = {name for name, h in new["controller_sources"].items()
                   if previous["controller_sources"].get(name) != h}
     require(since_v177 == set(new["changed_sources"]), "source set")
@@ -171,6 +179,9 @@ def main():
         require(len(items)==len(set(t.name for t in items))==new["kit_members"],"relink members")
         require(all(t.isfile() and local_name(t.name) for t in items),"relink contents")
         members = {t.name: hashlib.sha256(bundle.extractfile(t).read()).hexdigest() for t in items}
+        # Put the archived v178 controller object back in place of its successor.
+        require(members[OBJECT] == current["controller_object_sha256"], "v179 controller object")
+        members[OBJECT] = new["controller_object_sha256"]
         for name, expected in session["objects"].items():
             require(members.pop(name) == expected, name)
         unchanged = json.dumps(members, sort_keys=True).encode()
@@ -203,7 +214,7 @@ def main():
         check_tree(opts.v177_tree.resolve(), previous, gameplay, built)
     if opts.feed_tree is not None:
         check_feed_tree(opts.feed_tree.resolve(), feed, session)
-    print("v178 package consistent. No game launched.")
+    print("v178 evidence consistent. v179 supersedes its client. No game launched.")
 
 if __name__=="__main__":
     main()

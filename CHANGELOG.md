@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Update the Linux JKZone bot to [v179](docs/CANDIDATE_V179.md). With the ManoWar 2 rules on Jedi Knight, bots now cross large maps by jetpack to reach each other. They plan around walls, open doors and hatches on the way, and land before the fuel runs out. On Purgatory four bots now score about six kills a minute instead of one every two minutes.
+
+- Native JKZone bots keep hunting opponents who have [respawned](docs/CANDIDATE_V179.md#opponents-after-a-respawn), and never spring a trap on a teammate who has. In CTF they [leave their own flag](docs/CANDIDATE_V179.md#ctf) unless an opponent is closer to it than to the other base.
+
 - Keep the native JKZone spectator feed tied to the current room. Reconnecting spectators can request the same map or mod while an old upload winds down. Verbose logs now omit incoming lobby command arguments to protect seat keys and feed tokens.
 
 - Teach the native JKZone bots to leave the graves and pool on supported versions of SM Sith Lord’s Purgatory. The [v178 controller update](docs/CANDIDATE_V178.md#purgatory-and-manowar-combat) also improves jetpack steering, weapon selection and targeting in ManoWar.
