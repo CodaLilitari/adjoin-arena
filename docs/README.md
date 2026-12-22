@@ -100,6 +100,7 @@ A candidate is one numbered build of the bot controller. The packaged engines on
 | v151 | [`CANDIDATE_V151.md`](CANDIDATE_V151.md) |
 | v152 | [`CANDIDATE_V152.md`](CANDIDATE_V152.md) |
 | v153 to v168 | [`CANDIDATES_V153_V168.md`](CANDIDATES_V153_V168.md), compiled afterwards from the repository's history |
+| v179 | [Jet travel for ManoWar 2, opponents after a respawn and CTF defence](CANDIDATE_V179.md) |
 | v178 | [ManoWar 2 and 3 flight controls, teams, objectives and launcher checks](CANDIDATE_V178.md) |
 | v177 | [ManoWar 3 classes, K1 lifts and roster timing](CANDIDATE_V177.md) |
 | v176 | [Navigation, Ninja Kage and ManoWar support](CANDIDATE_V176.md) |

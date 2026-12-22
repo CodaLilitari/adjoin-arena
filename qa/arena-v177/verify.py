@@ -41,19 +41,22 @@ def check_build():
     assert active["baseline_receipt"] == receipt.relative_to(root).as_posix()
     assert active["baseline_client_sha256"] == obj["files"][client]["sha256"]
     assert obj["candidate"] == "v177-jkzone-mots-fixes" and not obj["game_assets_included"]
+    # v179 replaced the client and the kit again.
+    latest = json.loads((root / "native/jkzone-mots-fixes-v179-build.json").read_text())
+    assert latest["baseline_receipt"] == "native/jkzone-mots-fixes-v178-build.json"
     replaced = {client, "native/jkzone-relink-linux-x86_64.tar.gz", "bots/jkzone.py", obj["qa"]}
     for name, item in obj["files"].items():
         p = root / name
         assert root in p.resolve().parents, name
         if name in replaced:
-            item = active["files"][name]
+            item = latest["files"].get(name, active["files"][name])
         assert p.stat().st_size == item["bytes"] and sha(p) == item["sha256"], name
     old = json.loads((root / obj["baseline_receipt"]).read_text())["controller_sources"]
     changes = {k for k, v in obj["controller_sources"].items() if old.get(k) != v}
     assert old.keys() == obj["controller_sources"].keys()
     assert changes == {"jkBot.c", "jkBotNavigation.inc", "jkBotManowar.inc", "jkBotMots.inc"}
     assert set(obj["patches"]) <= obj["files"].keys()
-    print("Verified v177 evidence and files superseded by v178")
+    print("Verified v177 evidence and files superseded by v178 and v179")
     return obj
 
 
