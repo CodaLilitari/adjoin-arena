@@ -60,6 +60,9 @@ def check_package(new, old):
     changed = {n for n, h in new["controller_sources"].items() if old["controller_sources"].get(n) != h}
     require(changed == set(new["changed_sources"]) and old["controller_sources"].keys() | {"jkBotFlight.inc"}
             == new["controller_sources"].keys(), "controller sources")
+    if KIT in later:
+        print(f"Checked {len(new['files'])} files. The client and its kit were replaced later.")
+        return
     with tarfile.open(ROOT / KIT) as bundle:
         items = bundle.getmembers()
         require(len(items) == len({t.name for t in items}) == new["kit_members"]

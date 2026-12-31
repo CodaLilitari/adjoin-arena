@@ -8,24 +8,24 @@ Three kinds of document live here. **Guides** describe how to run the current re
 
 | Document | Describes | Last revised |
 |---|---|---|
-| [`README.md`](../README.md) | Overview, current release, the experiments in order, and the inherited server documentation | 2026-12-21 |
-| [`CHANGELOG.md`](../CHANGELOG.md) | Every release and promoted candidate, newest first | 2026-12-21 |
+| [`README.md`](../README.md) | Overview, current release, the experiments in order, and the inherited server documentation | 2026-12-31 |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Every release and promoted candidate, newest first | 2026-12-31 |
 | [`docs/PLATFORMS.md`](PLATFORMS.md) | Downloading, verifying and starting the server on Windows, macOS and Linux | 2026-12-07 † |
 | [`docs/UPDATES.md`](UPDATES.md) | The in-place updater, migration from JK Cross Server, and recovery | 2026-12-07 |
-| [`NOTICE.md`](../NOTICE.md) | Attribution, licences and what is not included | 2026-12-16 |
+| [`NOTICE.md`](../NOTICE.md) | Attribution, licences and what is not included | 2026-12-31 |
 
 ## Running the server
 
 | Document | Describes | Last revised |
 |---|---|---|
-| [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | How one game simulation serves retail, native and browser clients, and where the bots run | 2026-12-16 |
+| [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | How one game simulation serves retail, native and browser clients, and where the bots run | 2026-12-31 |
 | [`docs/NETWORKING.md`](NETWORKING.md) | Endpoints, LAN and remote access, STUN and TURN | 2026-10-25 |
 | [`docs/CHAT_ADMIN.md`](CHAT_ADMIN.md) | Administrator credentials used through game chat | 2026-10-25 |
 | [`docs/SPECTATOR.md`](SPECTATOR.md) | The host spectator view in the control panel | 2026-10-28 |
 | [`docs/BROWSER_SPECTATOR.md`](BROWSER_SPECTATOR.md) | The experimental WebGL geometry spectator | 2026-10-28 |
 | [`docs/SPECTATOR_PROTOCOL.md`](SPECTATOR_PROTOCOL.md) | The private image spectator protocol, version 1 | 2026-10-28 |
 | [`docs/SPECTATOR_GEOMETRY_PROTOCOL.md`](SPECTATOR_GEOMETRY_PROTOCOL.md) | The browser geometry spectator protocol, version 1 | 2026-10-28 |
-| [`native/README.md`](../native/README.md) | Building the native server, GNS bot clients and headless JKZone bot build; server changes; research builds | 2026-12-16 |
+| [`native/README.md`](../native/README.md) | Building the native server, GNS bot clients and headless JKZone bot build; server changes; research builds | 2026-12-31 |
 | [`native/protocol.md`](../native/protocol.md) | The dedicated-server transport gateway: framing and messages | 2026-10-25 † |
 | [`web_gateway/README.md`](../web_gateway/README.md) | The browser transport for unchanged JKDF2Web clients | 2026-10-25 |
 | [`directplay/README.md`](../directplay/README.md) | The original DirectPlay transport adapter | 2026-11-13 |
@@ -36,7 +36,7 @@ Three kinds of document live here. **Guides** describe how to run the current re
 | Document | Describes | Last revised |
 |---|---|---|
 | [`web_bots/README.md`](../web_bots/README.md) | JKWeb bots: joining a room, hosting headless games, MotS, mods and Saber Battle X, the four-bot arena, building the engine | 2026-12-21 |
-| [`bots/README.md`](../bots/README.md) | [Bot difficulty](../bots/README.md#bot-difficulty), the control panel roster, the standalone GNS launcher, the native headless JKZone launcher (`bots.jkzone`), rules, roster and diagnostics | 2026-12-21 |
+| [`bots/README.md`](../bots/README.md) | [Bot difficulty](../bots/README.md#bot-difficulty), the control panel roster, the standalone GNS launcher, the native headless JKZone launcher (`bots.jkzone`), rules, roster and diagnostics | 2026-12-31 |
 | [`docs/COMPANION.md`](COMPANION.md) | Attaching a local controller to one running bot | 2026-11-22 |
 | [`docs/COMPETITIVE_LEARNING.md`](COMPETITIVE_LEARNING.md) | Practice, challengers and rollback for the learned pickup decision | 2026-11-26 |
 | [`docs/FAST_TRAINING.md`](FAST_TRAINING.md) | Accelerated practice, parallel matches and fit backends | 2026-11-26 |
@@ -83,7 +83,7 @@ Each of these describes the build or experiment named in it.
 
 ## Candidate records
 
-A candidate is one numbered build of the bot controller. The packaged engines on `main` are Candidate v171.
+A candidate is one numbered build of the bot controller. On `main` the packaged GNS and JKWeb engines are Candidate v171 and the JK Zone client is Candidate v180.
 
 | Candidates | Record |
 |---|---|
@@ -100,6 +100,7 @@ A candidate is one numbered build of the bot controller. The packaged engines on
 | v151 | [`CANDIDATE_V151.md`](CANDIDATE_V151.md) |
 | v152 | [`CANDIDATE_V152.md`](CANDIDATE_V152.md) |
 | v153 to v168 | [`CANDIDATES_V153_V168.md`](CANDIDATES_V153_V168.md), compiled afterwards from the repository's history |
+| v180 | [The bots on current OpenJedaii, with one patch and a build script](CANDIDATE_V180.md) |
 | v179 | [Jet travel for ManoWar 2, opponents after a respawn and CTF defence](CANDIDATE_V179.md) |
 | v178 | [ManoWar 2 and 3 flight controls, teams, objectives and launcher checks](CANDIDATE_V178.md) |
 | v177 | [ManoWar 3 classes, K1 lifts and roster timing](CANDIDATE_V177.md) |
