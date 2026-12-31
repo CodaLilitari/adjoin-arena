@@ -314,6 +314,15 @@ def group_alive(pid: int) -> bool:
 
 
 def stop_group(process: subprocess.Popen, grace: float = STOP_GRACE) -> None:
+    if os.name == "nt":
+        # Windows has no process groups to signal. The bot client starts no children.
+        if process.poll() is None:
+            process.terminate()
+        try:
+            process.wait(timeout=max(grace, 2))
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError(f"Owned process {process.pid} did not exit after TerminateProcess.") from error
+        return
     # The leader can have exited while a descendant still owns the group.
     # Reaping the leader is not sufficient evidence that the run is stopped.
     try:

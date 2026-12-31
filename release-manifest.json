@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "d0f531fe1ce7c38735f2374047749c8e197333ca9678b5d28261453eb91b83ee"
+      "sha256": "ed0e602be399bd8ce5a272a093858fe7c27b83814264bba3ad8af127915b1666"
     },
     "LICENSE": {
       "mode": 420,
@@ -90,7 +90,7 @@
     },
     "bots/README.md": {
       "mode": 420,
-      "sha256": "be68a09724cb0299af4fc5316d144edb7f7b92a0c2e6201b78f2a111b89c2528"
+      "sha256": "8c2fafaeba9914e9839f115b5a9e902823b2bc95346e26393390d03bd6032037"
     },
     "bots/SOURCES.json": {
       "mode": 420,
@@ -130,7 +130,7 @@
     },
     "bots/jkzone.py": {
       "mode": 493,
-      "sha256": "96699e3331c5abd3becf481f3c3d79c1a0e042f9160e799d536873cdf9f1b287"
+      "sha256": "09b360efad9c572073985287462c3aa01f93618b560ffa60412da4178f70e29b"
     },
     "bots/lilivane_policy.py": {
       "mode": 420,
@@ -274,7 +274,7 @@
     },
     "bots/run.py": {
       "mode": 420,
-      "sha256": "5b2ce32fc23fedf79304d2a7cc0d41b07606916c9a95823f31ce090aab26286e"
+      "sha256": "38e2129362dd5711b570a74cddba3389a996874d0a7654fab18b94eaaf932444"
     },
     "bots/settings.py": {
       "mode": 420,
@@ -2350,7 +2350,7 @@
     },
     "qa/arena-v177/verify.py": {
       "mode": 420,
-      "sha256": "d15f7578693f6d6753bdd5d884398ba6580fb9cc8adaf74cd402d9296c9aca88"
+      "sha256": "93987c7676df7fdbad2e9fc24819c2b031bc699ae3189cd825f1a1d33fce1ceb"
     },
     "qa/arena-v178/jet/README.md": {
       "mode": 420,
@@ -2394,7 +2394,7 @@
     },
     "qa/arena-v178/verify.py": {
       "mode": 420,
-      "sha256": "695ea2a881eb0fc66effe0a057fe3de1c79269eb2eed6d696ca4b71d7c798884"
+      "sha256": "240fd1a1c60c85146a8937287367d02c0fbe0564f18aecfe844ee51eda8aa8ff"
     },
     "qa/arena-v179/README.md": {
       "mode": 420,
@@ -2410,7 +2410,7 @@
     },
     "qa/arena-v179/verify.py": {
       "mode": 420,
-      "sha256": "f61a791167fed24b66441fbb3b3616d59a16d0b613ec7eca2e1659b7c3b5e2f3"
+      "sha256": "484c2aa2890ebc1a7b72cffec498f1d4c989f2d773c8155ca592549654eec07b"
     },
     "qa/bespin-rim-guard-pair-paced-2x.json": {
       "mode": 420,
@@ -3668,6 +3668,10 @@
       "mode": 420,
       "sha256": "bfbbd9d77a1dae9aa0df77c43367efe80ac940df4b982b4f54f3de79e3942da5"
     },
+    "qa/superseded.json": {
+      "mode": 420,
+      "sha256": "bfb18dfa5960e7157f3c7b68ca8b095dca4f377428e7b226d0466a40286be47e"
+    },
     "qa/update-admin-layout.json": {
       "mode": 420,
       "sha256": "25b78fd1e83568b5974314e939081669b3d0eefd29362920a0290e75cb6f2861"
@@ -4326,7 +4330,7 @@
     },
     "tests/test_native_jkzone_launcher.py": {
       "mode": 420,
-      "sha256": "64cf138e0ba9e6d7653cd2abf4260b3d3786ca06dc5d1b3b216acdd86984f51b"
+      "sha256": "2267f5f97bb12bce42b79a06608136f332a46a29f70f4b6590c283b7ce4a4782"
     },
     "tests/test_native_mode_transfer.py": {
       "mode": 420,
