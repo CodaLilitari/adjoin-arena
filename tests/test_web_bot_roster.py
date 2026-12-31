@@ -46,6 +46,11 @@ class RosterTest(unittest.TestCase):
         files = frozenset({"redmandot.3do", "redmando.3do"})
         self.assertEqual(seat_character("red", files)[1], "redmando.3do")
 
+    def test_red_prefers_redmfit_over_redmando_and_redmandot(self):
+        files = frozenset({"redmandot.3do", "redmando.3do", "redmfit.3do"})
+        self.assertEqual(seat_character("red", files)[1:3], ("redmfit.3do", "kyfemale.snd"))
+        self.assertEqual(seat_character("red", frozenset({"REDMFIT.3do"}))[1:3], ("redmfit.3do", "kyfemale.snd"))
+
     def test_r3_voices_pair_with_their_own_bodies(self):
         files = frozenset({"lvane.3do", "lvvoice.snd", "t800hy4.3do", "t8voice.snd"})
         self.assertEqual(seat_character("lilivane", files)[1:3], ("lvane.3do", "lvvoice.snd"))

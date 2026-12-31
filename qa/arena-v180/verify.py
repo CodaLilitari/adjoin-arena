@@ -16,6 +16,7 @@ KIT = "native/jkzone-relink-linux-x86_64.tar.gz"
 ENGINE = "bin/bots-linux-x86_64/jk-bot-jkzone"
 ROOMS = "qa/arena-v180/rooms.json"
 COUNTED = "qa/arena-v180/counted.json"
+SUPERSEDED = "qa/superseded.json"
 OLD, NEW = "v179", "v180"
 NO_MEDIA = {".gob", ".goo", ".jkl", ".3do", ".key", ".mat", ".wav", ".cog", ".iso", ".sft", ".bm", ".cmp", ".pup", ".snd"}
 
@@ -44,19 +45,24 @@ def check_package(new, old):
     require(new["baseline_receipt"] == BASELINE and new["baseline_client_sha256"] == old["client_sha256"], "baseline")
     require(new["controller_sources"] == old["controller_sources"], "the controller sources of v179")
     packaged = read("release-manifest.json")["files"]
+    later = read(SUPERSEDED)["files"]
     for name, item in new["files"].items():
         path = ROOT / name
         require(local_name(name) and path.is_file() and not path.is_symlink()
                 and path.resolve().is_relative_to(ROOT), name)
-        require(path.stat().st_size == item["bytes"] and digest(path) == item["sha256"], name)
-        require(packaged[name]["sha256"] == item["sha256"], "manifest entry for " + name)
+        require(packaged[name]["sha256"] == digest(path), "manifest entry for " + name)
+        require(name in later or (path.stat().st_size == item["bytes"] and digest(path) == item["sha256"]), name)
     require({ENGINE, KIT, new["patch"], new["build_script"], ROOMS} <= new["files"].keys(), "file list")
     require(new["client_sha256"] == new["files"][ENGINE]["sha256"], "client")
-    script = (ROOT / new["build_script"]).read_text(encoding="utf8")
-    require(all(f'"{new[key]}"' in script for key in ("base_commit", "patched_tree", "patch")), "build script inputs")
+    if new["build_script"] not in later:
+        script = (ROOT / new["build_script"]).read_text(encoding="utf8")
+        require(all(f'"{new[key]}"' in script for key in ("base_commit", "patched_tree", "patch")), "build script inputs")
     for name in ("libdatachannel.so", "libGameNetworkingSockets.so"):
         name = "bin/bots-linux-x86_64/" + name
         require(new["files"][name] == old["files"][name], "unchanged " + name)
+    if KIT in later:
+        print(f"Checked {len(new['files'])} files. The client and its kit were replaced later.")
+        return
     with tarfile.open(ROOT / KIT) as bundle:
         items = bundle.getmembers()
         require(len(items) == len({t.name for t in items}) == new["kit_members"]

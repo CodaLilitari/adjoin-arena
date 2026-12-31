@@ -1514,6 +1514,9 @@ def _manowar_settings(args: argparse.Namespace, seats: list[str]) -> None:
                 raise ValueError("--mandalorian-red requires the Mandalorian class in Manowar 3.")
 
 
+MANDALORIAN_RED_MODELS = ("redmfit.3do", "redmandot.3do")
+
+
 def _manowar_skin(args: argparse.Namespace, ident: str, personality: str,
                   team: int, skin: str, sound: str) -> tuple[str, str]:
     mounted = args.mod_mount.gob_models
@@ -1526,8 +1529,10 @@ def _manowar_skin(args: argparse.Namespace, ident: str, personality: str,
         else:
             return ("kyX0.3do" if team == 1 else "kyU0.3do"), "mp2fett.snd"
     elif (args.mandalorian_red == ident or (not args.mandalorian_red and ident == "red")):
-        if "redmandot.3do" in mounted and (args.game == "jk1" or personality == "bounty"):
-            return "redmandot.3do", "kyfemale.snd"
+        if args.game == "jk1" or personality == "bounty":
+            for model in MANDALORIAN_RED_MODELS:
+                if model in mounted:
+                    return model, "kyfemale.snd"
     if not team and args.game == "jk1":
         body = {"lily": "triton", "red": "jodokast", "jan": "branlen", "boba": "bobafett",
                 "t800": "draskon", "yun": "legion"}.get(ident)
@@ -1690,7 +1695,8 @@ def build_parser() -> argparse.ArgumentParser:
                            help="Allow teammate damage in Manowar team deathmatch.")
         cmd_p.add_argument("--mandalorian-red", metavar="SEAT",
                            help="Wear the optional Mandalorian Red skin on a Manowar seat. "
-                                "Requires redmandot.3do and the Mandalorian class in Manowar 3.")
+                                "Prefers redmfit.3do when mounted, falling back to redmandot.3do; "
+                                "requires the Mandalorian class in Manowar 3.")
         cmd_p.add_argument("--demo", action="store_true",
                            help="Enable Free Demo Room mode (-jkzoneDemo / OPENJKDF2_JKZONE_DEMO=1).")
         cmd_p.add_argument("--password", default="", help="Optional room password (<= 31 chars).")
@@ -1934,8 +1940,8 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
             data_dir=args.data if args.data.is_dir() else None,
             game=args.game,
         )
-        if args.mandalorian_red and "redmandot.3do" not in args.mod_mount.gob_models:
-            raise ValueError("--mandalorian-red requires a Manowar pack containing redmandot.3do.")
+        if args.mandalorian_red and not any(m in args.mod_mount.gob_models for m in MANDALORIAN_RED_MODELS):
+            raise ValueError("--mandalorian-red requires a Manowar pack containing redmfit.3do or redmandot.3do.")
     except ValueError as exc:
         parser.error(str(exc))
     return args

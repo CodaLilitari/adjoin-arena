@@ -82,12 +82,12 @@ PROFILE_ALIASES = {"boba": "boba_fett", "jan": "jan_ors"}
 # owner's private files): each seat wears its own body when the GOB carries it,
 # and keeps its stock Kyle variant otherwise.
 ROSTER_MODELS = {
-    # Model, optional custom voice, stock voice used by older skin packs.
+    # Model (or ordered preference tuple), optional custom voice, stock voice used by older skin packs.
     "lily": ("dlil.3do", "dlil.snd", "ky.snd"),
     "lilivane": ("lvane.3do", "lvvoice.snd", "kyfemale.snd"),
     "biddy": ("biddybl.3do", "biddybl.snd", "ky.snd"),
     "t800": ("t800hy4.3do", "t8voice.snd", "ky.snd"),
-    "red": ("redmando.3do", None, "kyfemale.snd"),
+    "red": (("redmfit.3do", "redmando.3do"), None, "kyfemale.snd"),
     "crownbraid": ("redmandoh.3do", None, "kyfemale.snd"),
 }
 # Browser-only characters supplement the native roster's existing dialogue.
@@ -387,17 +387,28 @@ def seat_personalities(seats, mode, overrides=None, profiles=None):
     return assign_personalities(seats, overrides=overrides or {}, preferred=preferred)
 
 
+def _roster_body(ident, gob_files):
+    body = ROSTER_MODELS.get(ident)
+    if not body or not gob_files:
+        return None
+    models, custom_voice, stock_voice = body
+    candidates = (models,) if isinstance(models, str) else models
+    mounted = {f.casefold() for f in gob_files}
+    for candidate in candidates:
+        if candidate.casefold() in mounted:
+            return candidate, custom_voice, stock_voice, mounted
+    return None
+
+
 def seat_mots_character(ident, personality="auto", profiles=None, *, teams=False, team=0, gob_files=frozenset()):
     """(name, model, sound, side) for MotS: custom companion body if mounted, else models.dat."""
     name, model, _, side = ROOM_PLAYERS[ident]
-    body = ROSTER_MODELS.get(ident)
-    if not teams and body and gob_files:
-        mounted = {f.casefold() for f in gob_files}
-        if body[0].casefold() in mounted:
-            custom_model, custom_voice, stock_voice = body
-            mots_stock = "mj.snd" if stock_voice == "kyfemale.snd" else stock_voice
-            sound = custom_voice if custom_voice and custom_voice.casefold() in mounted else mots_stock
-            return name, custom_model, sound, side
+    picked = None if teams else _roster_body(ident, gob_files)
+    if picked:
+        custom_model, custom_voice, stock_voice, mounted = picked
+        mots_stock = "mj.snd" if stock_voice == "kyfemale.snd" else stock_voice
+        sound = custom_voice if custom_voice and custom_voice.casefold() in mounted else mots_stock
+        return name, custom_model, sound, side
     profiles = load_profiles(mots=True) if profiles is None else profiles
     profile = profiles.get(PROFILE_ALIASES.get(ident, ident), {})
     skin, sound = resolve_mots_skin(ident, model, personality_index(personality) or 1,
@@ -427,10 +438,10 @@ def gob_names(path):
 def seat_character(ident, gob_files=frozenset()):
     """(name, model, sound, side) for a seat; a roster body applies when the mod GOB has it."""
     name, model, sound, side = ROOM_PLAYERS[ident]
-    body = ROSTER_MODELS.get(ident)
-    if body and body[0] in gob_files:
-        model, custom_voice, stock_voice = body
-        sound = custom_voice if custom_voice in gob_files else stock_voice
+    picked = _roster_body(ident, gob_files)
+    if picked:
+        model, custom_voice, stock_voice, mounted = picked
+        sound = custom_voice if custom_voice and custom_voice.casefold() in mounted else stock_voice
     return name, model, sound, side
 
 

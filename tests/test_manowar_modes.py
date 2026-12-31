@@ -267,6 +267,33 @@ class ManowarModes(unittest.TestCase):
         self.reject("redmandot.3do", 3, "--mandalorian-red", "red")
         self.assertEqual(J._manowar_skin(self.args(3), "red", "bounty", 0, "a", "b"), ("a", "b"))
 
+    def test_mandalorian_red_prefers_redmfit_and_accepts_redmandot_only_packs(self):
+        # Pack carrying both redmfit.3do and redmandot.3do prefers redmfit.3do in MW2 and MW3.
+        self.rules(2, bodies=BODIES + ("redmfit",))
+        self.rules(3, YS, bodies=BODIES + ("redmfit",))
+        for version, pers in ((2, "auto"), (3, "bounty")):
+            with self.subTest(both=version):
+                a = self.args(version)
+                self.assertEqual(J._manowar_skin(a, "red", pers, 0, "a", "b"), ("redmfit.3do", "kyfemale.snd"))
+                explicit = self.args(version, "--mandalorian-red", "jan")
+                self.assertEqual(J._manowar_skin(explicit, "jan", pers, 0, "a", "b"), ("redmfit.3do", "kyfemale.snd"))
+        # Pack carrying only redmfit.3do satisfies --mandalorian-red.
+        self.rules(2, bodies=("redmfit", "jodokast"))
+        self.rules(3, YS, bodies=("redmfit",))
+        for version, pers in ((2, "auto"), (3, "bounty")):
+            with self.subTest(fit_only=version):
+                explicit = self.args(version, "--mandalorian-red", "jan")
+                self.assertEqual(J._manowar_skin(explicit, "jan", pers, 0, "a", "b"), ("redmfit.3do", "kyfemale.snd"))
+        # Pack carrying only redmandot.3do continues to work cleanly.
+        self.rules(2, bodies=BODIES)
+        self.rules(3, YS, bodies=BODIES)
+        for version, pers in ((2, "auto"), (3, "bounty")):
+            with self.subTest(legacy=version):
+                a = self.args(version)
+                self.assertEqual(J._manowar_skin(a, "red", pers, 0, "a", "b"), ("redmandot.3do", "kyfemale.snd"))
+                explicit = self.args(version, "--mandalorian-red", "jan")
+                self.assertEqual(J._manowar_skin(explicit, "jan", pers, 0, "a", "b"), ("redmandot.3do", "kyfemale.snd"))
+
     def test_mw2_roster_and_team_colors(self):
         a = self.args(2)
         for seat, body in (("lily", "triton"), ("jan", "branlen"), ("t800", "draskon"),

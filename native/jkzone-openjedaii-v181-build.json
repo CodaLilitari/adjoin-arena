@@ -1,0 +1,109 @@
+{
+  "repository": "https://github.com/CodaLilitari/OpenJedaii",
+  "base_commit": "afab1e7ca0cd42d5511d9a0b12f1bb8c88c29f25",
+  "platform": "Linux x86-64 JKZone",
+  "candidate": "v181-openjedaii",
+  "game_assets_included": false,
+  "qa": "qa/arena-v181/verify.py",
+  "patch": "native/candidate/bot-openjedaii-v181.patch",
+  "patched_tree": "1535a9025c3140bbdb7c025ad3e7568e331b7c1a",
+  "build_script": "native/build_jkzone.py",
+  "source_origin": "Check out base_commit and apply the patch. patched_tree is the resulting git tree.",
+  "build": "Built with native/build_jkzone.py linked against Ubuntu 24.04 (noble) runtime libraries (GLIBC_2.38 max, GLIBCXX_3.4.32 max). Independent relink from the kit matches byte for byte.",
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "linker": "GNU ld (GNU Binutils for Ubuntu) 2.46",
+  "client_sha256": "b05332382276c251348572b1c9a1277909de3c8bab4cfd032fc486628409b250",
+  "kit_members": 354,
+  "controller_object": "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o",
+  "controller_object_sha256": "5c86d2812fa973060c4d535a7b6afacec6bedcdb49c003f68e57e458078fc713",
+  "baseline_receipt": "native/jkzone-openjedaii-v180-build.json",
+  "baseline_client_sha256": "dd5e26289154fe843d2993d4f78b45dfb35bdce99989bdf87f80527d1dd131f7",
+  "changed_controller_sources": [
+    "jkBot.c",
+    "jkBotBehavior.inc",
+    "jkBotCombat.inc",
+    "jkBotForce.inc",
+    "jkBotMots.inc",
+    "jkBotNavigate.inc",
+    "jkBotNavigation.inc",
+    "jkBotRouteHints.inc",
+    "jkBotRunJump.inc",
+    "jkBotTraps.inc"
+  ],
+  "controller_sources": {
+    "jkBot.c": "bf1e6756c139d34834a5896d7883e82ed694404d6469503d6d74807f60053bf7",
+    "jkBot.h": "49d0478d709b532ef10fd0bc6721d0474a3df45c674f45d244f0c5c907c00bf4",
+    "jkBotBehavior.h": "b6c5cd3d9c75a4397fa66fbb1a27896be451568a3b2d56aeaf71b876a3d76f2d",
+    "jkBotBehavior.inc": "85f43b1ef2dfc42caed78877d8f6c06bf6c56f4c39fd8b0d65d65f7b183b76a3",
+    "jkBotBrain.inc": "46fa1ba396f5f7952cf44faa2d697afbeb24cfe7102a84886b572ef042414ea9",
+    "jkBotBrainModel.h": "bcdde813d1c7c4dafce0ead106b269d30fe767cc3ea5cdd3ccc56772769281ec",
+    "jkBotC3Door.h": "7ea2203107941d713883da63c047e85b7dc32ebb273e48cb4eaa702f8c56ffd6",
+    "jkBotCombat.inc": "2b8f42a02f44e97cdcf49ebac07288a6482fb05f45c5bc46ec72c42839ccf13d",
+    "jkBotCompanion.inc": "786289a538c311daec06844771ee2b9bc43e776badc03185de13fa10d1516c79",
+    "jkBotFlight.inc": "300136cff00ab7278fa403b5568a77128cbb81ca34bce152e05f2f49929dc1ca",
+    "jkBotForce.inc": "1aeb4256f8da05956fc56d2d511a6a458cba38468228d23ad449e9aca2b6d9d1",
+    "jkBotHearing.inc": "8b4ff4d06d053d110e3b1ebf9cc119f92124699b28d7e7084218eb91cfb185ac",
+    "jkBotLoadout.h": "8851fbea5129a9d850b172d50526d04b570cc1cc26a6cd3d293e47110719bf46",
+    "jkBotManowar.inc": "016dfdae05b80494400d6e181618049c6f9379b0f44c2addf6373a19c1a11d99",
+    "jkBotMots.h": "d37971cd0079901a0851eaed7c3076626c7de86d3f035ebaff52cfadbeb9cd03",
+    "jkBotMots.inc": "e6dabd045a05b33867089df80364fae651c064e0d93fa4cf9f54cf5ce18b83c8",
+    "jkBotNavigate.inc": "0788eb0ba18ae2f5e71476d0b8130ee528a0af58feb01e924e5048cf4a6c5b50",
+    "jkBotNavigation.inc": "b9139d07727d7d559cf9738406b995f80ff3dfb2051caa1ce7397163cc27a8de",
+    "jkBotNinja.inc": "cdb66cfd8b771ee27616e08c1f540afc0373b68ed8e12b111269c607c40d38da",
+    "jkBotOrdnance.inc": "7ab5f94e95127970d8dc058e71bde4fe55d6a9d48cb11fbc3956e32a1f851365",
+    "jkBotPersona.c": "75fa40ab2139fb495f63dfdc6b4bfc5115c26ca81befffb7906bbd6ab8c60788",
+    "jkBotPersona.h": "e193097d937ed22400fe84d86a1e9e7f18884cc2be876fb1540627bee96e0bfb",
+    "jkBotPurgatory.inc": "53322214d11713132b31c0a3d1e987361e6e93e915c63366240e25cda6600e2e",
+    "jkBotRouteHints.inc": "9484e502d28ec728ad705d88508a4a3b2be349c0e49f19ea44e64002406ec0a3",
+    "jkBotRunJump.inc": "1186673701078a5eb65f374c8638fbbac6c341b6fd5a91ceb5b17dc93fee0b3d",
+    "jkBotSbx.h": "bd922af84a99c6af638f547e403cfd8710bb7a7ee3d07e252d57aebac5d66e66",
+    "jkBotSbx.inc": "8498e5d5ae5ecda04a598c6982338d4e06763cb67d6cc0ab76af7323ea8fbd29",
+    "jkBotSbxLoco.inc": "152f235a1254fbfc1c559cbc31e006443934c8c8d8d2700f34a9a0ff29c60d31",
+    "jkBotTactics.inc": "098db05445f7ad85489035b6850faac86cb89e6cb15fd7e038976bb039228a90",
+    "jkBotTraps.inc": "7ff10d458a57c6dc0fa3d9064031b928af155a2a439ea1bd17bdbc968f6b5aa5",
+    "jkBotWaterExit.inc": "a49b9f685e10cb71228d722638140b1a54d32fe04c1220d76d0e5ef075478941"
+  },
+  "notes": [
+    "Adds multiplayer hostile SITH_THING_ACTOR (RBots) combat targeting and CTF team filtering across 10 src/AI/jkBot* controller sources.",
+    "Fixes MotS jkGuiMultiplayer_BotCharacter -> jkPlayer_SetMpcInfo self-copy UB, includes OpenJedaii RBots/COG safety guards (SetThingModel, sithParticle, jkCog_SetWeaponMesh, jkPlayer_SetMpcInfo/SetPlayerName), and guards desktop stdPlatform_Mem{zero,set,cpy}32 against odd-tail 16-bit RMW over-reads.",
+    "The two shared libraries beside the client are unchanged from v179/v180."
+  ],
+  "files": {
+    "bin/bots-linux-x86_64/jk-bot-jkzone": {
+      "bytes": 10392288,
+      "sha256": "b05332382276c251348572b1c9a1277909de3c8bab4cfd032fc486628409b250"
+    },
+    "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
+      "bytes": 3687248,
+      "sha256": "9c4e8293bca05cb9abd802dc6030ee3f6a4c636450671c48a11d6ff107802a7b"
+    },
+    "bin/bots-linux-x86_64/libdatachannel.so": {
+      "bytes": 4332032,
+      "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
+    },
+    "docs/CANDIDATE_V181.md": {
+      "bytes": 5547,
+      "sha256": "377ef5c18c6b7e85a825da2eed296a89b0ad56641e51d6b5bff9242c710cc230"
+    },
+    "native/build_jkzone.py": {
+      "bytes": 9983,
+      "sha256": "ebba2b74aa9998681eac7db41957971fcff4dfc5d2247ac16bad134ca1cf23ed"
+    },
+    "native/candidate/bot-openjedaii-v181.patch": {
+      "bytes": 2275958,
+      "sha256": "7cf760c00ae26c6863c4cfc8605466de423bce6ac8b492dd233b2a2415f16e3b"
+    },
+    "native/jkzone-openjedaii-v180-build.json": {
+      "bytes": 6472,
+      "sha256": "8717c5ea2bf61a33637fb522961faf2751dee41c2a16988454b2c8087bfa1a96"
+    },
+    "native/jkzone-relink-linux-x86_64.tar.gz": {
+      "bytes": 7778120,
+      "sha256": "dfd0ae56292a0a300ad31e10134e42fa26c2b879be43d7b09952dfeefbc56471"
+    },
+    "qa/arena-v181/verify.py": {
+      "bytes": 4463,
+      "sha256": "a379c0f8b981f14ae6292cf59b09b65601ea5a65e5b745040f6b4e13a6f72921"
+    }
+  }
+}
