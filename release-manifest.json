@@ -22,7 +22,7 @@
     },
     "NOTICE.md": {
       "mode": 420,
-      "sha256": "cd939525a0d647ef0274548015640cc6ba70f263a75e73754b57dfd02e2c4b77"
+      "sha256": "3f7915dda71612f1926b92a2ff583587821d68d947a788219ee390426d8a36e2"
     },
     "PR4.md": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "f36244f3819aaaaa2ffbc5c703ffcfd1dbd4adbf3edf8b13c7cf8ccfb11cac70"
+      "sha256": "90e7df209646ed6181aad234cc6e9a59fb729234d00fc1331e3ab16393be3aa2"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "dd5e26289154fe843d2993d4f78b45dfb35bdce99989bdf87f80527d1dd131f7"
+      "sha256": "b05332382276c251348572b1c9a1277909de3c8bab4cfd032fc486628409b250"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -90,7 +90,7 @@
     },
     "bots/README.md": {
       "mode": 420,
-      "sha256": "d029c31166b6899a9755b4bcee988a0017e59456cc271013f844498732c1462d"
+      "sha256": "134181c0ae024fcd215d81e5021dd5980bd6dece650bf8eea323812d081bd8e9"
     },
     "bots/SOURCES.json": {
       "mode": 420,
@@ -130,7 +130,7 @@
     },
     "bots/jkzone.py": {
       "mode": 493,
-      "sha256": "09b360efad9c572073985287462c3aa01f93618b560ffa60412da4178f70e29b"
+      "sha256": "2f5bf34b3b613f404b2be6f12c33f8e52a92ec3d5592ccd6a277490e747c92d7"
     },
     "bots/lilivane_policy.py": {
       "mode": 420,
@@ -366,7 +366,7 @@
     },
     "docs/ARCHITECTURE.md": {
       "mode": 420,
-      "sha256": "8f9ad39f91adf8052a34ff6514484e2f7960650a7c10f4bcaa568dce26c5e6b9"
+      "sha256": "7dbdac3ace676e8780be5c94f818546214a1aff14d7164d86f0cdeecae01aaad"
     },
     "docs/BOTS_BEHAVIOR.md": {
       "mode": 420,
@@ -488,6 +488,10 @@
       "mode": 420,
       "sha256": "5728290bb34845ae78bd54dfc8140ac6f6aec9e024749a472eb4a06ff09b7fbb"
     },
+    "docs/CANDIDATE_V181.md": {
+      "mode": 420,
+      "sha256": "377ef5c18c6b7e85a825da2eed296a89b0ad56641e51d6b5bff9242c710cc230"
+    },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
       "sha256": "a424f328e2c9587842ff207024ac891f477519afa5eb3eeb73419ec5d8bd6abc"
@@ -558,7 +562,7 @@
     },
     "docs/README.md": {
       "mode": 420,
-      "sha256": "2409728b1ef26aaa3c3f55f065ad03a6025fbab10f907645c0455d55527e3e5f"
+      "sha256": "83992df9ff98f4e860cf80ba851495a93d3dce1447d2078ee6baf17f5ff30dac"
     },
     "docs/RED_DECISION_EXPERIMENT.md": {
       "mode": 420,
@@ -1042,7 +1046,7 @@
     },
     "native/README.md": {
       "mode": 420,
-      "sha256": "ab75759f6bf57d24e6fb7b99c5592e99d71a5b4dfe44ab97a2d10bd45ec408dd"
+      "sha256": "8c39fb07b6bed87226ca07f3e000fc219e9a01c1b91d788a22d329e10c7d68e5"
     },
     "native/arena_pace.c": {
       "mode": 420,
@@ -1082,7 +1086,7 @@
     },
     "native/build_jkzone.py": {
       "mode": 420,
-      "sha256": "2c0c7ba38d3e92e318c6215665cdbd869cb60e114febc5ebe3f4b9ac136504dc"
+      "sha256": "ebba2b74aa9998681eac7db41957971fcff4dfc5d2247ac16bad134ca1cf23ed"
     },
     "native/build_planner_go.py": {
       "mode": 420,
@@ -1155,6 +1159,10 @@
     "native/candidate/bot-openjedaii-v180.patch": {
       "mode": 420,
       "sha256": "158cbc0461ad86df0ed8042d43cd7c0a4f0cc40f58def1e3c3397fcca444784c"
+    },
+    "native/candidate/bot-openjedaii-v181.patch": {
+      "mode": 420,
+      "sha256": "7cf760c00ae26c6863c4cfc8605466de423bce6ac8b492dd233b2a2415f16e3b"
     },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
@@ -1424,9 +1432,13 @@
       "mode": 420,
       "sha256": "8717c5ea2bf61a33637fb522961faf2751dee41c2a16988454b2c8087bfa1a96"
     },
+    "native/jkzone-openjedaii-v181-build.json": {
+      "mode": 420,
+      "sha256": "b8c3db8d8b7d7df27d6184c7221a6653671c9da2f567dcc16990ed3f201e352b"
+    },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "e49ddc3fc31f6d5b1282de179c993c88bfcec5e3f0b23780a5141b3286597676"
+      "sha256": "dfd0ae56292a0a300ad31e10134e42fa26c2b879be43d7b09952dfeefbc56471"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -2446,7 +2458,11 @@
     },
     "qa/arena-v180/verify.py": {
       "mode": 420,
-      "sha256": "857caf91ce1f932106ed10818e8412002e1d0ab08296dfad82f26d2008503469"
+      "sha256": "ce47f1feb57139f1b64d4ba5c71cc3d542fa8d4e3adbd18b01d7f087fc1ac24f"
+    },
+    "qa/arena-v181/verify.py": {
+      "mode": 420,
+      "sha256": "a379c0f8b981f14ae6292cf59b09b65601ea5a65e5b745040f6b4e13a6f72921"
     },
     "qa/bespin-rim-guard-pair-paced-2x.json": {
       "mode": 420,
@@ -3706,7 +3722,7 @@
     },
     "qa/superseded.json": {
       "mode": 420,
-      "sha256": "db980dc0cf46ab4c109a47ef628a60e2909c21e44a21019e33b21da8a320609b"
+      "sha256": "f94d7aa88011dc82c74d375d9d2795aec81f66df2945642e36701e6f0564c79c"
     },
     "qa/update-admin-layout.json": {
       "mode": 420,
@@ -4346,7 +4362,7 @@
     },
     "tests/test_manowar_modes.py": {
       "mode": 420,
-      "sha256": "f70319a00df1e12b9fe34ca996258cb9d4724d701afae3a85d2e90c6fd033bbe"
+      "sha256": "044dd9dbce313203e9d113f3706a01fa4300d4b667fff7a2d3850d5cefa48f07"
     },
     "tests/test_map_coverage.py": {
       "mode": 420,
@@ -4486,11 +4502,11 @@
     },
     "tests/test_web_bot_mots.py": {
       "mode": 420,
-      "sha256": "09ccdbe1b80c0b8178beedb8d13e0a40f7d249d8645d8ab7ae0b6b1723e8ecc6"
+      "sha256": "987020f4915859867d61d230d238d04844860fcbda8464bf9b033c33804dcb07"
     },
     "tests/test_web_bot_roster.py": {
       "mode": 420,
-      "sha256": "977035d803fbb1384f9898ad7407a874c40fb3983d9960923484141cbda02908"
+      "sha256": "d811c46ab77b6ac5b1e73aedbfa85151784578f3469c741e4f81a0fb9e475de0"
     },
     "tests/test_web_bot_sbx_mods.py": {
       "mode": 420,
@@ -4958,7 +4974,7 @@
     },
     "web_bots/serve.py": {
       "mode": 420,
-      "sha256": "a7933e1b1c737bf3c8c2f95ea4aa6a58d4e14d054662ea379f8f775185087b77"
+      "sha256": "50838d301902b211cbba8331bd2a96e62525503c06c72c4d5f87fc405dc8c45c"
     },
     "web_bots/shallow-wading.patch": {
       "mode": 420,

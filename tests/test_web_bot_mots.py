@@ -913,6 +913,11 @@ class CompanionSkinPackAndPersonasMots(unittest.IsolatedAsyncioTestCase):
                          ("t800hy4.3do", "ky.snd"))
         self.assertEqual(serve.seat_mots_character("red", "auto", profiles, gob_files=pack_files)[1:3],
                          ("redmando.3do", "mj.snd"))
+        fit_files = pack_files | frozenset({"redmfit.3do", "redmandot.3do"})
+        self.assertEqual(serve.seat_mots_character("red", "auto", profiles, gob_files=fit_files)[1:3],
+                         ("redmfit.3do", "mj.snd"))
+        self.assertEqual(serve.seat_mots_character("red", "auto", profiles, gob_files=frozenset({"REDMFIT.3do"}))[1:3],
+                         ("redmfit.3do", "mj.snd"))
         self.assertEqual(serve.seat_mots_character("crownbraid", "auto", profiles, gob_files=pack_files)[1:3],
                          ("redmandoh.3do", "mj.snd"))
         # Stock MotS seats keep their stock models.dat bodies even when a companion GOO is mounted.
