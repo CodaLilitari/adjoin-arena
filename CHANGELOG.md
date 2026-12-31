@@ -1,5 +1,9 @@
 # Changes
 
+## 0.8.2 — 2026-12-31
+
+- Update the Linux JKZone bot to [v182](docs/CANDIDATE_V182.md): add bounded 16-slot `SITHCOLLISION_MAX_STACK` recursion/bounds/fail-closed guards in `sithCollision.c`, pre-filter `jkBot_ObserveProjectile` by scalar aim projection and threat-envelope miss distance before calling `sithCollision_HasLOS`, and guard `jkBot_ObserveProjectile` / `jkBot_ObserveWeapon` on collision-stack headroom and valid sectors.
+
 ## 0.8.1 — 2026-12-31
 
 - Update the Linux JKZone bot to [v181](docs/CANDIDATE_V181.md): prefer `redmfit.3do` for `Bot_Red` (falling back to `redmando.3do` / `redmandot.3do`) across `web_bots/serve.py` and `bots/jkzone.py`, add multiplayer hostile `SITH_THING_ACTOR` (RBots) combat targeting with CTF team safety and preserved PvP priority, fix the MotS `jkPlayer_SetMpcInfo` self-copy UB, and include the OpenJedaii `SetThingModel` / `sithParticle` / `jkCog_SetWeaponMesh` crash guards.
