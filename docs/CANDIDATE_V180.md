@@ -19,27 +19,40 @@ A host that names no map now opens Freezer (`mdm02_freezer.jkl`) for Mysteries o
 
 ## One patch and one command
 
-The client used to need a base commit and twelve patches in order. It is now one patch, [`bot-openjedaii-v180.patch`](../native/candidate/bot-openjedaii-v180.patch), and [`build_jkzone.py`](../native/build_jkzone.py) applies it, builds the client, packs the relink kit and links the client from that kit. @@REPRO@@ [Build guide](../native/README.md#native-headless-jkzone-build-openjedaii)
+The client used to need a base commit and twelve patches in order. It is now one patch, [`bot-openjedaii-v180.patch`](../native/candidate/bot-openjedaii-v180.patch), and [`build_jkzone.py`](../native/build_jkzone.py) applies it, builds the client, packs the relink kit and links the client from that kit. Two builds from separate checkouts gave the same client and the same kit, byte for byte. [Build guide](../native/README.md#native-headless-jkzone-build-openjedaii)
 
 The patch holds the controller in `src/AI` and the private training scripts. It also changes 25 other engine sources, the build files and one test script. Everything it adds to those engine sources is a call into the bot code or a headless path.
 
 ## Results
 
-@@RESULTS@@
+v180 plays as well as v179. Its first four-bot rooms looked slightly weaker with guns, so both versions then played 106 rooms against each other with builds that also log every shot and every hit, half of them with Classic hit detection and half with Hit what you see.
+
+| Both clients in one room | v180's kills | v180's damage |
+|---|---|---|
+| 40 rooms: guns, Classic | −2% ± 4% | 0% ± 3% |
+| 40 rooms: guns, Hit what you see | −2% ± 4% | 0% ± 4% |
+| 16 rooms: sabers, both kinds of hit detection | −1% ± 3% | +6% ± 3% |
+| 10 rooms: CTF without Force, both kinds | −5% ± 5% | −4% ± 4% |
+| 6 rooms: Mysteries of the Sith, packaged clients | +16% ± 19% | – |
+
+The figures compare v180's share with v179's. ± is one standard error.
+
+In the mixed CTF rooms v180 brought home 7 flags and v179 9. Alone on c2 one bot brought home 29 flags in 20 minutes with v179 and 25 with v180. On Purgatory with ManoWar 2 rules, three rooms each gave 117 kills with v179 and 101 with v180. Both clients kept 60 frames a second. [All tables and the check](../qa/arena-v180/README.md)
 
 ## Limits
 
 - No person and no public lobby took part. How the bots feel to play against is untested.
-- The Purgatory rooms of v179 are from 22 December. The other rooms were played side by side.
+- The rooms with the packaged clients used Classic hit detection. Hit what you see was tested with the counting builds.
+- Eight bots were the most in one room.
 - The GNS and JKWeb clients stay at v171.
 
 ## Open points
 
-The rooms also showed three places where bots of both versions lose time. All three are older than this build.
+The rooms also showed three places where bots lose time. They come from the controller, which is the same in both versions.
 
 - **Canyon Oasis.** Behind one of the start rooms is a crawl tunnel that leads up through a hole in its ceiling. A bot that wanders in can stay there for up to three minutes.
 - **c3.** A bot alone on the map stood still for about 30% of the time, mostly on lifts, and never brought a flag home.
-- **c2.** @@C2@@
+- **c2.** In one room the host's bot failed 27 times to step off a lift, and two others stayed near the flags. That room had five kills in seven minutes.
 
 ## Offline verification
 

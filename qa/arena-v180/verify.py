@@ -15,6 +15,7 @@ BASELINE = "native/jkzone-mots-fixes-v179-build.json"
 KIT = "native/jkzone-relink-linux-x86_64.tar.gz"
 ENGINE = "bin/bots-linux-x86_64/jk-bot-jkzone"
 ROOMS = "qa/arena-v180/rooms.json"
+COUNTED = "qa/arena-v180/counted.json"
 OLD, NEW = "v179", "v180"
 NO_MEDIA = {".gob", ".goo", ".jkl", ".3do", ".key", ".mat", ".wav", ".cog", ".iso", ".sft", ".bm", ".cmp", ".pup", ".snd"}
 
@@ -154,6 +155,39 @@ def check_rooms(new, old):
               f"{late / frames:.3%} of frames over 33 ms")
 
 
+def check_counted(new, old):
+    """Rooms of the counting builds, which also log each shot and each hit. Both clients play in every room."""
+    data = read(COUNTED)
+    require({k: c["packaged"] for k, c in data["clients"].items()}
+            == {OLD: old["client_sha256"], NEW: new["client_sha256"]}, "clients behind the counting builds")
+    require(len({r["room"] for r in data["rooms"]}) == len(data["rooms"]), "names of the counted rooms")
+    logs = [s["log_sha256"] for r in data["rooms"] for s in r["seats"]]
+    require(len(logs) == len(set(logs)), "one log for each counted seat")
+    groups = defaultdict(list)
+    for r in data["rooms"]:
+        require(sorted(s["build"] for s in r["seats"]) == [OLD] * 4 + [NEW] * 4, r["room"])
+        groups[r["kind"], r["hit_rule"]].append(r)
+        groups[r["kind"], "both hit rules"].append(r)
+    print(f"\n{len(data['rooms'])} counted rooms, {len(logs)} seats")
+    order = {"classic": 0, "hit what you see": 1, "both hit rules": 2}
+    for kind, rule in sorted(groups, key=lambda k: (k[0] != "guns", k[0], order[k[1]])):
+        rooms = groups[kind, rule]
+        print(f"\n{kind}, {rule}: {len(rooms)} rooms")
+        for build in (OLD, NEW):
+            seats = [s for r in rooms for s in r["seats"] if s["build"] == build]
+            minutes = sum(s["seconds"] for s in seats) / 60
+            rate = {k: sum(s[k] for s in seats) / minutes for k in ("kills", "deaths", "shots", "hits", "damage")}
+            line = f"  {build}: {rate['kills']:.2f} kills, {rate['deaths']:.2f} deaths, "
+            line += f"{rate['shots']:.1f} shots, " if kind != "sabers" else ""
+            line += f"{rate['hits']:.1f} hits and {rate['damage']:.0f} damage a minute each"
+            if kind == "ctf":
+                line += f", {sum(r['captures'][build] for r in rooms)} captures"
+            print(line)
+        kills, damage = effect(rooms, "kills"), effect(rooms, "damage")
+        print(f"  With the seat accounted for, {NEW} gets {kills[0]:+.0%} (±{kills[1]:.0%}) of the kills "
+              f"and {damage[0]:+.0%} (±{damage[1]:.0%}) of the damage.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, help="also check the patch against a clean OpenJedaii checkout")
@@ -163,6 +197,7 @@ def main():
     if opts.engine is not None:
         check_engine(opts.engine.resolve(), new)
     check_rooms(new, old)
+    check_counted(new, old)
     print("\nv180 package consistent. No game launched.")
 
 
