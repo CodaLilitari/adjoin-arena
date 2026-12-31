@@ -83,7 +83,7 @@ Each of these describes the build or experiment named in it.
 
 ## Candidate records
 
-A candidate is one numbered build of the bot controller. On `main` the packaged GNS and JKWeb engines are Candidate v171 and the JK Zone client is Candidate v181.
+A candidate is one numbered build of the bot controller. On `main` the packaged GNS and JKWeb engines are Candidate v171 and the JK Zone client is Candidate v182.
 
 | Candidates | Record |
 |---|---|
@@ -101,6 +101,7 @@ A candidate is one numbered build of the bot controller. On `main` the packaged 
 | v152 | [`CANDIDATE_V152.md`](CANDIDATE_V152.md) |
 | v153 to v168 | [`CANDIDATES_V153_V168.md`](CANDIDATES_V153_V168.md), compiled afterwards from the repository's history |
 | v181 | [Multiplayer hostile actor (RBots) combat targeting, MotS UB/RBots crash guards, and `redmfit.3do` skin preference](CANDIDATE_V181.md) |
+| v182 | [Bounded collision stack recursion guards and aim-filtered projectile/weapon LOS observers](CANDIDATE_V182.md) |
 | v180 | [The bots on current OpenJedaii, with one patch and a build script](CANDIDATE_V180.md) |
 | v179 | [Jet travel for ManoWar 2, opponents after a respawn and CTF defence](CANDIDATE_V179.md) |
 | v178 | [ManoWar 2 and 3 flight controls, teams, objectives and launcher checks](CANDIDATE_V178.md) |

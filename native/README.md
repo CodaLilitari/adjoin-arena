@@ -628,7 +628,7 @@ relinks use local libraries and may differ from the packaged executable.
 
 #### Native headless JKZone build (OpenJedaii)
 
-[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v181 build receipt](jkzone-openjedaii-v181-build.json) identifies the current client, its relink kit, its base and its patch. [Candidate v181](../docs/CANDIDATE_V181.md) describes multiplayer actor (RBots) combat targeting and safety fixes, [v180](../docs/CANDIDATE_V180.md) the move to current OpenJedaii, [v179](../docs/CANDIDATE_V179.md) the controller and [v178](../docs/CANDIDATE_V178.md) the supported rules.
+[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v182 build receipt](jkzone-openjedaii-v182-build.json) identifies the current client, its relink kit, its base and its patch. [Candidate v182](../docs/CANDIDATE_V182.md) adds bounded collision stack recursion guards and aim-cone pre-filtered observer raycasts, [v181](../docs/CANDIDATE_V181.md) describes multiplayer actor (RBots) combat targeting and safety fixes, [v180](../docs/CANDIDATE_V180.md) the move to current OpenJedaii, [v179](../docs/CANDIDATE_V179.md) the controller and [v178](../docs/CANDIDATE_V178.md) the supported rules.
 
 Build it on Ubuntu 24.04 with the packages from OpenJedaii's [Linux build guide](https://github.com/CodaLilitari/OpenJedaii/blob/main/docs/DESKTOP_SOURCE_RELEASE.md#linux-x86-64), `ninja-build`, and a Python environment that has cogapp and Pillow. Use directories outside this repository.
 
@@ -637,7 +637,7 @@ Build it on Ubuntu 24.04 with the packages from OpenJedaii's [Linux build guide]
     git -C "$OPENJEDAII" submodule update --init --recursive
     python3 -B native/build_jkzone.py --engine "$OPENJEDAII" --work "$WORK" --output "$OUTPUT"
 
-The [script](build_jkzone.py) applies the [bot patch](candidate/bot-openjedaii-v181.patch), builds the client, packs its objects with libsmacker's sources and links the client from that kit. `$OUTPUT` then holds the client, the kit and a build record with their hashes. The two libraries beside the client stay the packaged ones, because OpenJedaii pins the same library sources as before.
+The [script](build_jkzone.py) applies the [bot patch](candidate/bot-openjedaii-v182.patch), builds the client, packs its objects with libsmacker's sources and links the client from that kit. `$OUTPUT` then holds the client, the kit and a build record with their hashes. The two libraries beside the client stay the packaged ones, because OpenJedaii pins the same library sources as before.
 
 To move the bots to a newer OpenJedaii:
 
@@ -647,8 +647,8 @@ To move the bots to a newer OpenJedaii:
 
 From the Arena root, check the packaged files. With a checkout of the base, the second command also checks that the patch fits it.
 
-    python3 -B qa/arena-v181/verify.py
-    python3 -B qa/arena-v181/verify.py --engine "$OPENJEDAII"
+    python3 -B qa/arena-v182/verify.py
+    python3 -B qa/arena-v182/verify.py --engine "$OPENJEDAII"
 
 To relink the supplied objects on Linux x86-64 with the Ubuntu 24.04 target libraries, set `NOBLE_LIBDIR` to their directory and use an external build directory.
 

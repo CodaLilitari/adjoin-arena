@@ -14,7 +14,7 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-**Development build.** The Linux JKZone client is [Candidate v181](docs/CANDIDATE_V181.md), built on [OpenJedaii](https://github.com/CodaLilitari/OpenJedaii) (`afab1e7c`). Building on [v180](docs/CANDIDATE_V180.md), v181 adds multiplayer hostile `SITH_THING_ACTOR` (RBots) combat targeting and team awareness, fixes MotS `jkPlayer_SetMpcInfo` self-copy UB, includes the OpenJedaii RBots/COG crash guards, and prefers `redmfit.3do` for `Bot_Red` with backward-compatible fallback. [Offline checks](qa/arena-v181/verify.py) cover the v181 client, relink kit, and patch. Published downloads and the GNS and JKWeb engine binaries are unchanged.
+**Development build.** The Linux JKZone client is [Candidate v182](docs/CANDIDATE_V182.md), built on [OpenJedaii](https://github.com/CodaLilitari/OpenJedaii) (`afab1e7c`). Building on [v181](docs/CANDIDATE_V181.md), v182 adds bounded 16-slot collision stack recursion guards in `sithCollision.c`, pre-filters `jkBot_ObserveProjectile` by aim cone before `sithCollision_HasLOS`, and guards `jkBot_ObserveProjectile` / `jkBot_ObserveWeapon` on collision-stack headroom and valid sectors. [Offline checks](qa/arena-v182/verify.py) cover the v182 client, relink kit, and patch. Published downloads and the GNS and JKWeb engine binaries are unchanged.
 
 **Bot difficulty.** In the development build, the native and JKWeb launchers default to **Elite**, the highest combat setting. Only Scout Trooper (`scout_trooper`) uses **Standard** to keep his sniping in check. [Difficulty and Force settings](bots/README.md#bot-difficulty)
 
