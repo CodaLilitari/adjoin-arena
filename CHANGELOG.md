@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ask for `--public-room` however the JediKnight.Zone address is written. A trailing slash, capitals or an explicit port used to skip the native launcher's question. The launcher also no longer needs `os.sysconf` or process groups, so it can drive a Windows build of the bot engine. No Windows engine ships here yet. Both Windows fixes come from the community JKZone Bot Launcher.
+
 - Update the Linux JKZone bot to [v179](docs/CANDIDATE_V179.md). With the ManoWar 2 rules on Jedi Knight, bots now cross large maps by jetpack to reach each other. They plan around walls, open doors and hatches on the way, and land before the fuel runs out. On Purgatory four bots now score about six kills a minute instead of one every two minutes.
 
 - Native JKZone bots keep hunting opponents who have [respawned](docs/CANDIDATE_V179.md#opponents-after-a-respawn), and never spring a trap on a teammate who has. In CTF they [leave their own flag](docs/CANDIDATE_V179.md#ctf) unless an opponent is closer to it than to the other base.

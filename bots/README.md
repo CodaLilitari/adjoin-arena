@@ -458,7 +458,8 @@ Key options:
 - Host room controls: `--room-name`, `--max-players`, `--episode`, `--map`,
   `--playlist`, `--cycle-maps`, `--score-limit`, `--time-limit`,
   `--hit-rules {classic,hit-what-you-see}`, `--hit-reach`, `--tick-rate`,
-  `--password`, and `--public-room`.
+  `--password`, and `--public-room`. Hosting on JediKnight.Zone needs
+  `--public-room` however its address is written.
 - Lifecycle and diagnostics: `--seconds` (`0` runs until `SIGINT`/`SIGTERM`),
   `--join-timeout`, `--stagger`, `--stats-interval` (periodic `/proc` RSS and
   CPU sampling), and `--keep-staged`.

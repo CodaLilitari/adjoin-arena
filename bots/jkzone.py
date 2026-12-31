@@ -168,6 +168,13 @@ def validate_relay_url(url: str) -> str:
     return str(url).strip()
 
 
+def is_public_lobby(url: str) -> bool:
+    """Any spelling of the public lobby's address: capitals, a port, a trailing slash or dot."""
+    host = (urlsplit(url).hostname or "").rstrip(".")
+    zone = urlsplit(ZONE_RELAY).hostname
+    return host == zone or host.endswith("." + zone)
+
+
 def parse_int_flags(value: str | int) -> int:
     if isinstance(value, int):
         flags = value
@@ -688,7 +695,8 @@ class ProcessStatsSampler:
     """Lightweight /proc-based RSS (MiB) and CPU% sampler for supervised bot processes."""
 
     def __init__(self) -> None:
-        self._clk_tck = float(os.sysconf("SC_CLK_TCK"))
+        # Windows has neither sysconf nor /proc, so its samples stay empty.
+        self._clk_tck = float(os.sysconf("SC_CLK_TCK")) if hasattr(os, "sysconf") else 100.0
         self._prev: dict[int, tuple[float, float]] = {}  # pid -> (wall_mono, cpu_sec)
         self.samples: list[dict[str, Any]] = []
 
@@ -1799,7 +1807,7 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         parsed_flags = parse_int_flags(args.multi_flags) if args.multi_flags is not None else None
 
         if args.command == "host":
-            if args.relay == ZONE_RELAY and not args.public_room:
+            if is_public_lobby(args.relay) and not args.public_room:
                 raise ValueError("Hosting on wss://jediknight.zone/relay requires --public-room confirmation.")
             if not 2 <= args.max_players <= 32:
                 raise ValueError("--max-players must be 2..32.")

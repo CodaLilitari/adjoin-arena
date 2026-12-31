@@ -45,9 +45,14 @@ def check_build():
     latest = json.loads((root / "native/jkzone-mots-fixes-v179-build.json").read_text())
     assert latest["baseline_receipt"] == "native/jkzone-mots-fixes-v178-build.json"
     replaced = {client, "native/jkzone-relink-linux-x86_64.tar.gz", "bots/jkzone.py", obj["qa"]}
+    later = json.loads((root / "qa/superseded.json").read_text())["files"]
+    packaged = json.loads((root / "release-manifest.json").read_text())["files"]
     for name, item in obj["files"].items():
         p = root / name
         assert root in p.resolve().parents, name
+        if name in later:
+            assert sha(p) == packaged[name]["sha256"], name
+            continue
         if name in replaced:
             item = latest["files"].get(name, active["files"][name])
         assert p.stat().st_size == item["bytes"] and sha(p) == item["sha256"], name

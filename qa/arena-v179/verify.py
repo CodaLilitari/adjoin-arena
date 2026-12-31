@@ -18,6 +18,7 @@ KIT = "native/jkzone-relink-linux-x86_64.tar.gz"
 ENGINE = "bin/bots-linux-x86_64/jk-bot-jkzone"
 OBJECT = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
 ROOMS = "qa/arena-v179/rooms.json"
+SUPERSEDED = "qa/superseded.json"
 NO_MEDIA = {".gob", ".goo", ".jkl", ".3do", ".key", ".mat", ".wav", ".cog", ".iso", ".sft", ".bm", ".cmp", ".pup", ".snd"}
 
 
@@ -45,12 +46,13 @@ def check_package(new, old):
             and new["baseline_controller_object_sha256"] == old["controller_object_sha256"], "baseline build")
     require(new["patches"] == old["patches"] + [PATCH], "patch order")
     packaged = json.loads((ROOT / "release-manifest.json").read_text(encoding="utf8"))["files"]
+    later = json.loads((ROOT / SUPERSEDED).read_text(encoding="utf8"))["files"]
     for name, item in new["files"].items():
         path = ROOT / name
         require(local_name(name) and path.is_file() and not path.is_symlink()
                 and path.resolve().is_relative_to(ROOT), name)
-        require(path.stat().st_size == item["bytes"] and digest(path) == item["sha256"], name)
-        require(packaged[name]["sha256"] == item["sha256"], "manifest entry for " + name)
+        require(packaged[name]["sha256"] == digest(path), "manifest entry for " + name)
+        require(name in later or (path.stat().st_size == item["bytes"] and digest(path) == item["sha256"]), name)
     require(set(new["patches"]) | {ENGINE, KIT, new["qa"], ROOMS} <= new["files"].keys(), "file list")
     for name in old["patches"]:
         require(new["files"][name] == old["files"][name], "unchanged " + name)

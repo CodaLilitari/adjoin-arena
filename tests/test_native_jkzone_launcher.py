@@ -11,13 +11,16 @@ import os
 from pathlib import Path
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 import aiohttp
 
 from bots import jkzone as J
+from bots import run as bot_run
 from bots.navigation_memory import LiveNavigationMemory
 from tests.jkzone_mock_lobby import (
     DEFAULT_DEMO_DIR,
@@ -178,6 +181,53 @@ class NativeJKZoneLauncherConfigTests(unittest.TestCase):
             ):
                 with self.subTest(bad=bad), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     parse(*bad)
+
+    def test_every_spelling_of_the_public_lobby_needs_consent(self):
+        public = (
+            "wss://jediknight.zone/relay", "wss://jediknight.zone/relay/", "wss://JediKnight.Zone/relay",
+            "wss://jediknight.zone:443/relay", "wss://jediknight.zone./relay", "wss://jediknight.zone/relay?net=2",
+            "wss://www.jediknight.zone/relay", " wss://jediknight.zone/relay ",
+        )
+        private = (LOCAL_RELAY, "wss://relay.example.org/relay", "wss://notjediknight.zone/relay")
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / "resource").mkdir()
+            (data / "episode").mkdir()
+            engine = data / "engine"
+            engine.touch(mode=0o755)
+            def parse(relay, *extra):
+                parser = J.build_parser()
+                argv = ["host", "--engine", str(engine), "--data", str(data), "--relay", relay, *extra]
+                return J.validate_args(parser.parse_args(argv), parser)
+            for relay in public:
+                errors = io.StringIO()
+                with self.subTest(relay=relay):
+                    with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
+                        parse(relay)
+                    self.assertIn("--public-room", errors.getvalue())
+                    self.assertTrue(parse(relay, "--public-room").public_room)
+            for relay in private:
+                with self.subTest(relay=relay):
+                    self.assertFalse(parse(relay).public_room)
+
+    def test_process_control_without_posix_calls(self):
+        """A Windows engine can use this launcher: no sysconf, /proc or process groups there."""
+        with patch.object(J.os, "sysconf", create=True):
+            del J.os.sysconf
+            sampler = J.ProcessStatsSampler()
+        with patch.object(sampler, "_read_proc", return_value=None):
+            self.assertEqual(sampler.sample({"boba": 1}, elapsed=1.0)["process_count"], 0)
+        with patch.object(bot_run.os, "name", "nt"), patch.object(bot_run.os, "killpg", side_effect=AssertionError):
+            process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+            bot_run.stop_group(process, grace=1)
+            self.assertIsNotNone(process.returncode)
+            bot_run.stop_group(process, grace=1)
+            stuck = Mock(pid=7)
+            stuck.poll.return_value = None
+            stuck.wait.side_effect = subprocess.TimeoutExpired("bot", 2)
+            with self.assertRaisesRegex(RuntimeError, "did not exit"):
+                bot_run.stop_group(stuck, grace=0)
+            stuck.terminate.assert_called_once_with()
 
     def test_spectator_upload_rate_only_reaches_the_host(self):
         key = "OPENJKDF2_JKZONE_FEED_KIBPS"

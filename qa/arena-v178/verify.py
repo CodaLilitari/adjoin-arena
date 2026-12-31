@@ -15,6 +15,7 @@ ENGINE = "bin/bots-linux-x86_64/jk-bot-jkzone"
 LAUNCHER = "bots/jkzone.py"
 ACTIVE = "native/jkzone-mots-fixes-v178-build.json"
 CURRENT = "native/jkzone-mots-fixes-v179-build.json"
+SUPERSEDED = "qa/superseded.json"
 KIT = "native/jkzone-relink-linux-x86_64.tar.gz"
 OBJECT = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
 EVIDENCE = "qa/arena-v178/native-proof"
@@ -119,6 +120,8 @@ def main():
     require(current["baseline_receipt"] == ACTIVE and current["baseline_client_sha256"] == new["client_sha256"]
             and current["baseline_controller_object_sha256"] == new["controller_object_sha256"], "v179 baseline")
     replaced = {ENGINE, KIT, new["qa"], "qa/arena-v177/verify.py", "NOTICE.md", "bots/README.md", "native/README.md"}
+    # manifest() has already compared these later edits with the release manifest.
+    later = read(SUPERSEDED)["files"]
     previous = read(new["baseline_receipt"])
     require(previous["repository"]==new["repository"] and previous["base_commit"]==new["base_commit"],"origin")
     require(hashes[GAMEPLAY] == GAMEPLAY_SHA, "original v178 receipt")
@@ -165,12 +168,14 @@ def main():
     require(new["controller_sources"].keys() == previous["controller_sources"].keys() | {"jkBotPurgatory.inc"}, "source inventory")
     require(new["client_sha256"] == new["independent_relink_sha256"] == EXPECTED, "client hash")
     for name, data in new["files"].items():
+        if name in later:
+            continue
         data = current["files"][name] if name in replaced else data
         require(hashes[name]==data["sha256"] and (ROOT/name).stat().st_size==data["bytes"],name)
     for name in previous["patches"]+[ENGINE.rsplit("/",1)[0]+"/"+x for x in ["libdatachannel.so","libGameNetworkingSockets.so"]]:
         require(hashes[name]==previous["files"][name]["sha256"], name)
     require(new["baseline_client_sha256"]==previous["files"][ENGINE]["sha256"],"v177 client")
-    require(hashes[LAUNCHER]==new["launcher_sha256"],"launcher")
+    require(LAUNCHER in later or hashes[LAUNCHER]==new["launcher_sha256"],"launcher")
     since_v177 = {name for name, h in new["controller_sources"].items()
                   if previous["controller_sources"].get(name) != h}
     require(since_v177 == set(new["changed_sources"]), "source set")
