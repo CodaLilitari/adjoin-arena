@@ -624,13 +624,44 @@ in a separate directory and run its `python3 relink.py`. Use
 `--supplied-objects` to retain the precompiled libsmacker. These independent
 relinks use local libraries and may differ from the packaged executable.
 
-#### Native headless JKZone build (`OpenJKDF2-MotS-Fixes`)
+<a id="native-headless-jkzone-build-openjkdf2-mots-fixes"></a>
 
-[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v179 build receipt](jkzone-mots-fixes-v179-build.json) identifies the current client, relink kit and controller. [Candidate v179](../docs/CANDIDATE_V179.md) describes the changes and tests. [Candidate v178](../docs/CANDIDATE_V178.md) describes the supported rules.
+#### Native headless JKZone build (OpenJedaii)
 
-Start from OpenJKDF2-MotS-Fixes at `12d43b064e28f1ffd49d8fc50b63420145726b56`. Apply every entry in the receipt’s `patches` array in order. The v177-to-v178 delta replaces three controller sources. The [spectator patch](candidate/jkzone-v178-spectator.patch) updates the feed, its tests and the zlib links for the standalone probe and tests. The [field patch](candidate/jkzone-v178-field.patch) follows it, changing six AI files and adding `src/AI/jkBotPurgatory.inc`. The [spectator receipt](jkzone-mots-fixes-v178-spectator.json) identifies the inputs to the field update. Then apply the [session patch](candidate/jkzone-v178-session.patch) to update the network and feed sources. The [v179 patch](candidate/jkzone-v178-to-v179.patch) comes last. It changes six controller files and adds `src/AI/jkBotFlight.inc`. The [field receipt](jkzone-mots-fixes-v178-field.json) records the client before the session patch, and the [v178 receipt](jkzone-mots-fixes-v178-build.json) the client before v179. The [original v178 receipt](jkzone-mots-fixes-v178-gameplay.json) identifies the gameplay evidence recorded before the spectator update. The original [v177 receipt](jkzone-mots-fixes-v177-build.json) records that input. The [v171 receipt](jkzone-mots-fixes-v171-build.json) describes tag v0.8.0.
+[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v180 build receipt](jkzone-openjedaii-v180-build.json) identifies the current client, its relink kit, its base and its patch. [Candidate v180](../docs/CANDIDATE_V180.md) describes the move to current OpenJedaii, [v179](../docs/CANDIDATE_V179.md) the controller and [v178](../docs/CANDIDATE_V178.md) the supported rules.
 
-From the Arena root, check the packaged files and optionally replay the controller and spectator patches against the corresponding external trees with GNU patch. The verifier works on temporary copies.
+Build it on Ubuntu 24.04 with the packages from OpenJedaii's [Linux build guide](https://github.com/CodaLilitari/OpenJedaii/blob/main/docs/DESKTOP_SOURCE_RELEASE.md#linux-x86-64), `ninja-build`, and a Python environment that has cogapp and Pillow. Use directories outside this repository.
+
+    git clone https://github.com/CodaLilitari/OpenJedaii "$OPENJEDAII"
+    git -C "$OPENJEDAII" checkout afab1e7ca0cd42d5511d9a0b12f1bb8c88c29f25
+    git -C "$OPENJEDAII" submodule update --init --recursive
+    python3 -B native/build_jkzone.py --engine "$OPENJEDAII" --work "$WORK" --output "$OUTPUT"
+
+The [script](build_jkzone.py) applies the [bot patch](candidate/bot-openjedaii-v180.patch), builds the client, packs its objects with libsmacker's sources and links the client from that kit. `$OUTPUT` then holds the client, the kit and a build record with their hashes. The two libraries beside the client stay the packaged ones, because OpenJedaii pins the same library sources as before.
+
+To move the bots to a newer OpenJedaii:
+
+1. Commit the patch on its base in a branch and merge the newer `main` into it.
+2. Compare the merged files outside `src/AI` with `main`. Only calls into the bot code and headless paths should be left.
+3. Export the difference from `main` as the new patch and update `BASE`, `TREE` and `PATCH` at the top of the script.
+
+From the Arena root, check the packaged files. With a checkout of the base, the second command also checks that the patch fits it.
+
+    python3 -B qa/arena-v180/verify.py
+    python3 -B qa/arena-v180/verify.py --engine "$OPENJEDAII"
+
+To relink the supplied objects on Linux x86-64 with the Ubuntu 24.04 target libraries, set `NOBLE_LIBDIR` to their directory and use an external build directory.
+
+    CHECK="$(mktemp -d)"
+    tar -xzf native/jkzone-relink-linux-x86_64.tar.gz -C "$CHECK"
+    (cd "$CHECK" && python3 -B relink.py --original-objects --noble "$NOBLE_LIBDIR")
+    cmp "$CHECK/jk-bot-jkzone" bin/bots-linux-x86_64/jk-bot-jkzone
+
+Omit `--original-objects` to rebuild the included libsmacker sources. To change the bots themselves, edit the patched engine and build it. The recorded relink check uses the original objects.
+
+**Earlier clients.** v171 to v179 came from the same fork under its earlier name, with a base patch and one patch for each step. Their [receipts](jkzone-mots-fixes-v179-build.json) list the patches in order. For v179, start from `12d43b064e28f1ffd49d8fc50b63420145726b56`. Apply every entry in the receipt’s `patches` array in order. The v177-to-v178 delta replaces three controller sources. The [spectator patch](candidate/jkzone-v178-spectator.patch) updates the feed, its tests and the zlib links for the standalone probe and tests. The [field patch](candidate/jkzone-v178-field.patch) follows it, changing six AI files and adding `src/AI/jkBotPurgatory.inc`. The [spectator receipt](jkzone-mots-fixes-v178-spectator.json) identifies the inputs to the field update. Then apply the [session patch](candidate/jkzone-v178-session.patch) to update the network and feed sources. The [v179 patch](candidate/jkzone-v178-to-v179.patch) comes last. It changes six controller files and adds `src/AI/jkBotFlight.inc`. The [field receipt](jkzone-mots-fixes-v178-field.json) records the client before the session patch, and the [v178 receipt](jkzone-mots-fixes-v178-build.json) the client before v179. The [original v178 receipt](jkzone-mots-fixes-v178-gameplay.json) identifies the gameplay evidence recorded before the spectator update. The original [v177 receipt](jkzone-mots-fixes-v177-build.json) records that input. The [v171 receipt](jkzone-mots-fixes-v171-build.json) describes tag v0.8.0.
+
+The archived checks still verify that evidence and can replay the controller and spectator patches against the corresponding external trees with GNU patch. The verifier works on temporary copies.
 
     python3 -B qa/arena-v179/verify.py
     python3 -B qa/arena-v179/verify.py --v178-tree "$CLEAN_V178"
@@ -645,15 +676,6 @@ The v179 check applies the last patch to a copy of the v178 controller. The `--v
       jkzone_feed.cpp jkzone_json.cpp jkzone_util.cpp -lz -o "$OUTPUT/jkzone_feed_test"
     "$OUTPUT/jkzone_feed_test"
     cd "$ARENA"
-
-To relink the supplied objects on Linux x86-64 with the Ubuntu 24.04 target libraries, set `NOBLE_LIBDIR` to their directory and use an external build directory.
-
-    CHECK="$(mktemp -d)"
-    tar -xzf native/jkzone-relink-linux-x86_64.tar.gz -C "$CHECK"
-    (cd "$CHECK" && python3 -B relink.py --original-objects --noble "$NOBLE_LIBDIR")
-    cmp "$CHECK/jk-bot-jkzone" bin/bots-linux-x86_64/jk-bot-jkzone
-
-Omit `--original-objects` to rebuild the included libsmacker sources. Building a modified controller also requires the configured engine headers. The recorded relink check uses the original objects.
 
 The rest of this section describes the 0.6.1 competitive client and its receipts. The paced research client contains the same compiled Red controller and stock JK control object. A saved `bots_engine` path selects that executable, and an explicit `--engine` takes precedence on the command line.
 

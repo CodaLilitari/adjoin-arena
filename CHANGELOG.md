@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Build the Linux JKZone bot on current OpenJedaii, the fork formerly called OpenJKDF2-MotS-Fixes. [v180](docs/CANDIDATE_V180.md) follows its `main` as of 30 December 2026, 118 commits after v179's base, and plays with v179's controller. Bots get the fork's fixes since then, among them saber hits that no longer pass through a target on a quick cut. They still share rooms with v179 bots and OpenJedaii players.
+
+- Replace the client's base commit and twelve patches with [one patch](native/candidate/bot-openjedaii-v180.patch) and [one build command](native/README.md#native-headless-jkzone-build-openjedaii).
+
 - Ask for `--public-room` however the JediKnight.Zone address is written. A trailing slash, capitals or an explicit port used to skip the native launcher's question. The launcher also no longer needs `os.sysconf` or process groups, so it can drive a Windows build of the bot engine. No Windows engine ships here yet. Both Windows fixes come from the community JKZone Bot Launcher.
 
 - Update the Linux JKZone bot to [v179](docs/CANDIDATE_V179.md). With the ManoWar 2 rules on Jedi Knight, bots now cross large maps by jetpack to reach each other. They plan around walls, open doors and hatches on the way, and land before the fuel runs out. On Purgatory four bots now score about six kills a minute instead of one every two minutes.
@@ -198,14 +202,7 @@
 - Preserve the retail scoreboard and departure corrections. Original retail/Wine
   setup and Docker networking remain separate from native/browser hosting.
 
-## 0.8.0 — 2026-12-19
-
-### Candidate v171 and private SBX training
-
-- Ship the Linux x86-64 native JKZone bot and its relay/direct dependencies alongside the updated stock GNS and JKWeb bots. The JKZone patch follows OpenJKDF2-MotS-Fixes main at 12d43b06.
-- Refresh headless saber collision poses, respect weapon cooldowns and improve Jan’s patrol recovery, staff attacks, short reverse attacks and Grip spacing.
-- Equip T800 with two red Boc sabers in dual-capable SBX, retaining the single fallback. Preserve Academy flurry timing and explicit loadouts.
-- Add private accelerated training and a roster verification pass to the JKZone source patch. See [Candidate v171](docs/CANDIDATE_V171.md) for the measured effects and remaining problems. — Bot branch refresh and host spectator
+## Unreleased — Bot branch refresh and host spectator
 
 - Incorporate main into the configurable-player-bots branch while retaining
   bots, normal map progression, persistent chat administration, reconnect
@@ -225,14 +222,7 @@
 - Correct player-limit wording: the dedicated host is added separately.
   Configuration ceilings and the existing conservative bot headroom rule remain.
 
-## 0.8.0 — 2026-12-19
-
-### Candidate v171 and private SBX training
-
-- Ship the Linux x86-64 native JKZone bot and its relay/direct dependencies alongside the updated stock GNS and JKWeb bots. The JKZone patch follows OpenJKDF2-MotS-Fixes main at 12d43b06.
-- Refresh headless saber collision poses, respect weapon cooldowns and improve Jan’s patrol recovery, staff attacks, short reverse attacks and Grip spacing.
-- Equip T800 with two red Boc sabers in dual-capable SBX, retaining the single fallback. Preserve Academy flurry timing and explicit loadouts.
-- Add private accelerated training and a roster verification pass to the JKZone source patch. See [Candidate v171](docs/CANDIDATE_V171.md) for the measured effects and remaining problems. — Original JK DirectPlay adapter corrections
+## Unreleased — Original JK DirectPlay adapter corrections
 
 - Correct original JK roster statistics: team is U8 before signed 16-bit
   kills, deaths, suicides and score. Reorder the native fields in both

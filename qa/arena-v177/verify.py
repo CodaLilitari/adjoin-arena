@@ -61,7 +61,7 @@ def check_build():
     assert old.keys() == obj["controller_sources"].keys()
     assert changes == {"jkBot.c", "jkBotNavigation.inc", "jkBotManowar.inc", "jkBotMots.inc"}
     assert set(obj["patches"]) <= obj["files"].keys()
-    print("Verified v177 evidence and files superseded by v178 and v179")
+    print("Verified v177 evidence and the files that replaced its own")
     return obj
 
 

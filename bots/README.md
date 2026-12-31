@@ -394,9 +394,9 @@ run that ends before all bots join also returns failure.
 ## Native headless JKZone launcher (`bots.jkzone`)
 
 `python3 -m bots.jkzone` hosts or joins JediKnight.Zone (or private WSRelay)
-rooms directly with native `-headless` `OpenJKDF2-MotS-Fixes` bot processes
-from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v179 receipt](../native/jkzone-mots-fixes-v179-build.json) lists the patches in application order. See the
-[native build guide](../native/README.md#native-headless-jkzone-build-openjkdf2-mots-fixes) for verification and relinking.
+rooms directly with native `-headless` [OpenJedaii](https://github.com/CodaLilitari/OpenJedaii) bot processes
+from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v180 receipt](../native/jkzone-openjedaii-v180-build.json) names its base and patch. See the
+[native build guide](../native/README.md#native-headless-jkzone-build-openjedaii) for building, verification and relinking.
 It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`
 directly on local disk (`--nav-memory` / `--no-nav-memory`).

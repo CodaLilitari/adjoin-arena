@@ -179,29 +179,32 @@ def main():
     since_v177 = {name for name, h in new["controller_sources"].items()
                   if previous["controller_sources"].get(name) != h}
     require(since_v177 == set(new["changed_sources"]), "source set")
-    with tarfile.open(ROOT/KIT) as bundle:
-        items = bundle.getmembers()
-        require(len(items)==len(set(t.name for t in items))==new["kit_members"],"relink members")
-        require(all(t.isfile() and local_name(t.name) for t in items),"relink contents")
-        members = {t.name: hashlib.sha256(bundle.extractfile(t).read()).hexdigest() for t in items}
-        # Put the archived v178 controller object back in place of its successor.
-        require(members[OBJECT] == current["controller_object_sha256"], "v179 controller object")
-        members[OBJECT] = new["controller_object_sha256"]
-        for name, expected in session["objects"].items():
-            require(members.pop(name) == expected, name)
-        unchanged = json.dumps(members, sort_keys=True).encode()
-        require(hashlib.sha256(unchanged).hexdigest() == session["unchanged_members_sha256"],
-                "unchanged session kit members")
-        # Restore both pre-session object hashes to verify the archived field build.
-        members.update(session["previous_objects"])
-        require(members.pop(OBJECT) == new["controller_object_sha256"] == FIELD_OBJECT_SHA, "field controller object")
-        remaining = json.dumps(members, sort_keys=True).encode()
-        require(hashlib.sha256(remaining).hexdigest() == field["unchanged_members_sha256"], "non-controller members")
-        # Reconstruct the original feed check with the archived gameplay object hash.
-        require(members.pop(FEED_OBJECT) == feed["object_sha256"], "feed object")
-        members[OBJECT] = gameplay["controller_object_sha256"]
-        original = json.dumps(members, sort_keys=True).encode()
-        require(hashlib.sha256(original).hexdigest() == feed["unchanged_members_sha256"], "pre-field members")
+    kit = "The kit was replaced later."
+    if KIT not in later:
+        with tarfile.open(ROOT/KIT) as bundle:
+            items = bundle.getmembers()
+            require(len(items)==len(set(t.name for t in items))==new["kit_members"],"relink members")
+            require(all(t.isfile() and local_name(t.name) for t in items),"relink contents")
+            members = {t.name: hashlib.sha256(bundle.extractfile(t).read()).hexdigest() for t in items}
+            # Put the archived v178 controller object back in place of its successor.
+            require(members[OBJECT] == current["controller_object_sha256"], "v179 controller object")
+            members[OBJECT] = new["controller_object_sha256"]
+            for name, expected in session["objects"].items():
+                require(members.pop(name) == expected, name)
+            unchanged = json.dumps(members, sort_keys=True).encode()
+            require(hashlib.sha256(unchanged).hexdigest() == session["unchanged_members_sha256"],
+                    "unchanged session kit members")
+            # Restore both pre-session object hashes to verify the archived field build.
+            members.update(session["previous_objects"])
+            require(members.pop(OBJECT) == new["controller_object_sha256"] == FIELD_OBJECT_SHA, "field controller object")
+            remaining = json.dumps(members, sort_keys=True).encode()
+            require(hashlib.sha256(remaining).hexdigest() == field["unchanged_members_sha256"], "non-controller members")
+            # Reconstruct the original feed check with the archived gameplay object hash.
+            require(members.pop(FEED_OBJECT) == feed["object_sha256"], "feed object")
+            members[OBJECT] = gameplay["controller_object_sha256"]
+            original = json.dumps(members, sort_keys=True).encode()
+            require(hashlib.sha256(original).hexdigest() == feed["unchanged_members_sha256"], "pre-field members")
+        kit = f"{len(items)} kit members."
 
     # These matches ran before the spectator upgrade. Keep their original hashes.
     native = read(EVIDENCE+"/runs.json")
@@ -212,14 +215,14 @@ def main():
     for case in native["runs"]:
         bound = case["bound_files"]
         require(bound["jk-bot-jkzone"] == gameplay["client_sha256"] and bound["jkzone.py"]==new["practice_launcher_sha256"],case["id"])
-    print(f"Checked {len(hashes)} files and {len(items)} kit members.",flush=True)
+    print(f"Checked {len(hashes)} files. {kit}",flush=True)
     for group in ("jet","native-proof"):
         subprocess.run([sys.executable,"-B",str(ROOT/"qa/arena-v178"/group/"verify.py")],check=True,timeout=30)
     if opts.v177_tree is not None:
         check_tree(opts.v177_tree.resolve(), previous, gameplay, built)
     if opts.feed_tree is not None:
         check_feed_tree(opts.feed_tree.resolve(), feed, session)
-    print("v178 evidence consistent. v179 supersedes its client. No game launched.")
+    print("v178 evidence consistent. A later client supersedes this one. No game launched.")
 
 if __name__=="__main__":
     main()
