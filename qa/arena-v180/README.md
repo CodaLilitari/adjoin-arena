@@ -13,7 +13,7 @@ Run the check from the Arena root. It verifies the packaged files, recounts ever
 
 **Packaged clients** (`rooms.json`). 67 rooms with the two packaged clients, named by SHA-256. They use Classic hit detection, where each game decides the hits on its own player.
 
-**Counting builds** (`counted.json`). 106 rooms with eight bots each, half with Classic hit detection and half with Hit what you see, where the shooter's game decides. Both versions were built again with [two more log lines](counting.patch), one for each shot and one for each hit that a bot takes. Their other objects come from the packaged relink kits. The file names both builds and the packaged client behind each.
+**Counting builds** (`counted.json`). 112 rooms with eight bots each, half with Classic hit detection and half with Hit what you see, where the shooter's game decides. Both versions were built again with [two more log lines](counting.patch), one for each shot and one for each hit that a bot takes. Their other objects come from the packaged relink kits. The file names both builds and the packaged client behind each.
 
 In a mixed room, half the seats run the old client and half the new one. The next room on the same map swaps them.
 
@@ -27,8 +27,8 @@ v180's share of the kills and of the damage in rooms with both clients, compared
 | Guns on m2, m4, m5 and m10, 40 rooms | Hit what you see | Counting | −2% ± 4% | 0% ± 4% |
 | Sabers on m_boss15 and m_boss17, 8 rooms | Classic | Counting | −6% ± 5% | +2% ± 5% |
 | Sabers on m_boss15 and m_boss17, 8 rooms | Hit what you see | Counting | +4% ± 3% | +10% ± 4% |
-| CTF without Force on c1, c2 and c3, 5 rooms | Classic | Counting | +2% ± 7% | +2% ± 5% |
-| CTF without Force on c1, c2 and c3, 5 rooms | Hit what you see | Counting | −11% ± 5% | −10% ± 5% |
+| CTF without Force on c1 and c2, 8 rooms | Classic | Counting | 0% ± 3% | −4% ± 4% |
+| CTF without Force on c1 and c2, 8 rooms | Hit what you see | Counting | +2% ± 9% | +6% ± 9% |
 | Guns on m2, m4, m5 and m10, 19 rooms | Classic | Packaged | −2% ± 7% | – |
 | Sabers on m_boss15 and m_boss17, 8 rooms | Classic | Packaged | +14% ± 10% | – |
 | Mysteries of the Sith, three modes, 6 rooms | Classic | Packaged | +16% ± 19% | – |

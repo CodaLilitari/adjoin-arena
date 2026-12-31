@@ -70,8 +70,8 @@
       "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
     },
     "docs/CANDIDATE_V180.md": {
-      "bytes": 5098,
-      "sha256": "137cd0e03ce8e72cdbed28af22a8dbe6356dfeb371d73d1e69e87967d98eec29"
+      "bytes": 5289,
+      "sha256": "5728290bb34845ae78bd54dfc8140ac6f6aec9e024749a472eb4a06ff09b7fbb"
     },
     "native/build_jkzone.py": {
       "bytes": 9983,
@@ -90,12 +90,12 @@
       "sha256": "e49ddc3fc31f6d5b1282de179c993c88bfcec5e3f0b23780a5141b3286597676"
     },
     "qa/arena-v180/README.md": {
-      "bytes": 3939,
-      "sha256": "612485035d10252d8c83ee986a6134644b18bcb0289cac90fd06e1726d925925"
+      "bytes": 3926,
+      "sha256": "6763da3ca472c6e1ff8efa3f526441541c53015e5c42f5f8786b157d31518c72"
     },
     "qa/arena-v180/counted.json": {
-      "bytes": 221502,
-      "sha256": "05c38b84fbd5b8bb88a20ab95df2fb91b8534bdedd98aa78a4f3f9659c31da70"
+      "bytes": 234242,
+      "sha256": "0937d2b1f442e9517614f05e43a1a51a119fcf0d4431aaf54d1b072be9ce1895"
     },
     "qa/arena-v180/counting.patch": {
       "bytes": 2382,

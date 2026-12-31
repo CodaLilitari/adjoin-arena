@@ -25,19 +25,19 @@ The patch holds the controller in `src/AI` and the private training scripts. It 
 
 ## Results
 
-v180 plays as well as v179. Its first four-bot rooms looked slightly weaker with guns, so both versions then played 106 rooms against each other with builds that also log every shot and every hit, half of them with Classic hit detection and half with Hit what you see.
+v180 plays as well as v179. Its first four-bot rooms looked slightly weaker with guns, so both versions then played 112 rooms against each other with builds that also log every shot and every hit, half of them with Classic hit detection and half with Hit what you see.
 
 | Both clients in one room | v180's kills | v180's damage |
 |---|---|---|
 | 40 rooms: guns, Classic | −2% ± 4% | 0% ± 3% |
 | 40 rooms: guns, Hit what you see | −2% ± 4% | 0% ± 4% |
 | 16 rooms: sabers, both kinds of hit detection | −1% ± 3% | +6% ± 3% |
-| 10 rooms: CTF without Force, both kinds | −5% ± 5% | −4% ± 4% |
+| 16 rooms: CTF without Force, both kinds | +1% ± 5% | +1% ± 5% |
 | 6 rooms: Mysteries of the Sith, packaged clients | +16% ± 19% | – |
 
 The figures compare v180's share with v179's. ± is one standard error.
 
-In the mixed CTF rooms v180 brought home 7 flags and v179 9. Alone on c2 one bot brought home 29 flags in 20 minutes with v179 and 25 with v180. On Purgatory with ManoWar 2 rules, three rooms each gave 117 kills with v179 and 101 with v180. Both clients kept 60 frames a second. [All tables and the check](../qa/arena-v180/README.md)
+In the mixed CTF rooms v180 brought home 14 flags and v179 17. Alone on c2 one bot brought home 29 flags in 20 minutes with v179 and 25 with v180. On Purgatory with ManoWar 2 rules, three rooms each gave 117 kills with v179 and 101 with v180. Both clients kept 60 frames a second. [All tables and the check](../qa/arena-v180/README.md)
 
 ## Limits
 
@@ -51,7 +51,7 @@ In the mixed CTF rooms v180 brought home 7 flags and v179 9. Alone on c2 one bot
 The rooms also showed three places where bots lose time. They come from the controller, which is the same in both versions.
 
 - **Canyon Oasis.** Behind one of the start rooms is a crawl tunnel that leads up through a hole in its ceiling. A bot that wanders in can stay there for up to three minutes.
-- **c3.** A bot alone on the map stood still for about 30% of the time, mostly on lifts, and never brought a flag home.
+- **c3.** A bot alone on the map stood still for about 30% of the time, mostly on lifts, and never brought a flag home. Bots also join slowly there. In eight tries, with other rooms running beside it, a room of eight never filled within the launcher's limit of 60 seconds for each bot, whichever client they ran.
 - **c2.** In one room the host's bot failed 27 times to step off a lift, and two others stayed near the flags. That room had five kills in seven minutes.
 
 ## Offline verification
