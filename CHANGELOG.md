@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.8.1 — 2026-12-31
+
+- Update the Linux JKZone bot to [v181](docs/CANDIDATE_V181.md): prefer `redmfit.3do` for `Bot_Red` (falling back to `redmando.3do` / `redmandot.3do`) across `web_bots/serve.py` and `bots/jkzone.py`, add multiplayer hostile `SITH_THING_ACTOR` (RBots) combat targeting with CTF team safety and preserved PvP priority, fix the MotS `jkPlayer_SetMpcInfo` self-copy UB, and include the OpenJedaii `SetThingModel` / `sithParticle` / `jkCog_SetWeaponMesh` crash guards.
 
 - Build the Linux JKZone bot on current OpenJedaii, the fork formerly called OpenJKDF2-MotS-Fixes. [v180](docs/CANDIDATE_V180.md) follows its `main` as of 30 December 2026, 118 commits after v179's base, and plays with v179's controller. Bots get the fork's fixes since then, among them saber hits that no longer pass through a target on a quick cut. They still share rooms with v179 bots and OpenJedaii players.
 

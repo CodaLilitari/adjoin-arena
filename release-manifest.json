@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "4208d392ee43508352bddd20830986536814db44dcbcaffb0851194d16216b8e"
+      "sha256": "794fa4e04c30fd8a8d7850bbcf4eac945d56692717debdc4654cc93deda4e21b"
     },
     "LICENSE": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "90e7df209646ed6181aad234cc6e9a59fb729234d00fc1331e3ab16393be3aa2"
+      "sha256": "ffa6125a1c89efc3bfa606d576898193690f46c56f33346b7a7f6a4687d7c1ae"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -42,7 +42,7 @@
     },
     "VERSION": {
       "mode": 420,
-      "sha256": "a66780da23103beaf12432b418508966b31a2a3a787f9468a5b6cdaa8667c1ef"
+      "sha256": "aaf6721dc37c40b4233accfc081f25776ff3bd1d2a4b9d5cea760d1c2cf86665"
     },
     "app.py": {
       "mode": 420,
@@ -5050,5 +5050,5 @@
     }
   },
   "schema": 1,
-  "version": "0.8.0"
+  "version": "0.8.1"
 }
