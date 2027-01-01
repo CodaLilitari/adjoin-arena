@@ -90,8 +90,8 @@
       "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
     },
     "docs/CANDIDATE_V183.md": {
-      "bytes": 7502,
-      "sha256": "f9c8a8e3d65e283ec08cd28479ca0e8fa5b13f3c0f859f13ffb8ad9c54738877"
+      "bytes": 8181,
+      "sha256": "3f0d8e6f8941fc7c627f7551eaf28432e07233bff1606fa0245be763254d38a1"
     },
     "native/build_jkzone.py": {
       "bytes": 10198,

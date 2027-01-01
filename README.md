@@ -14,16 +14,17 @@ The source and the three original PR branches are available on [GitHub](https://
 
 ## Current release
 
-The latest published release is **0.8.2**, with the Linux [v182 client](docs/CANDIDATE_V182.md). Both [GitHub](https://github.com/CodaLilitari/adjoin-arena/releases/tag/v0.8.2) and [GitLab](https://gitlab.com/codalilitari/adjoin-arena/-/releases/v0.8.2) carry that release.
+The latest published release is **0.8.3**, with the Linux [v183 client](docs/CANDIDATE_V183.md). Both [GitHub](https://github.com/CodaLilitari/adjoin-arena/releases/tag/v0.8.3) and [GitLab](https://gitlab.com/codalilitari/adjoin-arena/-/releases/v0.8.3) carry that release.
 
-**Local development candidate 0.8.3-dev.183.3** includes the [v183 native JKZone client](docs/CANDIDATE_V183.md) built on [OpenJedaii](https://github.com/CodaLilitari/OpenJedaii) (`afab1e7c`). It adds no-Force routes for stock C3, TSK Castle and Acrophobia (Conc Fest), corrects pursuit and MotS weapon selection after respawns, protects allied actors and paces host joins. [Offline checks](qa/arena-v183/verify.py) cover the executable, relink kit and source patch. The GNS and JKWeb engine binaries are unchanged.
+The native JKZone client is built on [OpenJedaii](https://github.com/CodaLilitari/OpenJedaii) (`afab1e7c`). It adds no-Force routes for stock C3, TSK Castle and Acrophobia (Conc Fest), corrects pursuit and MotS weapon selection after respawns, protects allied actors and paces host joins. [Offline checks](qa/arena-v183/verify.py) cover the executable, relink kit and source patch. The GNS and JKWeb engine binaries are unchanged.
 
-**Bot difficulty.** In the development build, the native and JKWeb launchers default to **Elite**, the highest combat setting. Only Scout Trooper (`scout_trooper`) uses **Standard** to keep his sniping in check. [Difficulty and Force settings](bots/README.md#bot-difficulty)
+**Bot difficulty.** The native and JKWeb launchers default to **Elite**, the highest combat setting. Only Scout Trooper (`scout_trooper`) uses **Standard** to keep his sniping in check. [Difficulty and Force settings](bots/README.md#bot-difficulty)
 
 Adjoin Arena **0.8.0** ships [Candidate v171](docs/CANDIDATE_V171.md) for stock Linux GNS, JKWeb and native headless JKZone. The JKZone launcher now includes its Linux x86-64 client and WebRTC library. It runs the simulation on the CPU without a graphical display. Supply your own game data and mods.
 
 | Added since 0.6.1 | First release | Guide |
 | --- | --- | --- |
+| Native no-Force patrols on TSK Castle and Acrophobia (Conc Fest), plus stock C3 flag routes | 0.8.3 | [JKZone bot guide](docs/CANDIDATE_V183.md) |
 | Mysteries of the Sith rooms: the four Personalities classes, Kill the Fool with the Ysalamiri, MotS weapons and Force powers | 0.7.0 | [JKWeb rooms](web_bots/README.md#mysteries-of-the-sith-mots-rooms) · [native launcher](bots/README.md#standalone-launcher) |
 | Stock and custom Capture the Flag in JKWeb rooms, with Red and Gold seat teams | 0.7.0 | [Host a headless game](web_bots/README.md#host-a-headless-game) |
 | Score limits and map rotation for hosted rooms | 0.7.0 | [Match length and map rotation](web_bots/README.md#match-length-and-map-rotation) |
@@ -185,13 +186,13 @@ Commercial game archives, retail executables, DirectPlay DLLs, and ISOs are not 
 
 ## Downloads for Windows, Linux and macOS
 
-Download Adjoin Arena 0.8.2 from [GitHub](https://github.com/CodaLilitari/adjoin-arena/releases/tag/v0.8.2) or [GitLab](https://gitlab.com/codalilitari/adjoin-arena/-/releases/v0.8.2). Choose the package for the machine hosting the server.
+Download Adjoin Arena 0.8.3 from [GitHub](https://github.com/CodaLilitari/adjoin-arena/releases/tag/v0.8.3) or [GitLab](https://gitlab.com/codalilitari/adjoin-arena/-/releases/v0.8.3). Choose the package for the machine hosting the server.
 
 | Host | Download | Runtime |
 | --- | --- | --- |
-| Windows | [Windows launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.2/JK_Cross_Server_0.8.2-windows-docker.zip) | Docker Desktop with Linux containers |
-| macOS | [macOS launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.2/JK_Cross_Server_0.8.2-macos-docker.zip) | Docker Desktop, with amd64 emulation on Apple Silicon |
-| Linux x86-64 | [Linux ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.2/JK_Cross_Server_0.8.2-linux-x86_64.zip) | Ubuntu 24.04-compatible runtime or Docker |
+| Windows | [Windows launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.3/JK_Cross_Server_0.8.3-windows-docker.zip) | Docker Desktop with Linux containers |
+| macOS | [macOS launcher ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.3/JK_Cross_Server_0.8.3-macos-docker.zip) | Docker Desktop, with amd64 emulation on Apple Silicon |
+| Linux x86-64 | [Linux ZIP](https://github.com/CodaLilitari/adjoin-arena/releases/download/v0.8.3/JK_Cross_Server_0.8.3-linux-x86_64.zip) | Ubuntu 24.04-compatible runtime or Docker |
 
 Each ZIP includes the server, browser bot engine, operator tools and documentation. The release also provides the common updater ZIP and a SHA-256 checksum for every download. [Verify a ZIP and launch the server](docs/PLATFORMS.md)
 

@@ -14,7 +14,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "14011a7805f17f43c2a868a74601f35e80f7520c77874250319042428498939e"
+      "sha256": "4d4f6a522dc3c7b37ba32ef2412b4731dd352c20abf9ffee9286402d1c19dced"
     },
     "LICENSE": {
       "mode": 420,
@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "270d38c8c611a19fea91eb0a90957791ceef8d1187345058e402abbd4d407871"
+      "sha256": "c995098a505666b021e7539609f046e9b19dc64348bfb97db9aa432ef0955b7f"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -42,7 +42,7 @@
     },
     "VERSION": {
       "mode": 420,
-      "sha256": "500d0f24b61679356d3296f3a25e55e4707c08b895efe1423a1847ffa7bd1559"
+      "sha256": "780363b8ef02ff7e83eb72709f6396b09dec21a26403bb44f58ea8d6757fe33d"
     },
     "app.py": {
       "mode": 420,
@@ -498,7 +498,7 @@
     },
     "docs/CANDIDATE_V183.md": {
       "mode": 420,
-      "sha256": "f9c8a8e3d65e283ec08cd28479ca0e8fa5b13f3c0f859f13ffb8ad9c54738877"
+      "sha256": "3f0d8e6f8941fc7c627f7551eaf28432e07233bff1606fa0245be763254d38a1"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -610,7 +610,7 @@
     },
     "docs/UPDATES.md": {
       "mode": 420,
-      "sha256": "97d99d9eba1a1abdb9fc4a85d58fd0f8ca0fd9c57239cc939ea44e38d967a408"
+      "sha256": "cb033f0d3510e7392eab24e07980f94850c23acd2ff7b6ad56693ef846e28253"
     },
     "docs/images/jkweb-stock-host-scoreboard.png": {
       "mode": 420,
@@ -1458,7 +1458,7 @@
     },
     "native/jkzone-openjedaii-v183-build.json": {
       "mode": 420,
-      "sha256": "50938748edcfc41b7b5d63db4c6270e897d1e81bbf92acfc59f9e2ad194bd0d7"
+      "sha256": "30cca66c979d739c643b525a608117a730bc9b7b786842b7a3233274edf3fb29"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
@@ -5098,5 +5098,5 @@
     }
   },
   "schema": 1,
-  "version": "0.8.3-dev.183.3"
+  "version": "0.8.3"
 }

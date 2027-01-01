@@ -149,7 +149,7 @@ python scripts/check_release_parity.py --download
 This reuses the actual panel selector. It fails if the selected tag or commit
 differs, an expected link is missing or duplicated, a checksum names the wrong
 archive, or a mirrored file differs from GitHub's published SHA-256. Omit
-`--download` to fetch metadata and checksum files only. Use `--version 0.8.2`
+`--download` to fetch metadata and checksum files only. Use `--version 0.8.3`
 when checking the current public update from a newer development checkout.
 No credentials or live installation are needed. Run a disposable upgrade as
 a separate installation test before announcing a release.

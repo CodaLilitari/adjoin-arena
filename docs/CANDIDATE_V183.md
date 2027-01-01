@@ -1,7 +1,7 @@
 # Native JKZone candidate v183
 
-Version `0.8.3-dev.183.3` is a local development build. Public 0.8.2 contains
-[v182](CANDIDATE_V182.md). The [v183 receipt](../native/jkzone-openjedaii-v183-build.json)
+Adjoin Arena 0.8.3 includes the v183 client. It builds on
+[v182](CANDIDATE_V182.md) from 0.8.2. The [v183 receipt](../native/jkzone-openjedaii-v183-build.json)
 pins the engine, full patch, client, controller and synchronization objects,
 relink kit, and [test inputs](../qa/arena-v183/). The [build guide](../native/README.md#native-headless-jkzone-build-openjedaii)
 includes verification and relinking commands.
@@ -12,7 +12,7 @@ Use the native Linux x86-64 JKZone host with Jedi Knight, the stock JK1CTF
 episode, C3 and no Force. The route controller checks the map, door scripts,
 lifts, fan and CTF state before it takes over. It stays out of MotS, known
 conversion modes, companions and Force play. A changed map with the same
-filename fails the geometry check. Two free-for-all maps have separate routes in 183.3.
+filename fails the geometry check. Two free-for-all maps have separate routes.
 
 * At the base, a runner lines up the gap, jumps across the flag pad and waits
   for the game to attach the flag. An unsuccessful touch can trigger a retry.
@@ -43,7 +43,7 @@ the player, open doors remotely, grant inventory or award points.
 
 ## TSK Castle and Acrophobia
 
-Revision 183.3 adds two routes for native Jedi Knight free-for-all games
+Version 0.8.3 adds two routes for native Jedi Knight free-for-all games
 with guns and no Force. The launcher uses the same client for all seats.
 Each map is checked against the filename, the sector and surface counts and
 the SHA-256 of the JKL file resolved by the engine. Renamed, modified and
@@ -67,6 +67,20 @@ code does not set position, inventory, health, spawn or speed. It reuses
 the existing map checksum at load. No practice database, player logs or
 level assets are required in the package. To inspect route transitions in
 a local lab, set ADJOIN_MAP_TRACE=1 for the client.
+
+Use `--game jk1 --mode nf-guns` with the native JKZone launcher.
+For a host with a separate, legally obtained level archive, add the
+matching arguments below. Guests use the room settings. Neither level is
+included in Adjoin Arena.
+
+| Level | Host arguments |
+| --- | --- |
+| TSK Castle | `--episode-gob /path/to/tskcs.gob --episode tskcs --map tskcs.jkl` |
+| Acrophobia (Conc Fest) | `--episode-gob /path/to/Acrophobia3Pack.gob --episode Acrophobia3Pack --map acrophobia.jkl` |
+
+The original Acrophobia startup script writes rank 8 into inventory even
+in a rank 0 room. Check the bot's Force setting separately. A no-Force
+gun game still reports `scope=ffa/guns/noforce` in the navigation trace.
 
 The two recognised JKL files have these SHA-256 digests.
 

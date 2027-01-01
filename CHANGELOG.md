@@ -1,5 +1,13 @@
 # Changes
 
+## 0.8.3 — 2027-01-01
+
+- Teach native JKZone bots to search behind walls, take lifts and use the teleporter in TSK Castle. On Acrophobia (Conc Fest), they look for a concussion rifle and check both health alcoves. These two patrols apply to Jedi Knight no-Force gun free-for-alls on the matching levels.
+- Improve stock C3 no-Force flag runs. Bots can call the lift, retry a stalled ride as a guest and pick up missing exit keys.
+- Keep pursuing players after a respawn when their health reading is stale. Improve MotS weapon choices and avoid allied actors.
+- Spread non-cooperative host synchronization over bounded steps as players join.
+- Include the [v183 native client, source and validation guide](docs/CANDIDATE_V183.md) and an [updater mirror check](docs/UPDATES.md). The JKWeb and GNS engine binaries are unchanged.
+
 ## 0.8.2 — 2026-12-31
 
 - Update the Linux JKZone bot to [v182](docs/CANDIDATE_V182.md): add bounded 16-slot `SITHCOLLISION_MAX_STACK` recursion/bounds/fail-closed guards in `sithCollision.c`, pre-filter `jkBot_ObserveProjectile` by scalar aim projection and threat-envelope miss distance before calling `sithCollision_HasLOS`, and guard `jkBot_ObserveProjectile` / `jkBot_ObserveWeapon` on collision-stack headroom and valid sectors.
