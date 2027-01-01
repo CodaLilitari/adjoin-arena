@@ -6,16 +6,16 @@
   "game_assets_included": false,
   "qa": "qa/arena-v183/verify.py",
   "patch": "native/candidate/bot-openjedaii-v183.patch",
-  "patched_tree": "f652e402fedc8793919b6c6bb9b8f9157d545a08",
+  "patched_tree": "7c202e0b139a7d213426d203676b7dd91961752f",
   "build_script": "native/build_jkzone.py",
   "source_origin": "Check out base_commit and apply the patch. patched_tree is the resulting git tree.",
   "build": "Rebuilt using native/build_jkzone.py with Ubuntu 24.04 (Noble) target libraries. The packaged executable also matches an independent relink of the v182 kit after recompiling only jkBot.c and sithMulti.c.",
   "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
   "linker": "GNU ld (GNU Binutils for Ubuntu) 2.46",
-  "client_sha256": "6c96efce24be067c6d88d990b00376c38b09b6fabd9b934ccc7b0c8bf1f87f6d",
+  "client_sha256": "80b655741c71b68407bf06c7c7e55e325a8662742b73b06afe762ffb15638b6d",
   "kit_members": 354,
   "controller_object": "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o",
-  "controller_object_sha256": "91227d58830ec256c7d26e24540de2143907122f522731c07a61642a9f5323aa",
+  "controller_object_sha256": "ebe46095989a63a34cbc2dba965d731a5e6ecb8281ed51a409fc279a77e674bd",
   "baseline_receipt": "native/jkzone-openjedaii-v182-build.json",
   "baseline_client_sha256": "57e5dcb0a5ccf2a1d8b4a39a31380ef875f83a3ed7f761868841c2c1acddf86d",
   "changed_controller_sources": [
@@ -38,7 +38,7 @@
     "jkBotBehavior.inc": "0fc7445b566ac8bf2119ae12e1bd3c8097d434429a3d30697703f872f7a87041",
     "jkBotBrain.inc": "46fa1ba396f5f7952cf44faa2d697afbeb24cfe7102a84886b572ef042414ea9",
     "jkBotBrainModel.h": "bcdde813d1c7c4dafce0ead106b269d30fe767cc3ea5cdd3ccc56772769281ec",
-    "jkBotC3.inc": "b63138021e3d1f6c161ef3feedf0941157b6599c1b28dfa7319a0c5a7410f628",
+    "jkBotC3.inc": "e25e607a919922566e23807d3ac3738b0735b7f5fbe9cb9a069494a5be572040",
     "jkBotC3Door.h": "7ea2203107941d713883da63c047e85b7dc32ebb273e48cb4eaa702f8c56ffd6",
     "jkBotCombat.inc": "89e09a9d02310d8f31f65d3fda04cc4c0d19943ad81867d39580c3286348fc15",
     "jkBotCompanion.inc": "786289a538c311daec06844771ee2b9bc43e776badc03185de13fa10d1516c79",
@@ -74,7 +74,7 @@
   "files": {
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "bytes": 10420960,
-      "sha256": "6c96efce24be067c6d88d990b00376c38b09b6fabd9b934ccc7b0c8bf1f87f6d"
+      "sha256": "80b655741c71b68407bf06c7c7e55e325a8662742b73b06afe762ffb15638b6d"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "bytes": 3687248,
@@ -85,32 +85,32 @@
       "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
     },
     "docs/CANDIDATE_V183.md": {
-      "bytes": 4721,
-      "sha256": "a1c34de40cc07f7bd58dcca36834f4239ea0ccc0e7fd51670d178788efbde9d8"
+      "bytes": 5050,
+      "sha256": "515048167d919abad9204926ed4103016322983b6e7e2515537182cbb0800e8b"
     },
     "native/build_jkzone.py": {
       "bytes": 10198,
-      "sha256": "12b0eb886a114b1bbc364b037105de61f2db2b80a73e29e75ff298f4b27d613d"
+      "sha256": "d1049c6cc97336100963595d50d0e6375623ae14ed6eea7c1fc4a85d0ede71f1"
     },
     "native/candidate/bot-openjedaii-v183.patch": {
-      "bytes": 2338471,
-      "sha256": "570ade12eee7c10f4400d162ca67b6597a12d303f8c9a918ad028a8253ffdd58"
+      "bytes": 2340292,
+      "sha256": "2dc0368a902851bd371a3cff1133bee60ba194bf828a44aeaf64c0bdd61968f1"
     },
     "native/jkzone-openjedaii-v182-build.json": {
       "bytes": 6154,
       "sha256": "076872804a517af5b992118717465c17517b0b95da79219cad018685f4348ef3"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
-      "bytes": 7799007,
-      "sha256": "934a9db051ea80593adb132ac042cbd6e4317ba464a1d7f785dfbce902c522c9"
+      "bytes": 7799133,
+      "sha256": "965138363e949172e644f058fae5328ca705025a6ac84bebaf7f3274c725abeb"
     },
     "qa/arena-v183/check_controller.py": {
       "bytes": 3142,
       "sha256": "f83d97dd65babd2a02a8dfc146c4aad59ca7c3ca611d63c3394fc4cd34d105ca"
     },
     "qa/arena-v183/controller.c": {
-      "bytes": 14604,
-      "sha256": "3a59d73f5ea300ed700eab79084453205d18d10652442f5a1ed31151eaddb97e"
+      "bytes": 16856,
+      "sha256": "42b7de5db7297a8cf8824d3f91b43333bf983832eb7412d5b7f37a23ec74c1ec"
     },
     "qa/arena-v183/verify.py": {
       "bytes": 6181,
@@ -118,8 +118,8 @@
     }
   },
   "join_source_sha256": "225462b25286f5d69fcd4efecd19c74d6f83c5838a43b84a9c97d44db0eae158",
-  "kit_sha256": "934a9db051ea80593adb132ac042cbd6e4317ba464a1d7f785dfbce902c522c9",
-  "patch_sha256": "570ade12eee7c10f4400d162ca67b6597a12d303f8c9a918ad028a8253ffdd58",
+  "kit_sha256": "965138363e949172e644f058fae5328ca705025a6ac84bebaf7f3274c725abeb",
+  "patch_sha256": "2dc0368a902851bd371a3cff1133bee60ba194bf828a44aeaf64c0bdd61968f1",
   "join_object": "CMakeFiles/sith_engine.dir/src/Dss/sithMulti.c.o",
   "join_object_sha256": "e254d066dcf263e5514ed54c566c482ea0f6e10d078789ff92f14217f9629fd5"
 }

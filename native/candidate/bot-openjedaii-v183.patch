@@ -10007,10 +10007,10 @@ index 00000000..0144a7fe
 +
 diff --git a/src/AI/jkBotC3.inc b/src/AI/jkBotC3.inc
 new file mode 100644
-index 00000000..c7b53998
+index 00000000..31b4e281
 --- /dev/null
 +++ b/src/AI/jkBotC3.inc
-@@ -0,0 +1,793 @@
+@@ -0,0 +1,832 @@
 +/* Copyright (c) 2027 Coda Lilitari. SPDX-License-Identifier: MIT
 +   Stock C3, no Force. The straight-line approach under each flag ends in
 +   a flooded shaft. These corridors and moving decks connect the dry sides
@@ -10073,7 +10073,7 @@ index 00000000..c7b53998
 +    C3_EAST, C3_EAST_LIFT, C3_GALLERY, C3_FAN, C3_CHUTE, C3_GOLD_KEY,
 +    C3_WEST, C3_RED_VENT, C3_GRILLE, C3_RED_KEY,
 +    C3_TO_GOLD, C3_DOWN_GOLD, C3_TO_RED, C3_DOWN_RED, C3_HOLD, C3_RED_LOOK, C3_GOLD_LOOK, C3_RED_RETRY, C3_GOLD_RETRY,
-+    C3_SERVICE, C3_CROSS, C3_RED_FREIGHT
++    C3_SERVICE, C3_CROSS, C3_RED_FREIGHT, C3_RED_FETCH, C3_GOLD_FETCH
 +};
 +
 +typedef struct {
@@ -10167,6 +10167,17 @@ index 00000000..c7b53998
 +    C3_STOP(-5.59,-.132,.04), C3_STOP(-4.91,-.15,.042)
 +};
 +static const C3Mark c3Grille[]={ {-4.91f,.7f,.1f,C3_DROP,0}, {-4.91f,1.22f,.096f,C3_BRAKE,-1.28f} };
++/* A side lift can put us on the flag ring without the key for
++   the exit. Use the outside lane to collect it before crossing
++   the flag pad. The standard approaches already pass the keys. */
++static const C3Mark c3RedFetch[]={
++    C3_PT(-4.00,-2.74,.16), C3_PT(-3.72,-2.40,.17), C3_PT(-3.72,.84,.18),
++    C3_PT(-4.00,1.11,.16), C3_STOP(-4.91,1.279,.064)
++};
++static const C3Mark c3GoldFetch[]={
++    C3_PT(1.76,-.96,.14), C3_PT(2.02,-1.23,.17), C3_PT(3.83,-1.22,.18),
++    C3_PT(4.12,-.94,.16), C3_STOP(4.11,-.019,.061)
++};
 +static const C3Mark c3RedKey[]={ C3_STOP(-4.91,1.279,.062), C3_PT(-4.91,.889,.025), C3_J(-4.906,.552,.077) };
 +static const C3Mark c3ToGold[]={
 +    C3_DOOR(-.212,-1.749,.082), C3_PT(.804,-.737,.119), C3_PT(.831,.68,.136),
@@ -10237,7 +10248,8 @@ index 00000000..c7b53998
 +    C3_LEG(RED_KEY,c3RedKey), C3_LEG(TO_GOLD,c3ToGold), C3_LEG(DOWN_GOLD,c3DownGold),
 +    C3_LEG(TO_RED,c3ToRed), C3_LEG(DOWN_RED,c3DownRed), C3_LEG(RED_LOOK,c3RedLook),
 +    C3_LEG(GOLD_LOOK,c3GoldLook), C3_LEG(RED_RETRY,c3RedRetry), C3_LEG(GOLD_RETRY,c3GoldRetry),
-+    C3_LEG(SERVICE,c3Service), C3_LEG(CROSS,c3Cross), C3_LEG(RED_FREIGHT,c3RedFreight)
++    C3_LEG(SERVICE,c3Service), C3_LEG(CROSS,c3Cross), C3_LEG(RED_FREIGHT,c3RedFreight),
++    C3_LEG(RED_FETCH,c3RedFetch), C3_LEG(GOLD_FETCH,c3GoldFetch)
 +};
 +#undef C3_LEG
 +
@@ -10371,12 +10383,20 @@ index 00000000..c7b53998
 +    switch(c3.stage) {
 +    case C3_RED_RETRY: return C3_RED_HOP;
 +    case C3_GOLD_RETRY: return C3_GOLD_HOP;
-+    case C3_RED_LEFT: case C3_RED_RING: return dest==1 ? C3_RED_HOP : C3_RED_WALK;
++    case C3_RED_FETCH: return C3_RED_KEY;
++    case C3_GOLD_FETCH: return C3_GOLD_KEY;
++    case C3_RED_LOOK: case C3_DOWN_RED:
++    case C3_RED_LEFT: case C3_RED_RING:
++        if (c3.team==2 && !C3_HasKey(self,1)) return C3_RED_FETCH;
++        return dest==1 ? C3_RED_HOP : C3_RED_WALK;
 +    case C3_RED_WALK: case C3_RED_CLEAR: return C3_RED_LIFT;
 +    case C3_RED_LIFT: return C3_RED_EXIT;
 +    case C3_RED_EXIT: return C3_RED_TOP;
 +    case C3_RED_TOP: return C3_RED_BRIDGE;
-+    case C3_GOLD_RING: case C3_GOLD_NORTH: return dest==2 ? C3_GOLD_HOP : C3_GOLD_LIFT;
++    case C3_GOLD_LOOK: case C3_DOWN_GOLD:
++    case C3_GOLD_RING: case C3_GOLD_NORTH:
++        if (c3.team==1 && !C3_HasKey(self,2)) return C3_GOLD_FETCH;
++        return dest==2 ? C3_GOLD_HOP : C3_GOLD_LIFT;
 +    case C3_GOLD_CLEAR: return C3_GOLD_LIFT;
 +    case C3_GOLD_LIFT: return C3_GOLD_EXIT;
 +    case C3_GOLD_EXIT: return C3_GOLD_TOP;
@@ -10399,8 +10419,6 @@ index 00000000..c7b53998
 +    case C3_TO_GOLD: return C3_DOWN_GOLD;
 +    case C3_TO_RED: return C3_DirectReturn(self,1) ? C3_DOWN_RED : C3_RED_FREIGHT;
 +    case C3_RED_FREIGHT: return C3_RED_VENT;
-+    case C3_RED_LOOK: case C3_DOWN_RED: return dest==1 ? C3_RED_HOP : C3_RED_WALK;
-+    case C3_GOLD_LOOK: case C3_DOWN_GOLD: return dest==2 ? C3_GOLD_HOP : C3_GOLD_LIFT;
 +    case C3_RED_HOP: return c3.team==1 ? C3_HOLD : C3_RED_CLEAR;
 +    case C3_GOLD_HOP: return c3.team==2 ? C3_HOLD : C3_GOLD_CLEAR;
 +    default: return C3_NONE;
@@ -10438,6 +10456,20 @@ index 00000000..c7b53998
 +        if (priority!=carrying ? priority : other->idx<self->idx) return 1;
 +    }
 +    return 0;
++}
++
++/* C3_MTRIGELEV ignores a plate entry while the car is moving.
++   A bot already standing on the upper plate will never generate a
++   second entered event. Tap jump only when the car has fully parked
++   below. Allow at most two calls on the same approach. */
++static int C3_RecallOverlook(const SithThing *self,int leg,int step,flex_t age)
++{
++    if (step!=2 || age<=4.0f || !(self->attach_flags&SITH_ATTACH_SURFACE)) return 0;
++    int red=leg==C3_RED_LOOK && self->sector->id==529;
++    if (!red && !(leg==C3_GOLD_LOOK && self->sector->id==517)) return 0;
++    const SithThing *car=Bot_NavThing(red ? 34 : 32);
++    return car && !car->trackParams.flags && car->curframe==0 &&
++        fabsf(car->position.z-(red ? -1.431f : -1.356f))<.047f;
 +}
 +
 +static int C3_Wait(SithThing *self, C3Mark *mark)
@@ -10710,6 +10742,13 @@ index 00000000..c7b53998
 +                                  leg==C3_RED_FREIGHT && nextLeg==C3_RED_VENT ? 4 : 0);
 +            }
 +            continue;
++        }
++        if (waiting && c3.reboard<2 && C3_RecallOverlook(self,leg,c3.step,age)) {
++            ++c3.reboard;
++            C3_Trace(self,"recall");
++            c3.since=bot.now;
++            C3_Steer(self,mark.x,mark.y,mark.mode|C3_TAKEOFF,engaged,0);
++            return;
 +        }
 +        if (waiting && age>4.0f && leg==C3_EAST_LIFT && self->sector->id==386 &&
 +            self->attach_flags && C3_Ready(22,1.944f)) {

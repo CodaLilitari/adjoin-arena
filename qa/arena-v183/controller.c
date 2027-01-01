@@ -6,7 +6,7 @@ static int tests;
 #define CHECK(x) do { ++tests; if (!(x)) {fprintf(stderr,"FAIL %d line %u %s\n",tests,(unsigned)__LINE__,#x); _Exit(71);} } while(0)
 static SithWorld world;
 static SithSector sectors[794];
-static SithThing things[5];
+static SithThing things[35];
 static void grant(int item) {
     sithInventory_g_aTypes[item].flags|=SITHINVENTORY_TYPE_REGISTERED;
     jkPlayer_playerInfos[0].aItems[item].amount=100;
@@ -287,7 +287,63 @@ __attribute__((constructor)) static void run_tests(void)
     CHECK(c3.stage==C3_GOLD_EXIT && c3.step==2);
     C3_Start(C3_TO_RED,0);
     CHECK(C3_Next(self,1)==C3_RED_FREIGHT);
+    /* A floor event is lost if the lift is moving. Only call a stationary
+       car from its own plate. A raised ring can bypass the exit key. */
+    unsigned char savedRoute[sizeof c3];
+    memcpy(savedRoute,&c3,sizeof c3);
+    int oldAttach=self->attach_flags;
+    world.numThingsLoaded=35;
+    world.numThings=34;
+    world.numSectors=794;
+    for (int side=1; side<=2; ++side) {
+        int leg=side==1 ? C3_RED_LOOK : C3_GOLD_LOOK;
+        int plate=side==1 ? 529 : 517;
+        int carId=side==1 ? 34 : 32;
+        int fetch=side==1 ? C3_RED_FETCH : C3_GOLD_FETCH;
+        int hop=side==1 ? C3_RED_HOP : C3_GOLD_HOP;
+        SithThing *car=&things[carId];
+        self->sector=&sectors[plate];
+        self->sector->id=plate;
+        self->attach_flags=SITH_ATTACH_SURFACE;
+        car->idx=carId;
+        car->type=SITH_THING_COG;
+        car->position.z=side==1 ? -1.431f : -1.356f;
+        CHECK(C3_RecallOverlook(self,leg,2,4.1f));
+        CHECK(!C3_RecallOverlook(self,leg,2,4.0f));
+        CHECK(!C3_RecallOverlook(self,leg,1,5.0f));
+        CHECK(!C3_RecallOverlook(self,side==1 ? C3_GOLD_LOOK : C3_RED_LOOK,2,5.0f));
+        car->trackParams.flags=1;
+        CHECK(!C3_RecallOverlook(self,leg,2,5.0f));
+        car->trackParams.flags=0;
+        self->attach_flags=0;
+        CHECK(!C3_RecallOverlook(self,leg,2,5.0f));
+        self->attach_flags=SITH_ATTACH_SURFACE;
+        car->curframe=1;
+        CHECK(!C3_RecallOverlook(self,leg,2,5.0f));
+        car->curframe=0;
+        car->position.z=side==1 ? -.481f : 2.144f;
+        CHECK(!C3_RecallOverlook(self,leg,2,5.0f));
+        C3_Start(leg,2);
+        c3.team=3-side;
+        CHECK(C3_Next(self,side)==fetch);
+        C3_Start(fetch,0);
+        CHECK(C3_Next(self,side)==(side==1 ? C3_RED_KEY : C3_GOLD_KEY));
+        C3_Start(leg,2);
+        c3.team=side;
+        CHECK(C3_Next(self,side)==hop);
+    }
+    self->sector=&sectors[0];
+    self->attach_flags=oldAttach;
+    world.numThingsLoaded=5;
+    world.numThings=4;
+    world.numSectors=3;
     grant(83);grant(84);
+    for (int side=1; side<=2; ++side) {
+        C3_Start(side==1 ? C3_RED_LOOK : C3_GOLD_LOOK,2);
+        c3.team=3-side;
+        CHECK(C3_Next(self,side)==(side==1 ? C3_RED_HOP : C3_GOLD_HOP));
+    }
+    memcpy(&c3,savedRoute,sizeof c3);
     CHECK(C3_DirectReturn(self,1) && C3_DirectReturn(self,2));
     CHECK(C3_Next(self,1)==C3_DOWN_RED);
     C3_Locate(self,2);

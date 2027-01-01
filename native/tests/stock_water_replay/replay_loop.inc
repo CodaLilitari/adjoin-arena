@@ -15,6 +15,12 @@ __typeof__(g_submodeFlags) g_submodeFlags;
 __typeof__(playerThingIdx) playerThingIdx;
 __typeof__(sithNet_MultiModeFlags) sithNet_MultiModeFlags;
 flex_t sithTime_g_secGameTime;
+/* The stock swimming fixture starts alive and runs with roleplay off.
+   The current controller reads the death prompt timer for quick respawn,
+   and sithControl_PlayerMovement checks the roleplay walking toggle. */
+uint32_t sithTime_g_msecGameTime;
+int sithControl_death_msgtimer;
+int jkRoleplay_IsLocalWalking(void) { return 0; }
 SithPlayer *sithPlayer_g_pLocalPlayer;
 void sithMulti_SendChat(const char *p,int a,int b){abort();}
 int sithInventory_IsInventoryAvailable(SithThing *t,int bin){return 0;}
@@ -123,10 +129,12 @@ static int play_exit(SithThing *me,int from,int to,SithSector *startSector,float
         int surf=!!(me->physicsParams.flags&SITH_PF_ONWATERSURFACE);
         ears.records[0].cue.kind=0;
         ears.records[0].last=bot.now;
+        /* Use the same 6, 7, 7 ms sequence as sithActor_Update below. */
+        sithTime_g_secGameTime=stepIndex/150.0f;
+        sithTime_g_msecGameTime=(uint32_t)((uint64_t)stepIndex*1000/150);
 #ifdef BANK_EVALUATION
         bankOwner="unknown";
         bankActionSeq=bankRevision=bankSample=0;
-        sithTime_g_secGameTime=stepIndex/150.0f;
 #endif
 #ifdef INDEPENDENT_MOTOR
         independent_tick(me,dry,tick,stepIndex,dt);

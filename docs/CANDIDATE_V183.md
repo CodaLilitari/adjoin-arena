@@ -22,9 +22,14 @@ filename fails the geometry check. Other maps keep the general navigator.
   corridors, grille, fan and lift. It checks the key in its own inventory,
   including when it rejoins a route after combat. If the short route is
   locked it can take the other entrance. In team games inbound and outbound
-  traffic use separate entrances to reduce jams.
+  traffic use separate entrances to reduce jams. A side entrance can
+  bypass the exit key. In that case the attacker loops around the flag
+  to collect the key before making the grab.
 * Teammates yield to an occupied lift and give the carrier priority.
   A bot can step off a pressure plate and reboard when the deck returns.
+  If it stepped on an overlook plate while the lift was moving, it can
+  hop to call the lift again once it parks below. This requires solid
+  footing and allows two attempts per approach.
   After a fall into the flooded route it can use normal swimming controls.
   A missed waypoint times out and gives the general navigator a chance
   to recover. A timeout is not itself a capture or proof of a stuck bot.
@@ -63,7 +68,7 @@ File transfer, spectator ingest and rendering use separate paths.
   `--engine PATH` to verify the patched tree and each controller source.
   The second test in the build guide relinks the production client first.
   A separate executable then tests synthetic worlds, including both guard
-  approaches and the earlier-than-expected lift boarding position.
+  approaches, early boarding, ignored floor contacts and missing keys.
 * `ADJOIN_RED_TRACE=1` enables the existing bot telemetry. Optional
   `ADJOIN_C3_TRACE=1` adds route events. `ADJOIN_CADENCE_TRACE=1` adds
   0.1 ms frame bins to the existing five-second timing windows.

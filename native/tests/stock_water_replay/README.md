@@ -2,6 +2,12 @@
 
 Use this Linux fixture to replay an observed swimmer state on an owned Canyon Oasis map. It runs one bot control update per chosen control frame and 150 physics steps per game second. It succeeds after the actor stays attached to a floor in the requested dry sector for 38 consecutive physics steps. Drowning, an unavailable exit edge, or 60 simulated seconds without a supported landing fail the run.
 
+The swimmer starts alive with the death prompt timer cleared and roleplay
+walking disabled. The replay supplies those inputs to the current JKWeb
+controller. Seconds and milliseconds both come from the completed 150 Hz
+physics steps. The first three increments are 6, 7 and 7 ms. This applies to
+ordinary playback and to the independent motor tests.
+
 Provide a patched JKWeb engine checkout with its dependency headers, the native CMake build directory used by the other bot tests, and your own extracted Canyon Oasis JKL. The build directory must contain `CMakeFiles/sith_engine.dir/flags.make` and the generated headers referenced by its include paths. Run from the repository root. Set the shell variables below from the observed state, using game units for position and vertical speed, degrees for pitch and yaw, hexadecimal for physics flags, and milliseconds for endurance.
 
 ```sh

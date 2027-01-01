@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "6c96efce24be067c6d88d990b00376c38b09b6fabd9b934ccc7b0c8bf1f87f6d"
+      "sha256": "80b655741c71b68407bf06c7c7e55e325a8662742b73b06afe762ffb15638b6d"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -498,7 +498,7 @@
     },
     "docs/CANDIDATE_V183.md": {
       "mode": 420,
-      "sha256": "a1c34de40cc07f7bd58dcca36834f4239ea0ccc0e7fd51670d178788efbde9d8"
+      "sha256": "515048167d919abad9204926ed4103016322983b6e7e2515537182cbb0800e8b"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -1094,7 +1094,7 @@
     },
     "native/build_jkzone.py": {
       "mode": 420,
-      "sha256": "12b0eb886a114b1bbc364b037105de61f2db2b80a73e29e75ff298f4b27d613d"
+      "sha256": "d1049c6cc97336100963595d50d0e6375623ae14ed6eea7c1fc4a85d0ede71f1"
     },
     "native/build_planner_go.py": {
       "mode": 420,
@@ -1178,7 +1178,7 @@
     },
     "native/candidate/bot-openjedaii-v183.patch": {
       "mode": 420,
-      "sha256": "570ade12eee7c10f4400d162ca67b6597a12d303f8c9a918ad028a8253ffdd58"
+      "sha256": "2dc0368a902851bd371a3cff1133bee60ba194bf828a44aeaf64c0bdd61968f1"
     },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
@@ -1458,11 +1458,11 @@
     },
     "native/jkzone-openjedaii-v183-build.json": {
       "mode": 420,
-      "sha256": "1038513f4c3bca82467f483fa9d8df2ff004dc4f7a1b1484365dddffeec4afe8"
+      "sha256": "f9785d56bf8fa214e93b320251fd90f6893382fe9d2c65301813d636d5d933f4"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "934a9db051ea80593adb132ac042cbd6e4317ba464a1d7f785dfbce902c522c9"
+      "sha256": "965138363e949172e644f058fae5328ca705025a6ac84bebaf7f3274c725abeb"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -1726,7 +1726,7 @@
     },
     "native/tests/stock_water_replay/README.md": {
       "mode": 420,
-      "sha256": "fe1b34eee41df94461214afc0a47b780a5420f906c82b02a870ab00ad777815c"
+      "sha256": "361940828a7404c986fde9138d87201a76398def6f0893d4da0ee9ac17384763"
     },
     "native/tests/stock_water_replay/bank_cases.tsv": {
       "mode": 420,
@@ -1790,7 +1790,7 @@
     },
     "native/tests/stock_water_replay/replay_loop.inc": {
       "mode": 420,
-      "sha256": "9d8d63ce75843fb37bbf1197c821a7f00b35f8cd2062a686030bdd925bd23b53"
+      "sha256": "8a2e0650859b949e1f8df86009ab5124396be4cf55fc219738171d03b20e1bf2"
     },
     "native/tests/stock_water_replay/replay_trace.inc": {
       "mode": 420,
@@ -2498,7 +2498,7 @@
     },
     "qa/arena-v183/controller.c": {
       "mode": 420,
-      "sha256": "3a59d73f5ea300ed700eab79084453205d18d10652442f5a1ed31151eaddb97e"
+      "sha256": "42b7de5db7297a8cf8824d3f91b43333bf983832eb7412d5b7f37a23ec74c1ec"
     },
     "qa/arena-v183/verify.py": {
       "mode": 420,
