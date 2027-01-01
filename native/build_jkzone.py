@@ -29,7 +29,7 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "afab1e7ca0cd42d5511d9a0b12f1bb8c88c29f25"
-TREE = "7c202e0b139a7d213426d203676b7dd91961752f"
+TREE = "7e04c8e12519b94c527b61d9fe1b120077d9535d"
 PATCH = "native/candidate/bot-openjedaii-v183.patch"
 LIBRARIES = "bin/bots-linux-x86_64"
 KIT = "jkzone-relink-linux-x86_64.tar.gz"

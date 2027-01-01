@@ -1,6 +1,6 @@
 # Native JKZone candidate v183
 
-Version `0.8.3-dev.183` is a local development build. Public 0.8.2 contains
+Version `0.8.3-dev.183.1` is a local development build. Public 0.8.2 contains
 [v182](CANDIDATE_V182.md). The [v183 receipt](../native/jkzone-openjedaii-v183-build.json)
 pins the engine, full patch, client, controller and synchronization objects,
 relink kit, and [test inputs](../qa/arena-v183/). The [build guide](../native/README.md#native-headless-jkzone-build-openjedaii)
@@ -45,6 +45,12 @@ no wound bonus. Combat behaviors previously tuned to a first-life window
 keep that timing. Fair perception follows a recent observed position and
 sector. Death, replacement and expired sightings invalidate the pursuit.
 Actor memory survives a target switch, with identity checks for reused slots.
+
+Revision 183.1 also checks the MotS weapon selector. A stale zero after
+a respawn no longer prompts an extra saber draw outside close range.
+A player with just the Bryar and a saber can still draw at close range,
+respond to an immobile enemy or finish a visibly wounded local actor.
+A low reading on a remote player cannot veto a trip to get a gun.
 
 Allied multiplayer actors join the normal player protection tests for
 movement across a shot, blast radius, Force and saber attacks. The bot

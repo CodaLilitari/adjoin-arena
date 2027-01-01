@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "2a62c618ae7850d755a5ac840279da53cef6b3853065b2601c02c2ef64346bd4"
+      "sha256": "c8743455c7c144065b5592b978790eac96204aaf8232a8885357ac302ff55118"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -42,7 +42,7 @@
     },
     "VERSION": {
       "mode": 420,
-      "sha256": "09283a9b9bd9e8f8df639d02cdc362696918d8a198bc188740378ca4cb437c88"
+      "sha256": "8518fae585faeef674ee58263a3781a286fc1cccf99a041ea4f040a25cdfd294"
     },
     "app.py": {
       "mode": 420,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "80b655741c71b68407bf06c7c7e55e325a8662742b73b06afe762ffb15638b6d"
+      "sha256": "4bbbff11fa1c42252d57c844450434b9260837a3218018c1819d88d9cbe92cde"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -498,7 +498,7 @@
     },
     "docs/CANDIDATE_V183.md": {
       "mode": 420,
-      "sha256": "515048167d919abad9204926ed4103016322983b6e7e2515537182cbb0800e8b"
+      "sha256": "6a3d4d3b514104fc8170adbc5923b0c1656378062ed7ab6db03f251019f29867"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -1094,7 +1094,7 @@
     },
     "native/build_jkzone.py": {
       "mode": 420,
-      "sha256": "d1049c6cc97336100963595d50d0e6375623ae14ed6eea7c1fc4a85d0ede71f1"
+      "sha256": "362f956aafb7a93d4090ef6673b73d2e50e1f8193a8b1a68ca343081e2af3aa9"
     },
     "native/build_planner_go.py": {
       "mode": 420,
@@ -1178,7 +1178,7 @@
     },
     "native/candidate/bot-openjedaii-v183.patch": {
       "mode": 420,
-      "sha256": "2dc0368a902851bd371a3cff1133bee60ba194bf828a44aeaf64c0bdd61968f1"
+      "sha256": "3df97da4f33510b955444cee213e81b277605318d0a2438e765abf301f9a240b"
     },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
@@ -1458,11 +1458,11 @@
     },
     "native/jkzone-openjedaii-v183-build.json": {
       "mode": 420,
-      "sha256": "f9785d56bf8fa214e93b320251fd90f6893382fe9d2c65301813d636d5d933f4"
+      "sha256": "90c936d682bf00617cb3df92fe45c2bf2214556fc61c00b0ad0b7e68b9620ddd"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "965138363e949172e644f058fae5328ca705025a6ac84bebaf7f3274c725abeb"
+      "sha256": "b439d436e925275ce9e5e0e531b64084cd53d1a728714636ed56532884c42ede"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -2498,7 +2498,7 @@
     },
     "qa/arena-v183/controller.c": {
       "mode": 420,
-      "sha256": "42b7de5db7297a8cf8824d3f91b43333bf983832eb7412d5b7f37a23ec74c1ec"
+      "sha256": "3f962d87679078674ba8f4832f40b4a98fe46331e5d64619d28fe3560c9ca99f"
     },
     "qa/arena-v183/verify.py": {
       "mode": 420,
@@ -5098,5 +5098,5 @@
     }
   },
   "schema": 1,
-  "version": "0.8.3-dev.183"
+  "version": "0.8.3-dev.183.1"
 }

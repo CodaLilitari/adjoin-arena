@@ -19348,10 +19348,10 @@ index 00000000..0deb06d9
 +#endif /* _JKBOTMOTS_H */
 diff --git a/src/AI/jkBotMots.inc b/src/AI/jkBotMots.inc
 new file mode 100644
-index 00000000..4afb3a5c
+index 00000000..74c5a688
 --- /dev/null
 +++ b/src/AI/jkBotMots.inc
-@@ -0,0 +1,1519 @@
+@@ -0,0 +1,1527 @@
 +/* Copyright (c) 2026 Coda Lilitari. SPDX-License-Identifier: MIT
 + *
 + * Runtime Mysteries of the Sith (Main_bMotsCompat) combat, Force, Personality
@@ -19817,7 +19817,7 @@ index 00000000..4afb3a5c
 +{
 +    if (!Main_bMotsCompat || bot.sabersOnly || !self || !target || Bot_MotsHasHeavierGun(self))
 +        return 0;
-+    if (target->actorParams.health>0.0f && target->actorParams.health<35.0f) return 0;
++    if (Bot_KnownWound(target,35.0f)) return 0;
 +    if (mots.unarmedSince<0.0f || bot.now-mots.unarmedSince<=5.0f) return 0;
 +    for (int n=0;n<bot.nNodes;n++) {
 +        int idx=bot.nodes[n].item;
@@ -20043,6 +20043,16 @@ index 00000000..4afb3a5c
 +    return primary;
 +}
 +
++/* A remote player can still report zero after respawning. Use a
++   visible movement restriction or a known wound for the longer approach.
++   Contact, bolt defense and close-range draws have their own tests. */
++static int Bot_MotsFinishable(const SithThing *target)
++{
++    return target && ((target->actorParams.flags&SITH_AF_IMMOBILE) ||
++        (Bot_HealthKnown(target) && target->actorParams.health>0.0f &&
++         target->actorParams.health<=50.0f));
++}
++
 +static int Bot_MotsSelectWeapon(SithThing *self, flex_t distance)
 +{
 +    int current=sithInventory_GetCurrentWeapon(self);
@@ -20168,9 +20178,7 @@ index 00000000..4afb3a5c
 +                else if (!Bot_MotsHasAnyRangedGun(self) && !(self->sector->flags&SITH_SECTOR_UNDERWATER))
 +                    score=!target ? 44.0f : ((distance<0.68f && fabsf(dz)<=0.34f) ? 58.0f : 22.0f);
 +                else if (!Bot_MotsHasHeavierGun(self) && !(self->sector->flags&SITH_SECTOR_UNDERWATER)) {
-+                    int finishWindow=target && (target->actorParams.health<=50.0f ||
-+                                                (target->actorParams.flags&SITH_AF_IMMOBILE)) &&
-+                                     distance<0.66f && fabsf(dz)<=0.30f;
++                    int finishWindow=distance<0.66f && fabsf(dz)<=0.30f && Bot_MotsFinishable(target);
 +                    score=finishWindow ? 89.0f :
 +                        ((target && distance<0.46f && fabsf(dz)<=0.28f) ? 60.0f : 24.0f);
 +                } else score=20.0f;

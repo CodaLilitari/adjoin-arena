@@ -46,10 +46,77 @@ static void prepare(void) {
     sithPlayer_g_pLocalPlayer=&jkPlayer_playerInfos[0];
     grant(JKBM_STRIFLE);grant(JKBM_ENERGY);
 }
+#ifndef BASELINE
+/* In MotS guns, do not turn a respawn into a long saber lunge. */
+static void check_mots_draw(SithThing *self,SithThing *peer,SithThing *actor)
+{
+    static unsigned char before[sizeof(bot)], weapons[sizeof(mots)];
+    memcpy(before,&bot,sizeof(bot));
+    memcpy(weapons,&mots,sizeof(mots));
+    SithPlayer player=*self->actorParams.pPlayer;
+    SithThing original=*peer;
+    int pistolFlags=sithInventory_g_aTypes[JKBM_BRYAR].flags;
+    int saberFlags=sithInventory_g_aTypes[JKBM_SABER].flags;
+    self->actorParams.pPlayer->aItems[JKBM_STRIFLE].amount=0;
+    grant(JKBM_BRYAR);
+    grant(JKBM_SABER);
+    self->actorParams.pPlayer->curWeaponID=JKBM_BRYAR;
+    peer->position=(rdVector3){.56f,0,0};
+    bot.targetSlot=1;
+    bot.targetNetId=jkPlayer_playerInfos[1].playerNetId;
+    bot.targetGuid=peer->guid;
+    bot.targetSignature=peer->signature;
+    CHECK(!Bot_MotsHasHeavierGun(self) && Bot_MotsHasWeapon(self,JKBM_BRYAR));
+
+    const int hp[]={100,0,1,50,51};
+    for (int i=0;i<5;i++) {
+        peer->actorParams.health=hp[i];
+        CHECK(Bot_CurrentTarget(self)==peer);
+        bot.nextSelect=0;
+        mots.wantWeapon=0;
+        CHECK(Bot_MotsSelectWeapon(self,.56f)==JKBM_BRYAR);
+        CHECK(!mots.wantWeapon);
+    }
+    peer->actorParams.health=0;
+    peer->actorParams.flags|=SITH_AF_IMMOBILE;
+    Bot_MotsSelectWeapon(self,.56f);
+    CHECK(mots.wantWeapon==JKBM_SABER);
+    peer->actorParams.flags&=~SITH_AF_IMMOBILE;
+    bot.nextSelect=0;
+    mots.wantWeapon=0;
+    memset(bot.keys,0,sizeof(bot.keys));
+    peer->position=(rdVector3){.455f,0,0};
+    Bot_MotsSelectWeapon(self,.455f);
+    CHECK(mots.wantWeapon==JKBM_SABER);
+
+    /* A known wound on an actor retains its inclusive upper bound. */
+    flex_t oldHp=actor->actorParams.health;
+    actor->actorParams.health=50;
+    CHECK(Bot_MotsFinishable(actor));
+    actor->actorParams.health=50.01f;
+    CHECK(!Bot_MotsFinishable(actor));
+    actor->actorParams.health=0;
+    CHECK(!Bot_MotsFinishable(actor));
+    CHECK(!Bot_MotsFinishable(NULL));
+    actor->actorParams.health=oldHp;
+    *self->actorParams.pPlayer=player;
+    *peer=original;
+    sithInventory_g_aTypes[JKBM_BRYAR].flags=pistolFlags;
+    sithInventory_g_aTypes[JKBM_SABER].flags=saberFlags;
+    memcpy(&bot,before,sizeof(bot));
+    memcpy(&mots,weapons,sizeof(mots));
+    fprintf(stderr,"MotS after a respawn: held the pistol, kept close and immobile draws\n");
+}
+#endif
+
+
 __attribute__((constructor)) static void run_tests(void)
 {
     prepare();
     SithThing *self=&things[0],*peer=&things[1],*actor=&things[4];
+#ifndef BASELINE
+    check_mots_draw(self,peer,actor);
+#endif
     peer->position=(rdVector3){2,0,0};
     CHECK(Bot_ThingCount()==5);
     CHECK(Bot_MotsHasHeavierGun(self));
