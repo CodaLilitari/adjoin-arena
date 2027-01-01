@@ -1,6 +1,6 @@
 # Native JKZone candidate v183
 
-Version `0.8.3-dev.183.2` is a local development build. Public 0.8.2 contains
+Version `0.8.3-dev.183.3` is a local development build. Public 0.8.2 contains
 [v182](CANDIDATE_V182.md). The [v183 receipt](../native/jkzone-openjedaii-v183-build.json)
 pins the engine, full patch, client, controller and synchronization objects,
 relink kit, and [test inputs](../qa/arena-v183/). The [build guide](../native/README.md#native-headless-jkzone-build-openjedaii)
@@ -12,7 +12,7 @@ Use the native Linux x86-64 JKZone host with Jedi Knight, the stock JK1CTF
 episode, C3 and no Force. The route controller checks the map, door scripts,
 lifts, fan and CTF state before it takes over. It stays out of MotS, known
 conversion modes, companions and Force play. A changed map with the same
-filename fails the geometry check. Other maps keep the general navigator.
+filename fails the geometry check. Two free-for-all maps have separate routes in 183.3.
 
 * At the base, a runner lines up the gap, jumps across the flag pad and waits
   for the game to attach the flag. An unsuccessful touch can trigger a retry.
@@ -40,6 +40,38 @@ filename fails the geometry check. Other maps keep the general navigator.
 
 All movement goes through player inputs. The controller does not relocate
 the player, open doors remotely, grant inventory or award points.
+
+## TSK Castle and Acrophobia
+
+Revision 183.3 adds two routes for native Jedi Knight free-for-all games
+with guns and no Force. The launcher uses the same client for all seats.
+Each map is checked against the filename, the sector and surface counts and
+the SHA-256 of the JKL file resolved by the engine. Renamed, modified and
+unrecognised levels keep the general navigator. A different script package
+on identical level geometry may behave differently.
+
+* **TSK Castle** (tskcs.jkl) features a north launcher, a west passage, a
+  high alcove and a teleporter. On the east side a normal use action can
+  recall the lift or send it away and expose the lower tunnel. A bot can
+  check the stockroom and run the tunnel, then jump through its exit. The
+  shield well has a separate switch from the water control.
+* **Acrophobia (Conc Fest)** (acrophobia.jkl in the three-map pack) has
+  rifles behind the outer corners, a central lift, narrow ledges and
+  side passages. The route crosses the elevated walk and brakes for a
+  landing on a solid shelf. The two other maps in this pack are unchanged.
+
+The routes steer through normal controls. The fighter retains its current
+target and aim during contact. A patrol can discover a camper by reaching
+a sightline. It has no input for a hidden opponent's coordinates. The new
+code does not set position, inventory, health, spawn or speed. It reuses
+the existing map checksum at load. No practice database, player logs or
+level assets are required in the package. To inspect route transitions in
+a local lab, set ADJOIN_MAP_TRACE=1 for the client.
+
+The two recognised JKL files have these SHA-256 digests.
+
+    d93af189ec8b02e5939fb28f698e447cfa59f58aa6cea99dbb70da6228581b36  tskcs.jkl
+    4dde62f6434224fb41814b463a0f4d844dbfdcdc14af87700cb960b2dd44736a  acrophobia.jkl
 
 ## Multiplayer targeting
 

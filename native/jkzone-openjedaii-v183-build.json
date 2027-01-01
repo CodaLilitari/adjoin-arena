@@ -6,16 +6,16 @@
   "game_assets_included": false,
   "qa": "qa/arena-v183/verify.py",
   "patch": "native/candidate/bot-openjedaii-v183.patch",
-  "patched_tree": "5d03db261507a2f2bd6996f152f4b2b66a79bd3f",
+  "patched_tree": "009919e2045448212310b67db769d33a125994c0",
   "build_script": "native/build_jkzone.py",
   "source_origin": "Check out base_commit and apply the patch. patched_tree is the resulting git tree.",
   "build": "Rebuilt using native/build_jkzone.py with Ubuntu 24.04 (Noble) target libraries. The packaged executable also matches an independent relink of the v182 kit after recompiling only jkBot.c and sithMulti.c.",
   "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
   "linker": "GNU ld (GNU Binutils for Ubuntu) 2.46",
-  "client_sha256": "3dea9106233681c40128df772ffe920103ab8edca44d7203d25aa55669adf847",
+  "client_sha256": "e5743b77bb07f390a67dd615df94823bd89fba8e6f11e506ee268a339b5897b5",
   "kit_members": 354,
   "controller_object": "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o",
-  "controller_object_sha256": "94da7e58e265b8d5615e59cb881639652163b0857799421d9e3b7d0be788a793",
+  "controller_object_sha256": "f597a56df4c5c00ee078cbb58cc108f1690a6ff99149d5424a6850ae4aa38f20",
   "baseline_receipt": "native/jkzone-openjedaii-v182-build.json",
   "baseline_client_sha256": "57e5dcb0a5ccf2a1d8b4a39a31380ef875f83a3ed7f761868841c2c1acddf86d",
   "changed_controller_sources": [
@@ -23,6 +23,7 @@
     "jkBotBehavior.inc",
     "jkBotC3.inc",
     "jkBotCombat.inc",
+    "jkBotCustomMaps.inc",
     "jkBotFlight.inc",
     "jkBotForce.inc",
     "jkBotMots.inc",
@@ -32,7 +33,7 @@
     "jkBotSbxLoco.inc"
   ],
   "controller_sources": {
-    "jkBot.c": "99f0c63700c0d11645383f3b3ac56cc0cdfbabce3a830bdd47de158b0f3ef5af",
+    "jkBot.c": "bb0d12be1b05ad97bd4419c56cc62bfca55126b2a90f9aa8302eae8ccb6f1b1e",
     "jkBot.h": "49d0478d709b532ef10fd0bc6721d0474a3df45c674f45d244f0c5c907c00bf4",
     "jkBotBehavior.h": "b6c5cd3d9c75a4397fa66fbb1a27896be451568a3b2d56aeaf71b876a3d76f2d",
     "jkBotBehavior.inc": "0fc7445b566ac8bf2119ae12e1bd3c8097d434429a3d30697703f872f7a87041",
@@ -42,6 +43,7 @@
     "jkBotC3Door.h": "7ea2203107941d713883da63c047e85b7dc32ebb273e48cb4eaa702f8c56ffd6",
     "jkBotCombat.inc": "89e09a9d02310d8f31f65d3fda04cc4c0d19943ad81867d39580c3286348fc15",
     "jkBotCompanion.inc": "786289a538c311daec06844771ee2b9bc43e776badc03185de13fa10d1516c79",
+    "jkBotCustomMaps.inc": "4996766177377bde92f27d2239f228a033e0c6de76e838f50bae7e1d551cc8cd",
     "jkBotFlight.inc": "128d827bfe3a65e42321a89318c2fa60929141f847d94a8e7d7da11eab7cdc75",
     "jkBotForce.inc": "41252cc2a79a032bcabdc86b8d6a51e738a7e785f3339d25438bbc1020dc7df2",
     "jkBotHearing.inc": "8b4ff4d06d053d110e3b1ebf9cc119f92124699b28d7e7084218eb91cfb185ac",
@@ -66,6 +68,7 @@
     "jkBotWaterExit.inc": "a49b9f685e10cb71228d722638140b1a54d32fe04c1220d76d0e5ef075478941"
   },
   "notes": [
+    "Map-checked no-Force FFA gun routes for TSK Castle and Acrophobia use player controls without a practice database.",
     "Only a joining player stalled on the correct bottom car can request a single centered hop. A hop uses the first ordinary reboarding attempt.",
     "MotS weapon selection ignores apparent wounds on remote players after respawn. Close contact and immobility remain independent reasons to draw.",
     "Stock JK1CTF C3 no-Force service routes use normal controls and checked map resources.",
@@ -75,8 +78,8 @@
   ],
   "files": {
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
-      "bytes": 10420960,
-      "sha256": "3dea9106233681c40128df772ffe920103ab8edca44d7203d25aa55669adf847"
+      "bytes": 10441440,
+      "sha256": "e5743b77bb07f390a67dd615df94823bd89fba8e6f11e506ee268a339b5897b5"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "bytes": 3687248,
@@ -87,41 +90,41 @@
       "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
     },
     "docs/CANDIDATE_V183.md": {
-      "bytes": 5675,
-      "sha256": "5fb880e836d681363dc8936a92f94d0cbc18b02aea32a3ab13bb6b358b05f196"
+      "bytes": 7502,
+      "sha256": "f9c8a8e3d65e283ec08cd28479ca0e8fa5b13f3c0f859f13ffb8ad9c54738877"
     },
     "native/build_jkzone.py": {
       "bytes": 10198,
-      "sha256": "3287bc98bcc75128917236c8306bbd97498bd74340fc2dbe00e32edc5dcb7c7a"
+      "sha256": "7815557dc310923c8cb581fb6e71a9e0b6100c4d114c02c5984d4999071b7e6b"
     },
     "native/candidate/bot-openjedaii-v183.patch": {
-      "bytes": 2341934,
-      "sha256": "9907b9b48dfbce661e4310ee3e98140d99d430ce4c62a31bddf563d14aa9dcd5"
+      "bytes": 2370212,
+      "sha256": "452e2d758760da653f07e20200c28f6d1f95ea005ea7dffbb82f1434b7840c34"
     },
     "native/jkzone-openjedaii-v182-build.json": {
       "bytes": 6154,
       "sha256": "076872804a517af5b992118717465c17517b0b95da79219cad018685f4348ef3"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
-      "bytes": 7799321,
-      "sha256": "9a2803308de59a26da4df9d609f4e3366e6168c1a6cfe86a19b8548d034eb93c"
+      "bytes": 7818795,
+      "sha256": "376e1ce93978233021f3ee2c4bd486476c87dc875a5f36a8c801f56ae74b3b53"
     },
     "qa/arena-v183/check_controller.py": {
       "bytes": 3142,
       "sha256": "f83d97dd65babd2a02a8dfc146c4aad59ca7c3ca611d63c3394fc4cd34d105ca"
     },
     "qa/arena-v183/controller.c": {
-      "bytes": 21902,
-      "sha256": "77abb4b7a78f4fb49f4ac00402b207159d82eb0a99aabd5e610d3214bfbad613"
+      "bytes": 28390,
+      "sha256": "b7e5b03b69e23a57464a677391eebab418c6ba4b2f0d44be745f2483a2c024cb"
     },
     "qa/arena-v183/verify.py": {
-      "bytes": 6181,
-      "sha256": "d079e3020f19a8bf349ce16b2ffa371e67513e5d0435ebe2c029b96aa4678ac9"
+      "bytes": 6204,
+      "sha256": "23cf37e5f45c6a48b5d7c2394eb75dd1e4bd11e9c2a03a909936aea65db0a002"
     }
   },
   "join_source_sha256": "225462b25286f5d69fcd4efecd19c74d6f83c5838a43b84a9c97d44db0eae158",
-  "kit_sha256": "9a2803308de59a26da4df9d609f4e3366e6168c1a6cfe86a19b8548d034eb93c",
-  "patch_sha256": "9907b9b48dfbce661e4310ee3e98140d99d430ce4c62a31bddf563d14aa9dcd5",
+  "kit_sha256": "376e1ce93978233021f3ee2c4bd486476c87dc875a5f36a8c801f56ae74b3b53",
+  "patch_sha256": "452e2d758760da653f07e20200c28f6d1f95ea005ea7dffbb82f1434b7840c34",
   "join_object": "CMakeFiles/sith_engine.dir/src/Dss/sithMulti.c.o",
   "join_object_sha256": "e254d066dcf263e5514ed54c566c482ea0f6e10d078789ff92f14217f9629fd5"
 }

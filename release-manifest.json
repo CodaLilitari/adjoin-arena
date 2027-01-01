@@ -30,7 +30,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "8fe153c99589debbd6160adaa7feda1fbf915274ffb2615d7c9640a20d4a6914"
+      "sha256": "270d38c8c611a19fea91eb0a90957791ceef8d1187345058e402abbd4d407871"
     },
     "Start-Server.command": {
       "mode": 493,
@@ -42,7 +42,7 @@
     },
     "VERSION": {
       "mode": 420,
-      "sha256": "04c7988168a3aaf72d9bf22ed6557a4aa42bb8cf77c27a3a296524a3137ac689"
+      "sha256": "500d0f24b61679356d3296f3a25e55e4707c08b895efe1423a1847ffa7bd1559"
     },
     "app.py": {
       "mode": 420,
@@ -66,7 +66,7 @@
     },
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "mode": 493,
-      "sha256": "3dea9106233681c40128df772ffe920103ab8edca44d7203d25aa55669adf847"
+      "sha256": "e5743b77bb07f390a67dd615df94823bd89fba8e6f11e506ee268a339b5897b5"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "mode": 493,
@@ -498,7 +498,7 @@
     },
     "docs/CANDIDATE_V183.md": {
       "mode": 420,
-      "sha256": "5fb880e836d681363dc8936a92f94d0cbc18b02aea32a3ab13bb6b358b05f196"
+      "sha256": "f9c8a8e3d65e283ec08cd28479ca0e8fa5b13f3c0f859f13ffb8ad9c54738877"
     },
     "docs/CHAT_ADMIN.md": {
       "mode": 420,
@@ -1094,7 +1094,7 @@
     },
     "native/build_jkzone.py": {
       "mode": 420,
-      "sha256": "3287bc98bcc75128917236c8306bbd97498bd74340fc2dbe00e32edc5dcb7c7a"
+      "sha256": "7815557dc310923c8cb581fb6e71a9e0b6100c4d114c02c5984d4999071b7e6b"
     },
     "native/build_planner_go.py": {
       "mode": 420,
@@ -1178,7 +1178,7 @@
     },
     "native/candidate/bot-openjedaii-v183.patch": {
       "mode": 420,
-      "sha256": "9907b9b48dfbce661e4310ee3e98140d99d430ce4c62a31bddf563d14aa9dcd5"
+      "sha256": "452e2d758760da653f07e20200c28f6d1f95ea005ea7dffbb82f1434b7840c34"
     },
     "native/candidate/candidate-v125.patch": {
       "mode": 420,
@@ -1458,11 +1458,11 @@
     },
     "native/jkzone-openjedaii-v183-build.json": {
       "mode": 420,
-      "sha256": "7b1b6f247db170c127a03aab9813bae32e4987eaef0dfa9785f7c20d1b0fef85"
+      "sha256": "50938748edcfc41b7b5d63db4c6270e897d1e81bbf92acfc59f9e2ad194bd0d7"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
       "mode": 420,
-      "sha256": "9a2803308de59a26da4df9d609f4e3366e6168c1a6cfe86a19b8548d034eb93c"
+      "sha256": "376e1ce93978233021f3ee2c4bd486476c87dc875a5f36a8c801f56ae74b3b53"
     },
     "native/navigation-memory.patch": {
       "mode": 420,
@@ -2498,11 +2498,11 @@
     },
     "qa/arena-v183/controller.c": {
       "mode": 420,
-      "sha256": "77abb4b7a78f4fb49f4ac00402b207159d82eb0a99aabd5e610d3214bfbad613"
+      "sha256": "b7e5b03b69e23a57464a677391eebab418c6ba4b2f0d44be745f2483a2c024cb"
     },
     "qa/arena-v183/verify.py": {
       "mode": 420,
-      "sha256": "d079e3020f19a8bf349ce16b2ffa371e67513e5d0435ebe2c029b96aa4678ac9"
+      "sha256": "23cf37e5f45c6a48b5d7c2394eb75dd1e4bd11e9c2a03a909936aea65db0a002"
     },
     "qa/bespin-rim-guard-pair-paced-2x.json": {
       "mode": 420,
@@ -5098,5 +5098,5 @@
     }
   },
   "schema": 1,
-  "version": "0.8.3-dev.183.2"
+  "version": "0.8.3-dev.183.3"
 }

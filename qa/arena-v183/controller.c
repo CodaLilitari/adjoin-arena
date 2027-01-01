@@ -525,6 +525,122 @@ __attribute__((constructor)) static void run_tests(void)
             }
         }
     }
+
+    /* Use the same resolved map identity as Transfer_Context. No game
+       files or stubbed actions needed for these scope and route checks. */
+    const char *castle="d93af189ec8b02e5939fb28f698e447cfa59f58aa6cea99dbb70da6228581b36";
+    const char *acro="4dde62f6434224fb41814b463a0f4d844dbfdcdc14af87700cb960b2dd44736a";
+    nav.ctf=0;nav.ktfy=0;nav.objective=BOT_OBJECTIVE_NONE;
+    Main_bMotsCompat=0;bot.forceEnabled=0;bot.sabersOnly=0;mano.version=0;
+    sithNet_MultiModeFlags=0x90;
+    strcpy(world.map_jkl_fname,"tskcs.jkl");
+    world.numSectors=104;world.numSurfaces=937;
+    self->sector=&sectors[0];self->sector->id=1;
+    CustomMaps_Init(castle);CHECK(customMaps.kind==MAP_CASTLE);
+    CM_Set(TK_CROWN,1,-1);
+    CustomMaps_Init(acro);CHECK(!customMaps.kind && !customMaps.path);
+    CustomMaps_Init(NULL);CHECK(!customMaps.kind);
+    CustomMaps_Init("");CHECK(!customMaps.kind);
+    char modified[65];strcpy(modified,castle);modified[63]='0';
+    CustomMaps_Init(modified);CHECK(!customMaps.kind);
+    --world.numSectors;CustomMaps_Init(castle);CHECK(!customMaps.kind);++world.numSectors;
+    --world.numSurfaces;CustomMaps_Init(castle);CHECK(!customMaps.kind);++world.numSurfaces;
+    strcpy(world.map_jkl_fname,"other.jkl");CustomMaps_Init(castle);CHECK(!customMaps.kind);
+    strcpy(world.map_jkl_fname,"tskcs.jkl");
+    Main_bMotsCompat=1;CustomMaps_Init(castle);CHECK(!customMaps.kind);Main_bMotsCompat=0;
+    CustomMaps_Init(castle);
+    bot.now=33;red.life=2;
+    bot.axes[INPUT_FUNC_SLIDE]=.125f;
+    bot.keys[INPUT_FUNC_ACTIVATE]=0;
+#define TEST_DISALLOWED(condition,off) do { \
+        condition; customMaps.life=2; CustomMaps_Step(self,NULL); \
+        CHECK(customMaps.life==-1 && bot.axes[INPUT_FUNC_SLIDE]==.125f && !bot.keys[INPUT_FUNC_ACTIVATE]); \
+        off; \
+    } while(0)
+    TEST_DISALLOWED(bot.forceEnabled=1,bot.forceEnabled=0);
+    TEST_DISALLOWED(bot.sabersOnly=1,bot.sabersOnly=0);
+    TEST_DISALLOWED(Main_bMotsCompat=1,Main_bMotsCompat=0);
+    TEST_DISALLOWED(nav.ctf=1,nav.ctf=0);
+    TEST_DISALLOWED(nav.ktfy=1,nav.ktfy=0);
+    TEST_DISALLOWED(sithNet_MultiModeFlags=MULTIMODEFLAG_COOP,sithNet_MultiModeFlags=0x80);
+    TEST_DISALLOWED(sithNet_MultiModeFlags=MULTIMODEFLAG_TEAMS,sithNet_MultiModeFlags=0x80);
+    TEST_DISALLOWED(mano.version=2,mano.version=0);
+    TEST_DISALLOWED(companion.policy.mode=CP_RESOURCE,companion.policy.mode=0);
+#undef TEST_DISALLOWED
+    CustomMaps_Step(NULL,peer);CHECK(customMaps.life==-1);
+    self->position=(rdVector3){4.15f,-1.65f,.319f};
+    self->sector->id=103;
+    bot.rawTurn=.27f;bot.rawPitch=-.13f;
+    CustomMaps_Step(self,peer);
+    CHECK(customMaps.life==red.life && customMaps.path==TK_STOCK);
+    CHECK(bot.rawTurn==.27f && bot.rawPitch==-.13f);
+    CHECK(!bot.keys[INPUT_FUNC_ACTIVATE]);
+    customMaps.turns=1;
+    CustomMaps_Step(self,peer);CHECK(!customMaps.turns);
+    self->sector->id=99;
+    CustomMaps_Step(self,peer);CHECK(customMaps.path==TK_UNDER && customMaps.step==3);
+    self->sector->id=0;
+    self->position=(rdVector3){0,.62f,.119f};
+    CustomMaps_Step(self,peer);CHECK(customMaps.path==CM_NONE && customMaps.retry>bot.now);
+    self->sector->id=52;CustomMaps_Step(self,peer);CHECK(customMaps.path==TK_NORTH && customMaps.turns==1);
+    self->sector->id=55;CustomMaps_Step(self,peer);CHECK(customMaps.path==TK_WEST);
+    self->position.z=5.484f;
+    self->sector->id=71;CustomMaps_Step(self,peer);CHECK(customMaps.path==TK_CROWN);
+    self->sector->id=1;
+    red.life++;CustomMaps_Step(self,peer);CHECK(customMaps.life==red.life && !customMaps.path);
+    CM_Set(TK_WEST,-1,1);
+    bot.now-=4;CustomMaps_Step(self,peer);CHECK(!customMaps.path);
+    self->sector->id=11;self->position=(rdVector3){2.0f,0,.45f};
+    self->physicsParams.vel=(rdVector3){0,0,-1.02f};
+    CustomMaps_Step(self,peer);CHECK(customMaps.padExit>bot.now+1);
+    bot.now+=.45f;self->physicsParams.vel.z=1.64f;
+    CustomMaps_Step(self,peer);CHECK(customMaps.padExit>bot.now && !bot.keys[INPUT_FUNC_JUMP]);
+    self->sector->id=17;self->position.z=1.06f;self->physicsParams.vel.z=2.35f;
+    CM_Set(TK_FROM_LOW,1,-1);
+    CustomMaps_Step(self,peer);CHECK(customMaps.step==3);
+    self->physicsParams.vel=(rdVector3){0,0,0};
+    self->sector->id=1;
+    /* A new map must never inherit progress through a passage. */
+    CM_Set(TK_RISE,-1,1);
+    strcpy(world.map_jkl_fname,"acrophobia.jkl");world.numSectors=140;world.numSurfaces=1962;
+    CustomMaps_Init(castle);CHECK(!customMaps.kind && !customMaps.path);
+    CustomMaps_Init(acro);CHECK(customMaps.kind==MAP_ACRO);
+    self->sector->id=3;
+    self->position=(rdVector3){0,-.2f,1.319f};
+    CustomMaps_Step(self,peer);CHECK(customMaps.path==AC_SHELF);
+    CHECK(bot.rawTurn==.27f && bot.rawPitch==-.13f);
+    bot.now+=5;CustomMaps_Step(self,peer);CHECK(!customMaps.path && customMaps.retry>bot.now);
+    self->sector->id=19;self->position=(rdVector3){-3.49f,-.2f,.119f};
+    red.life++;CustomMaps_Step(self,NULL);CHECK(customMaps.path==AC_END);
+    self->sector->id=97;self->position=(rdVector3){-2.62f,.36f,.119f};
+    CM_Set(AC_WING,-1,1);customMaps.step=2;
+    bot.rawTurn=.27f;bot.rawPitch=-.13f;
+    CustomMaps_Step(self,peer);CHECK(customMaps.path==AC_WING && customMaps.step==2);
+    CHECK(bot.rawTurn==.27f && bot.rawPitch==-.13f);
+    /* On Acrophobia, waiting on the lip avoids walking under another
+       player's car. A passenger riding that same car stays on it. */
+    self->sector->id=105;
+    self->position=(rdVector3){-.014f,-.18f,.119f};
+    self->attach_flags=0;self->attachedThing=NULL;
+    things[2].flags=0;things[2].type=SITH_THING_ACTOR;
+    things[2].moveType=SITH_MT_PATH;
+    things[2].position=(rdVector3){0,0,1.1875f};
+    CHECK(CM_LiftEdge(self,1,105) && customMaps.path==AC_MID);
+    CHECK(!bot.keys[INPUT_FUNC_JUMP] && !bot.keys[INPUT_FUNC_ACTIVATE]);
+    things[2].position.z=-.0125f;CHECK(!CM_LiftEdge(self,1,105));
+    self->sector->id=138;
+    things[2].position.z=.028f;
+    self->attach_flags=SITH_ATTACH_THING;self->attachedThing=&things[2];
+    CHECK(!CM_LiftEdge(self,1,138));
+    self->attach_flags=0;self->attachedThing=NULL;
+    self->position=(rdVector3){1.617f,.138f,.119f};
+    self->physicsParams.vel=(rdVector3){.45f,-.92f,0};
+    CHECK(CM_Rail(self,95) && !bot.keys[INPUT_FUNC_JUMP]);
+    CHECK(!CM_Rail(self,105));
+    self->position.y=.25f;self->physicsParams.vel.y=.01f;
+    CHECK(!CM_Rail(self,95));
+    CustomMaps_Init("");CHECK(!customMaps.kind && !customMaps.path && !customMaps.retry);
+
     fprintf(stderr,"checked 1588 route entries\n");
 #endif
     fprintf(stderr,"PASS %d tests\n",tests);_Exit(0);

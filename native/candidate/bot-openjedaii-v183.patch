@@ -3433,10 +3433,10 @@ index 00000000..1dd32498
 +    print(validate(json.loads(args.results.read_text()),duel=args.duel))
 diff --git a/src/AI/jkBot.c b/src/AI/jkBot.c
 new file mode 100644
-index 00000000..801e1248
+index 00000000..96c762a2
 --- /dev/null
 +++ b/src/AI/jkBot.c
-@@ -0,0 +1,5797 @@
+@@ -0,0 +1,5800 @@
 +/*
 + * Ordinary-client multiplayer bot input driver, reconstructed October 2026.
 + * Copyright (C) OpenJKDF2 contributors.
@@ -8739,6 +8739,7 @@ index 00000000..801e1248
 +
 +#include "AI/jkBotRouteHints.inc"
 +#include "AI/jkBotC3.inc"
++#include "AI/jkBotCustomMaps.inc"
 +
 +void jkBot_Tick(flex_t dt)
 +{
@@ -8851,6 +8852,7 @@ index 00000000..801e1248
 +            bot.name,bot.world->map_jkl_fname,Bot_WorldThrowableDebrisCount(),nav.spawnCount);
 +        fflush(stderr);
 +        Transfer_Context(self,1);
++        CustomMaps_Init(transfer.map);
 +        if (!Custom_World(bot.world->map_jkl_fname,transfer.map,Transfer_Mode(nav.ctf,sithNet_MultiModeFlags))) {
 +            fprintf(stderr,"BOT_JOIN_REJECTED custom_world_mismatch\n"); exit(6);
 +        }
@@ -9120,6 +9122,7 @@ index 00000000..801e1248
 +            Bot_ManowarC3Approach(self);
 +            C3_Route(self,target!=NULL);
 +        }
++        if (customMaps.kind) CustomMaps_Step(self,target);
 +        Bot_ManowarTick(self,target);
 +        Bot_NinjaTick(self,target);
 +#ifdef JKBOT_SBX_ACTIVE
@@ -13191,6 +13194,615 @@ index 00000000..878063c4
 +        Companion_PutFloat(sound+16,cue.strength); Companion_PutFloat(sound+20,cue.uncertainty);
 +        Companion_Event(CP_SOUND,sound,sizeof(sound));
 +    }
++}
+diff --git a/src/AI/jkBotCustomMaps.inc b/src/AI/jkBotCustomMaps.inc
+new file mode 100644
+index 00000000..7e85484d
+--- /dev/null
++++ b/src/AI/jkBotCustomMaps.inc
+@@ -0,0 +1,603 @@
++/* Copyright (c) 2027 Coda Lilitari. SPDX-License-Identifier: MIT
++   Optional local navigation for two retail JK gun arenas. The only outputs
++   are ordinary movement, aim and use. No opponent coordinates or item state
++   from unseen rooms. Collect, cross, ride, teleport and respawn in the map. */
++enum {
++    CM_NONE, AC_END, AC_INNER, AC_MID, AC_SHELF, AC_WALK, AC_BRIDGE,
++    TK_RIM, TK_BRIDGE, TK_EAST, TK_BOARD, TK_STOCK, TK_CALL, TK_DROP, TK_UNDER,
++    TK_BACK, TK_NORTH, TK_WEST, TK_RISE, TK_TOP, TK_WARP, TK_CROWN, TK_FROM_LOW, TK_CROSS, AC_WING, TK_WELL
++};
++enum { MAP_CASTLE=1, MAP_ACRO };
++static struct {
++    int kind, trace, life, path, step, sx, sy, last, turns, calls, lastWing;
++    flex_t revisit, padExit, since, nextWell, searchAfter, quiet, retry, cool, press, portal;
++} customMaps;
++
++/* Reuse the exact JKL digest already resolved by Transfer_Context at
++   world load. No extra archive scan, filesystem lookup or per-frame hash. */
++static void CustomMaps_Init(const char *hash)
++{
++    memset(&customMaps,0,sizeof(customMaps));
++    customMaps.life=-1;
++    if (Main_bMotsCompat || !bot.world || !hash || !*hash) return;
++    if (bot.world->numSectors==104 && bot.world->numSurfaces==937 &&
++        Bot_NameIs(bot.world->map_jkl_fname,"tskcs.jkl") &&
++        !strcmp(hash,"d93af189ec8b02e5939fb28f698e447cfa59f58aa6cea99dbb70da6228581b36"))
++        customMaps.kind=MAP_CASTLE;
++    else if (bot.world->numSectors==140 && bot.world->numSurfaces==1962 &&
++        Bot_NameIs(bot.world->map_jkl_fname,"acrophobia.jkl") &&
++        !strcmp(hash,"4dde62f6434224fb41814b463a0f4d844dbfdcdc14af87700cb960b2dd44736a"))
++        customMaps.kind=MAP_ACRO;
++    customMaps.trace=getenv("ADJOIN_MAP_TRACE")!=NULL;
++    if (customMaps.trace && customMaps.kind)
++        fprintf(stderr,"BOT_MAP_BIND name=%s map=%s map_sha=%s\n",bot.name,bot.world->map_jkl_fname,hash);
++}
++
++static void CM_Set(int action, int sx, int sy)
++{
++    customMaps.path=action; customMaps.step=0;
++    customMaps.sx=sx; customMaps.sy=sy;
++    customMaps.since=bot.now;
++}
++static void CM_Release(flex_t wait)
++{
++    CM_Set(CM_NONE,1,1);
++    customMaps.retry=bot.now+wait;
++    bot.goal=-1; bot.routePos=bot.routeCount=0; bot.nextPlan=0;
++}
++
++/* Radius gates use measured position. Advancing from the *intended* time
++   of arrival strands a guest when someone has used a platform first. */
++static int CM_Line(SithThing *self,int engaged,const C3Mark *line,int count)
++{
++    while (customMaps.step<count) {
++        C3Mark a=line[customMaps.step];
++        flex_t dx=a.x-self->position.x,dy=a.y-self->position.y;
++        flex_t age=bot.now-customMaps.since;
++        if (dx*dx+dy*dy<a.radius*a.radius && (!a.height || fabsf(a.height-self->position.z)<.085f)) {
++            customMaps.step++; customMaps.since=bot.now;
++            continue;
++        }
++        if (age>4.5f) {
++            if (customMaps.trace) fprintf(stderr,"BOT_MAP_RETRY t=%.3f path=%d step=%d s=%d\n",
++                bot.now,customMaps.path,customMaps.step,self->sector->id);
++            CM_Release(.42f);
++            return 0;
++        }
++        C3_Steer(self,a.x,a.y,a.mode,engaged,age);
++        return 0;
++    }
++    return 1;
++}
++#define CM_FOLLOW(line) CM_Line(self,engaged,line,(int)(sizeof(line)/sizeof((line)[0])))
++
++/* The small center car can already be above another player. The open
++   shaft looks like a short step down, but a returning car crushes a
++   waiting player. Wait on a lip, or get out before it descends. */
++static int CM_LiftEdge(SithThing *self,int engaged,int s)
++{
++    if (s!=138 && s!=104 && s!=105 && s!=106 && s!=45) return 0;
++    flex_t z=self->position.z;
++    if (z>.26f) return 0;
++    SithThing *deck=Bot_NavThing(2);
++    if (!deck || deck->moveType!=SITH_MT_PATH || deck->position.z<.002f ||
++        ((self->attach_flags&(SITH_ATTACH_THING|SITH_ATTACH_THINGFACE)) && self->attachedThing==deck)) return 0;
++    if (deck->position.z<z-.07f) return 0;
++    flex_t x=self->position.x, y=self->position.y;
++    int row=fabsf(y)>fabsf(x);
++    flex_t safeX=row ? 0 : (x<0 ? -.205f : .205f);
++    flex_t safeY=row ? (y<0 ? -.205f : .205f) : 0;
++    if (customMaps.path!=AC_MID) CM_Set(AC_MID,x>=0 ? 1 : -1,y>=0 ? 1 : -1);
++    customMaps.step=0;
++    customMaps.since=bot.now;
++    C3_Steer(self,safeX,safeY,C3_BRAKE,engaged,0);
++    if (s==138 && z<.075f && self->attach_flags && deck->position.z>.49f)
++        bot.keys[INPUT_FUNC_JUMP]=1;
++    return 1;
++}
++
++/* The slot is open down the middle of each bridge. Slow the lateral
++   strafe before the edge while preserving aim and momentum along it.
++   The short threshold at either end has a narrower strip of floor. */
++static int CM_Rail(SithThing *self,int s)
++{
++    if (s!=57 && s!=95) return 0;
++    flex_t x=self->position.x,y=self->position.y,z=self->position.z;
++    rdVector3 v=self->physicsParams.vel;
++    if (z>.47f || z<.015f || fabsf(x)<.38f) return 0;
++    flex_t future=fabsf(x+v.x*.16f);
++    int lane=fabsf(y)>.015f ? (y>0 ? 1 : -1) : (v.y>0 ? 1 : -1);
++    int neck=Bot_Min(fabsf(x),future)<.94f;
++    flex_t side=lane*(y+v.y*.18f);
++    if (side>(neck ? .106f : .152f) && side<(neck ? .174f : .326f)) return 0;
++    C3_Steer(self,x+Bot_Clamp(v.x*.15f,-.23f,.23f),lane*(neck ? .145f : .242f),C3_BRAKE,1,0);
++    return 1;
++}
++
++/* The rifle at each end is behind the inside corner. From the two
++   outer starts take the elbow first. The high bridge has open space
++   down its middle and walkable strips along the edges. */
++static void CM_Acro(SithThing *self,int engaged,int s)
++{
++    flex_t x=self->position.x, y=self->position.y, z=self->position.z;
++    int side=x>0 ? 1 : -1, lane=y>0 ? 1 : -1;
++    int armed=Bot_HasWeapon(self,SITHBIN_CONCUSSION_RIFLE) &&
++        sithInventory_GetInventory(self,SITHBIN_POWER)>=8;
++    /* A spawn can already be occupied. Remember the corner where
++       contact happened long enough to get a rifle and turn back. */
++    if (engaged && fabsf(x)>2.82f && z<.32f && !armed)
++        customMaps.revisit=bot.now+3.7f;
++    if (CM_LiftEdge(self,engaged,s)) return;
++    if (engaged && CM_Rail(self,s)) return;
++    /* Both galleries have an open slot below the high walk. While
++       falling, land on the solid ledge on this side of the slot. */
++    if (engaged && (s==115 || s==118) && z>1.205f && fabsf(y)<.474f &&
++        fabsf(x)>.61f && fabsf(x)<2.40f) {
++        C3_Steer(self,x,.508f*lane,C3_BRAKE,1,0);
++        return;
++    }
++    if (customMaps.path!=AC_WALK && !self->attach_flags && (s==57 || s==95) && fabsf(x)>.84f && z<1.205f &&
++        self->physicsParams.vel.z<-.12f) {
++        C3_Steer(self,x,.328f*lane,C3_BRAKE,engaged,0);
++        if (customMaps.path!=CM_NONE && customMaps.path!=AC_WALK) CM_Release(.05f);
++        return;
++    }
++    if (customMaps.path==CM_NONE) {
++        if (bot.now<customMaps.retry) return;
++        if ((s==3 || s==139) && z>1.24f)
++            CM_Set(AC_SHELF,-lane,lane);
++        else if (z<.48f && fabsf(x)>2.74f && (!armed || !engaged))
++            CM_Set(AC_END,side,lane);
++        else if (z<.48f && fabsf(x)>2.34f && !armed)
++            CM_Set(AC_INNER,side,lane);
++        else if (fabsf(x)<.31f && z<1.20f && (s==138 || s==105 || s==104 || s==106 || s==45) && (!armed || !engaged))
++            CM_Set(AC_MID,side,lane);
++        else if (z<.4f && fabsf(x)>.4f && fabsf(x)<2.74f && !engaged && bot.now>customMaps.quiet+.89f)
++            CM_Set(AC_BRIDGE,side,lane);
++        else if (z>1.21f && (s==115 || s==118 || s==17 || s==74) && !engaged && bot.now>customMaps.quiet+.89f)
++            CM_Set(AC_WALK,-side,lane);
++        else return;
++    }
++    int a=customMaps.sx,b=customMaps.sy;
++    switch (customMaps.path) {
++    case AC_END: {
++        const C3Mark line[]={{2.84f*a,.38f*b,.060f,C3_BRAKE,0},{2.458f*a,.38f*b,.036f,0,0},
++                             {2.444f*a,0,.041f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) {
++            if (customMaps.revisit>bot.now) {
++                customMaps.revisit=0;
++                CM_Set(AC_WING,a,b);
++            } else CM_Release(.86f);
++        }
++        break;
++    }
++    case AC_INNER: {
++        const C3Mark line[]={{2.444f*a,.213f*b,.068f,C3_BRAKE,0},{2.444f*a,0,.046f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Release(.82f);
++        break;
++    }
++    case AC_MID: {
++        if (z>1.235f) {
++            int exitSide=customMaps.lastWing ? ((customMaps.turns&1) ? customMaps.lastWing : -customMaps.lastWing) : b;
++            CM_Set(AC_SHELF,-exitSide,exitSide);
++            break;
++        }
++        if (s!=138 && !customMaps.step && fabsf(y)>.105f && bot.now<customMaps.since+.72f) {
++            C3_Steer(self,0,.16f*b,C3_BRAKE,engaged,0);
++            if (fabsf(x)<.026f) customMaps.step++;
++        }
++        else {
++            customMaps.step=1;
++            C3_Steer(self,0,0,C3_BRAKE,engaged,0);
++        }
++        if (bot.now>customMaps.since+2.5f) CM_Release(1.2f);
++        break;
++    }
++    case AC_SHELF: {
++        if (z<1.135f) { CM_Release(.1f); break; }
++        const C3Mark line[]={{0,.15f*b,.024f,C3_BRAKE,0},{0,.38f*b,.065f,C3_BRAKE,0},
++                             {.48f*a,.503f*b,.09f,0,0},{1.6f*a,.5f*b,.055f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(AC_WALK,-a,b);
++        break;
++    }
++    case AC_BRIDGE: {
++        if (engaged || z>.65f) {CM_Release(.21f);break;}
++        if (!armed && fabsf(x)>1.05f && customMaps.step==0) {
++            CM_Set(AC_INNER,side,lane);break;
++        }
++        if (fabsf(x)<1.12f && customMaps.step==0) customMaps.step=1;
++        const C3Mark line[]={{1.60f*a,.25f*b,.08f,C3_BRAKE,0},{.87f*a,.143f*b,.04f,C3_BRAKE,0},{.48f*a,0,.072f,C3_BRAKE,0},
++                             {.18f*a,0,.035f,C3_BRAKE,0},{0,0,.048f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(AC_MID,a,b);
++        break;
++    }
++    case AC_WING: {
++        /* Keep moving through the bend while the fighter aims. Exiting
++           on first sight would turn straight back behind the corner. */
++        if (z>.41f || (engaged && !customMaps.step && fabsf(x)<2.24f)) {CM_Release(.24f);break;}
++        if (customMaps.step>=3) customMaps.lastWing=a;
++        /* The bacta is behind the long back wall. Round it instead of
++           walking into it and missing the second outside passage. */
++        const C3Mark line[]={{2.454f*a,.236f*b,.066f,C3_BRAKE,0},{2.487f*a,.388f*b,.066f,C3_BRAKE,0},
++            {2.824f*a,.388f*b,.058f,0,0},{3.066f*a,.223f*b,.051f,C3_BRAKE,0},
++            {3.546f*a,.178f*b,.032f,C3_BRAKE,0},{3.548f*a,-.183f*b,.038f,C3_BRAKE,0},
++            {3.018f*a,-.233f*b,.06f,C3_BRAKE,0},{2.837f*a,-.388f*b,.044f,C3_BRAKE,0},
++            {2.458f*a,-.388f*b,.036f,0,0},{2.444f*a,0,.04f,C3_BRAKE,0},
++            {1.608f*a,-.234f*b,.051f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) { CM_Set(AC_BRIDGE,a,-b);customMaps.step=1; }
++        break;
++    }
++    case AC_WALK: {
++        if (engaged || (z<.46f && customMaps.step!=6)) {CM_Release(.21f);break;}
++        const C3Mark line[]={{-1.61f*a,.5f*b,.13f,0,0},{1.60f*a,.5f*b,.06f,C3_BRAKE,0},
++            {2.545f*a,.5f*b,.069f,C3_BRAKE,0},{2.60f*a,.26f*b,.051f,C3_BRAKE,0},
++            {2.60f*a,-.49f*b,.048f,C3_BRAKE,0},{1.60f*a,-.50f*b,.05f,C3_BRAKE,0},
++            {1.60f*a,-.328f*b,.037f,C3_BRAKE,.118f}};
++        if (CM_FOLLOW(line)) {
++            if (!(customMaps.turns++%2)) CM_Set(AC_WING,a,-b);
++            else {CM_Set(AC_BRIDGE,a,-b);customMaps.step=1;}
++        }
++        break;
++    }
++    }
++}
++
++/* Castle. The east lift is triggered by crossing its threshold. A second
++   visitor can find the empty shaft. Call the car at the top, but at the
++   bottom deliberately send it away to expose the floor of the underpass. */
++static int CM_Call(SithThing *self,int upper,int engaged)
++{
++    SithThing *deck=Bot_NavThing(6);
++    if (!deck || deck->moveType!=SITH_MT_PATH) return 0;
++    if (deck->position.z>1.355f) return 1;
++    rdVector3 switchPos={5.056f,upper ? -.883f : -.831f,upper ? 1.39f : .39f};
++    C3_Steer(self,4.948f,switchPos.y,C3_BRAKE,1,0);
++    if (engaged || self->position.x<4.92f || fabsf(self->position.y-switchPos.y)>.05f) return 0;
++    bot.rawTurn=bot.rawPitch=0;
++    Bot_Aim(self,switchPos,0);
++    if (deck->position.z<.41f && bot.now>=customMaps.press && !bot.previous[INPUT_FUNC_ACTIVATE] &&
++        Bot_UseTarget(self) && botUseSurface==&bot.world->surfaces[upper ? 834 : 840]) {
++        bot.keys[INPUT_FUNC_ACTIVATE]=1;
++        customMaps.press=bot.now+.90f;
++        if (customMaps.trace) fprintf(stderr,"BOT_MAP_USE t=%.3f panel=%d\n",bot.now,upper ? 834 : 840);
++    }
++    return 0;
++}
++
++/* A second full shield is under the center pad. Its south control
++   shares a recess with the water switch. Only operate the hatch. */
++static int CM_WellOpen(void)
++{
++    const SithSurface *pad=&bot.world->surfaces[131];
++    return pad->pAdjoin && (pad->pAdjoin->flags&SITHSURF_ADJOIN_ALLOW_MOVEMENT);
++}
++static void CM_Well(SithThing *self,int engaged,int s)
++{
++    flex_t age=bot.now-customMaps.since;
++    if (s==46 || s==67) {
++        customMaps.step=3;
++        C3_Steer(self,-.01f,-.01f,C3_BRAKE,engaged,age);
++        if (self->sector->flags&SITH_SECTOR_UNDERWATER) bot.keys[INPUT_FUNC_JUMP]=1;
++        return;
++    }
++    if (customMaps.step==3) {
++        customMaps.step=4;
++        customMaps.since=bot.now;
++    }
++    if (customMaps.step==4) {
++        /* Carry lateral momentum off the return pad. Dropping straight
++           back into the same shaft never reaches the dry gallery. */
++        if ((self->attach_flags && self->position.x>.55f) || bot.now>customMaps.since+2.15f)
++            CM_Release(.12f);
++        else C3_Steer(self,.855f,.57f,C3_BRAKE,engaged,0);
++        return;
++    }
++    if (age>5.0f || (s!=0 && s!=5) ||
++        (bot.world->aSectors[67].flags&SITH_SECTOR_UNDERWATER) || engaged) {
++        CM_Release(.40f);
++        return;
++    }
++    if (customMaps.step==2 || CM_WellOpen()) {
++        customMaps.step=2;
++        C3_Steer(self,-.01f,-.01f,C3_BRAKE,engaged,age);
++        return;
++    }
++    C3_Steer(self,-.086f,-1.902f,C3_BRAKE,0,age);
++    if (fabsf(self->position.x+.086f)>.038f || self->position.y>-1.858f) return;
++    bot.rawTurn=bot.rawPitch=0;
++    Bot_Aim(self,(rdVector3){-.086f,-2.006f,.19f},0);
++    if (bot.now<customMaps.press || bot.previous[INPUT_FUNC_ACTIVATE]) return;
++    if (customMaps.calls>=2) {CM_Release(.65f);return;}
++    if (Bot_UseTarget(self) && botUseSurface==&bot.world->surfaces[704]) {
++        bot.keys[INPUT_FUNC_ACTIVATE]=1;
++        customMaps.calls++;customMaps.press=bot.now+.34f;
++        if (customMaps.trace) fprintf(stderr,"BOT_MAP_USE t=%.3f panel=704\n",bot.now);
++    }
++}
++
++static void CM_Castle(SithThing *self,int engaged,int s)
++{
++    flex_t x=self->position.x,y=self->position.y,z=self->position.z;
++    int lane=y>=0 ? 1 : -1;
++    /* The sloped approaches feed two small vertical launchers. Walking
++       across a corner can launch into the lip of the ceiling. Stabilise
++       the last approach and stay over the aperture until clear. */
++    if ((s>=11 && s<=17) || (s>=23 && s<=29)) {
++        flex_t sign=x>0 ? 1.0f : -1.0f;
++        flex_t dx=fabsf(x)-2.0f,dy=fabsf(y);
++        /* The pad adds to current velocity. After a bad bounce, step
++           onto the slope before trying again, or repeated weak hops
++           can oscillate forever below the upper floor. */
++        if (z<.56f && self->physicsParams.vel.z<-.72f)
++            customMaps.padExit=bot.now+1.62f;
++        if (z>.98f && self->physicsParams.vel.z>1.0f) {
++            if (x>0 && customMaps.path==TK_FROM_LOW) {
++                customMaps.step=3;
++                customMaps.since=bot.now;
++            }
++            C3_Steer(self,2.72f*sign,0,C3_BRAKE,engaged,0);
++            return;
++        }
++        if (bot.now<customMaps.padExit && z<.99f && self->physicsParams.vel.z<2.65f) {
++            /* Use the full weak bounce for lateral motion. A short tap
++               leaves the rider centred for the next glancing impact. */
++            if (self->attach_flags && fabsf(x)<1.61f) customMaps.padExit=0;
++            else {
++                C3_Steer(self,1.44f*sign,0,C3_BRAKE,engaged,0);
++                return;
++            }
++        }
++        if (z<.32f && Bot_Min(fabsf(dx),dy)>.115f && (fabsf(dx)>.31f || dy>.31f)) {
++            if (fabsf(dx)>=dy)
++                C3_Steer(self,(2.0f+Bot_Clamp(dx,-.44f,.44f))*sign,0,C3_BRAKE,engaged,0);
++            else C3_Steer(self,2.0f*sign,Bot_Clamp(y,-.44f,.44f),C3_BRAKE,engaged,0);
++            return;
++        }
++        C3_Steer(self,2.0f*sign,0,C3_BRAKE,engaged,0);
++        return;
++    }
++    int path=customMaps.path;
++    /* Stagger discretionary visits by seat and life. Let the ordinary
++       fighter pursue, re-arm or find another opponent between outings.
++       The exits still work if an exchange starts half way through. */
++    /* An entry through the high bridge can bypass the ground-floor
++       choice. Credit the room actually reached so the next patrol
++       takes the opposite branch instead of checking it twice. */
++    if (s==103) { customMaps.cool=bot.now+32.0f; customMaps.turns=0; }
++    if (s==52 || s==50) customMaps.turns=1;
++    if (s==89) customMaps.portal=bot.now+18.0f;
++    if ((s==46 || s==67) && path!=TK_WELL) CM_Set(TK_WELL,1,1);
++    else if (s>=90 && s<=102 && path!=TK_UNDER) {
++        CM_Set(TK_UNDER,1,1);
++        if (s>=100) customMaps.step=4;
++        else if (s==99) customMaps.step=3;
++        else if (s>=96) customMaps.step=2;
++        else if (s>=95) customMaps.step=1;
++    }
++    else if ((s==47 || s==89) && path!=TK_TOP && path!=TK_WARP && bot.now>=customMaps.portal-.01f)
++        CM_Set(TK_TOP,-1,1);
++    else if (s>=71 && s<=78 && path!=TK_CROWN) CM_Set(TK_CROWN,1,lane);
++    else if (s>=52 && s<=55 && path!=TK_NORTH) CM_Set(TK_NORTH,-1,1);
++    else if ((s==56 || s==57 || (s>=49 && s<=51)) && path!=TK_WEST) {
++        CM_Set(TK_WEST,-1,1);
++        if (s>=49 && s<=51) customMaps.step=1;
++    }
++    else if ((s==33 || s==34 || s==38 || s==39) && path!=TK_RISE) CM_Set(TK_RISE,x>0 ? 1 : -1,1);
++    if (customMaps.path==CM_NONE) {
++        if (bot.now<customMaps.retry) return;
++        if (s==79 || s==80) {
++            CM_Set(TK_CROWN,s==79 ? 1 : -1,1);
++            customMaps.step=3;
++        }
++        else if (s==103) CM_Set(TK_STOCK,1,1);
++        else if (s==86) CM_Set(TK_CALL,1,1);
++        else if (s==84 || (s==83 && z<.29f)) CM_Set(TK_DROP,1,1);
++        else if (s==83 || s==82) CM_Set(TK_BOARD,1,1);
++        else if (s==81 || s==85 || s==44) {
++            CM_Set(TK_EAST,1,1);
++            if (s==81) customMaps.step=2;
++            else if (s==85 && y<-.34f) customMaps.step=1;
++        }
++        else if (s==45 || s==37) CM_Set(TK_RISE,-1,1);
++        else if (engaged || bot.now<customMaps.searchAfter) return;
++        else if (s==48 && bot.now>customMaps.portal-17.0f && x>1.0f && self->attach_flags) {
++            CM_Set(TK_CROSS,1,lane);
++        }
++        else if (s==0 && self->attach_flags) {
++            if (bot.now>=customMaps.nextWell && (y<-.40f || CM_WellOpen()) &&
++                sithInventory_GetInventory(self,SITHBIN_SHIELDS)<125 &&
++                !(bot.world->aSectors[67].flags&SITH_SECTOR_UNDERWATER)) {
++                customMaps.nextWell=bot.now+64.0f;
++                customMaps.calls=0;
++                CM_Set(TK_WELL,1,1);
++            }
++            else if ((customMaps.turns++%2)==0) CM_Set(TK_NORTH,-1,1);
++            else CM_Set(TK_FROM_LOW,1,lane);
++        }
++        else if (s==1 && bot.now>customMaps.cool && self->attach_flags) {
++            CM_Set(TK_RIM,1,lane);
++            if (x>.67f) customMaps.step=2;
++            else if (fabsf(y)>1.55f) customMaps.step=1;
++        }
++        else if ((s==6 || s==31 || s==32) && bot.now>customMaps.cool) {
++            CM_Set(TK_BRIDGE,1,lane);
++            if (x>2.34f) customMaps.step=2;
++            else if (x>1.5f) customMaps.step=1;
++        }
++        else if ((s==18 || s==36) && x< -2.27f) CM_Set(TK_RISE,-1,1);
++        else return;
++    }
++    int a=customMaps.sx,b=customMaps.sy;
++    flex_t age=bot.now-customMaps.since;
++    switch (customMaps.path) {
++    case TK_WELL: CM_Well(self,engaged,s); break;
++    case TK_RIM: {
++        if (engaged || z<1.12f) { CM_Release(.28f);break; }
++        const C3Mark line[]={{-.68f,1.658f*b,.116f,C3_BRAKE,0},{.707f,1.67f*b,.117f,C3_BRAKE,0},
++                             {1.04f,.74f*b,.115f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(TK_BRIDGE,1,b);
++        break;
++    }
++    case TK_BRIDGE: {
++        if (z<1.11f || (engaged && x<2.65f)) {CM_Release(.31f);break;}
++        const C3Mark line[]={{1.52f,.55f*b,.13f,0,0},{2.68f,.49f*b,.07f,C3_BRAKE,0},
++                             {3.10f,0,.095f,0,0},{4.43f,0,.08f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) { CM_Set(TK_EAST,1,1); customMaps.step=1; }
++        break;
++    }
++    case TK_EAST: {
++        const C3Mark line[]={{4.42f,0,.08f,C3_BRAKE,0},{4.44f,-.934f,.08f,C3_BRAKE,0},
++                             {4.85f,-.91f,.047f,C3_BRAKE,0}};
++        if (customMaps.step==3) {
++            if (CM_Call(self,1,engaged)) CM_Set(TK_BOARD,1,1);
++            else if (age>3.0f) CM_Set(TK_BACK,-1,1);
++        } else if (CM_FOLLOW(line)) customMaps.since=bot.now;
++        break;
++    }
++    case TK_BOARD:
++        if (z<.28f) CM_Set(TK_DROP,1,1);
++        else if (s==83 && z<.41f) CM_Set(TK_STOCK,1,1);
++        else if (age>2.65f && z>1.2f) CM_Set(TK_BACK,-1,1);
++        else if (age>4.1f) CM_Release(.38f);
++        else C3_Steer(self,4.85f,-.38f,C3_BRAKE,engaged,age);
++        break;
++    case TK_STOCK: {
++        if (z<.28f) {CM_Set(TK_DROP,1,1);break;}
++        const C3Mark line[]={{4.85f,-1.735f,.062f,C3_BRAKE,0},{3.785f,-1.703f,.05f,C3_BRAKE,0},
++                             {4.85f,-1.75f,.075f,C3_BRAKE,0},{4.94f,-.832f,.027f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(TK_CALL,1,1);
++        break;
++    }
++    case TK_CALL:
++        if (age>2.75f || CM_Call(self,0,engaged)) CM_Set(TK_DROP,1,1);
++        break;
++    case TK_DROP:
++        if (age>2.1f && z>1.2f) CM_Set(TK_BACK,-1,1);
++        else if (age>3.5f) CM_Release(.41f);
++        else C3_Steer(self,4.85f,-.38f,C3_BRAKE,engaged,age);
++        break;
++    case TK_UNDER: {
++        if (s==0 && z>.065f) {
++            customMaps.searchAfter=bot.now+3.5f+1.2f*((unsigned)playerThingIdx%3u);
++            CM_Release(.65f);break;
++        }
++        const C3Mark line[]={{1.44f,-.38f,.075f,0,0},{1.446f,-.783f,.055f,C3_BRAKE,0},
++             {-.925f,-.77f,.076f,0,0},{-.93f,.62f,.07f,C3_TAKEOFF,0},
++             {.04f,.62f,.06f,C3_BRAKE,0},{.016f,.62f,.046f,C3_BRAKE|C3_TAKEOFF,.12f}};
++        if (CM_FOLLOW(line)) CM_Release(.74f);
++        break;
++    }
++    case TK_CROSS:
++        if (z<1.0f || age>5.65f || s==47) {CM_Release(.31f);break;}
++        if (bot.now>=customMaps.portal) {
++            const C3Mark line[]={{1.118f,0,.026f,C3_BRAKE,0},{.871f,0,.156f,C3_BRAKE,2.819f},
++                                  {-2.10f,0,.124f,C3_BRAKE,3.53f}};
++            if (CM_FOLLOW(line)) CM_Release(.10f);
++        } else C3_Steer(self,.575f,.68f*b,C3_BRAKE,engaged,age);
++        break;
++    case TK_BACK: {
++        const C3Mark line[]={{4.85f,-.91f,.065f,C3_BRAKE,0},{4.43f,-.93f,.09f,C3_BRAKE,0},
++                             {4.43f,0,.068f,C3_BRAKE,0},{3.61f,0,.081f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(TK_RISE,1,1);
++        break;
++    }
++    case TK_NORTH: {
++        if (s==55 || s==56 || s==57) {CM_Set(TK_WEST,-1,1);break;}
++        if (s!=0 && s!=52 && s!=53 && s!=54) {CM_Release(.38f);break;}
++        if (engaged && s==0 && y<1.54f) {CM_Release(.50f);break;}
++        if (y<.45f && customMaps.step==0 && s==0) {
++            C3_Steer(self,x<0 ? -.63f : .63f,.64f,C3_BRAKE,engaged,age);
++        } else {
++            if (customMaps.step==0 && (s!=0 || y>1.74f)) customMaps.step=1;
++            const C3Mark line[]={{0,1.60f,.095f,0,0},{0,2.26f,.055f,C3_BRAKE,1.32f}};
++            if (CM_FOLLOW(line)) CM_Set(TK_WEST,-1,1);
++        }
++        if (age>4.65f) CM_Release(.45f);
++        break;
++    }
++    case TK_WEST: {
++        const C3Mark line[]={{-3.98f,2.25f,.09f,0,0},{-4.0f,-.01f,.08f,C3_BRAKE,0},
++                             {-3.60f,0,.06f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(TK_RISE,-1,1);
++        break;
++    }
++    case TK_RISE:
++        if (z<1.08f || age>4.54f || s==48 || s==47) {CM_Release(.43f);break;}
++        if (z<2.66f && (s==32 || s==37 || s==36 || s==45 || s==18 || s==33 || s==38)) {
++            int launch=(s==32 || s==37) && fabsf(x-3.6f*a)<.13f;
++            C3_Steer(self,3.6f*a,0,C3_BRAKE|(launch?C3_TAKEOFF:0),engaged,launch?0:age);
++        } else C3_Steer(self,-2.0f*a,0,0,engaged,age);
++        break;
++    case TK_TOP: {
++        if (z<3.22f) {CM_Release(.6f);break;}
++        const C3Mark line[]={{-2.846f,.6f,.079f,C3_BRAKE,0},{-2.846f,1.23f,.056f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Set(TK_WARP,-1,-1);
++        break;
++    }
++    case TK_WARP: {
++        if (z<3.22f) {CM_Release(.65f);break;}
++        const C3Mark line[]={{-2.846f,.61f,.08f,C3_BRAKE,0},{-2.75f,-.56f,.08f,C3_BRAKE,0},
++                             {-2.75f,-1.228f,.052f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) CM_Release(.32f);
++        break;
++    }
++    case TK_CROWN: {
++        if (z<4.30f || s==48 || s==47) {
++            customMaps.searchAfter=bot.now+1.2f;
++            CM_Release(.28f);break;
++        }
++        const C3Mark line[]={{0,0,.08f,C3_BRAKE,5.485f},{0,.82f*b,.074f,C3_BRAKE,0},
++                             {0,0,.096f,C3_BRAKE,0},{2.022f*a,0,.075f,C3_BRAKE,3.53f}};
++        if (CM_FOLLOW(line)) CM_Release(.43f);
++        break;
++    }
++    case TK_FROM_LOW: {
++        if (engaged && s==0) {CM_Release(.25f);break;}
++        const C3Mark line[]={{.826f,.61f*b,.13f,0,0},{1.46f,.09f*b,.13f,0,0},
++                             {1.97f,-.003f,.14f,C3_BRAKE,1.25f},{2.825f,0,.13f,0,0},{4.425f,0,.074f,C3_BRAKE,0}};
++        if (CM_FOLLOW(line)) {CM_Set(TK_EAST,1,1);customMaps.step=1;}
++        break;
++    }
++    }
++}
++
++#undef CM_FOLLOW
++
++static void CustomMaps_Step(SithThing *self,SithThing *target)
++{
++    if (!customMaps.kind || !self || !self->sector || Main_bMotsCompat || bot.forceEnabled || bot.sabersOnly ||
++        (sithNet_MultiModeFlags&(MULTIMODEFLAG_COOP|MULTIMODEFLAG_TEAMS)) || nav.ctf || nav.ktfy ||
++        companion.policy.mode || mano.version || Bot_NinjaActive()
++#ifdef JKBOT_SBX_ACTIVE
++        || Bot_SbxActive()
++#endif
++        ) {
++        customMaps.life=-1;
++        return;
++    }
++    int s=self->sector->id, engaged=target!=NULL;
++    if (customMaps.life!=red.life || customMaps.since>bot.now) {
++        int kind=customMaps.kind, trace=customMaps.trace;
++        memset(&customMaps,0,sizeof(customMaps));
++        customMaps.kind=kind; customMaps.trace=trace;
++        customMaps.life=red.life; customMaps.last=-1;
++        customMaps.quiet=bot.now;
++        if (kind==MAP_CASTLE) {
++            unsigned shift=((unsigned)playerThingIdx+red.life-1u)%3u;
++            customMaps.turns=shift&1;
++            customMaps.searchAfter=bot.now+shift*3.15f;
++        }
++    }
++    if (engaged) {
++        customMaps.quiet=bot.now;
++        customMaps.searchAfter=bot.now+3.45f+1.2f*((unsigned)playerThingIdx%3u);
++    }
++    int path=customMaps.path,step=customMaps.step;
++    if (customMaps.kind==MAP_ACRO) CM_Acro(self,engaged,s);
++    else CM_Castle(self,engaged,s);
++    if (customMaps.trace && (s!=customMaps.last || path!=customMaps.path || step!=customMaps.step))
++        fprintf(stderr,"BOT_MAP_LINE t=%.3f life=%d s=%d xyz=%.3f,%.3f,%.3f path=%d step=%d engaged=%d\n",
++            bot.now,red.life,s,self->position.x,self->position.y,self->position.z,
++            customMaps.path,customMaps.step,engaged);
++    customMaps.last=s;
 +}
 diff --git a/src/AI/jkBotFlight.inc b/src/AI/jkBotFlight.inc
 new file mode 100644

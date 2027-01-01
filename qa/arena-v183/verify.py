@@ -41,7 +41,7 @@ def check_package(new, old):
     require(new["candidate"] == "v183-openjedaii" and not new["game_assets_included"], "candidate")
     require(new["baseline_receipt"] == BASELINE and new["baseline_client_sha256"] == old["client_sha256"], "baseline")
     changed = sorted(k for k, v in new["controller_sources"].items() if old["controller_sources"].get(k) != v)
-    require(new["controller_sources"].keys() == old["controller_sources"].keys() | {"jkBotC3.inc"}, "controller source file list")
+    require(new["controller_sources"].keys() == old["controller_sources"].keys() | {"jkBotC3.inc", "jkBotCustomMaps.inc"}, "controller source file list")
     require(changed == sorted(new["changed_controller_sources"]), "changed controller sources")
     packaged = read("release-manifest.json")["files"]
     for name, item in new["files"].items():
