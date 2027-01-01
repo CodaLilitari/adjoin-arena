@@ -7,5 +7,6 @@
 native/*.patch -whitespace
 native/candidate/*.patch -whitespace
 web_bots/*.patch -whitespace
+web_bots/candidate/*.patch -whitespace
 *.sh text eol=lf
 *.command text eol=lf

@@ -395,7 +395,7 @@ run that ends before all bots join also returns failure.
 
 `python3 -m bots.jkzone` hosts or joins JediKnight.Zone (or private WSRelay)
 rooms directly with native `-headless` [OpenJedaii](https://github.com/CodaLilitari/OpenJedaii) bot processes
-from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v182 receipt](../native/jkzone-openjedaii-v182-build.json) names its base and patch. See the
+from the bundled Linux x86-64 `jk-bot-jkzone` executable. The [v183 receipt](../native/jkzone-openjedaii-v183-build.json) names its base and patch. See the
 [native build guide](../native/README.md#native-headless-jkzone-build-openjedaii) for building, verification and relinking.
 It requires no Chromium, Xvfb, or GPU, uses `libdatachannel` direct WebRTC links
 by default (`--direct` / `--no-direct`), and reads/writes `navigation_memory.py`

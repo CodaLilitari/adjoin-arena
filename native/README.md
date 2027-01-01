@@ -628,7 +628,7 @@ relinks use local libraries and may differ from the packaged executable.
 
 #### Native headless JKZone build (OpenJedaii)
 
-[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v182 build receipt](jkzone-openjedaii-v182-build.json) identifies the current client, its relink kit, its base and its patch. [Candidate v182](../docs/CANDIDATE_V182.md) adds bounded collision stack recursion guards and aim-cone pre-filtered observer raycasts, [v181](../docs/CANDIDATE_V181.md) describes multiplayer actor (RBots) combat targeting and safety fixes, [v180](../docs/CANDIDATE_V180.md) the move to current OpenJedaii, [v179](../docs/CANDIDATE_V179.md) the controller and [v178](../docs/CANDIDATE_V178.md) the supported rules.
+[The JKZone launcher](../bots/README.md#native-headless-jkzone-launcher-botsjkzone) selects the packaged Linux x86-64 **jk-bot-jkzone** client unless you override the engine. Keep **libdatachannel.so** and **libGameNetworkingSockets.so** beside it. The [v183 build receipt](jkzone-openjedaii-v183-build.json) identifies the current client, its relink kit, its base and its patch. [Candidate v183](../docs/CANDIDATE_V183.md) adds stock C3 no-Force routes, post-respawn pursuits, allied actor protection and faster JKZone bot joins. [Candidate v182](../docs/CANDIDATE_V182.md) adds bounded collision stack recursion guards and aim-cone pre-filtered observer raycasts, [v181](../docs/CANDIDATE_V181.md) describes multiplayer actor (RBots) combat targeting and safety fixes, [v180](../docs/CANDIDATE_V180.md) the move to current OpenJedaii, [v179](../docs/CANDIDATE_V179.md) the controller and [v178](../docs/CANDIDATE_V178.md) the supported rules.
 
 Build it on Ubuntu 24.04 with the packages from OpenJedaii's [Linux build guide](https://github.com/CodaLilitari/OpenJedaii/blob/main/docs/DESKTOP_SOURCE_RELEASE.md#linux-x86-64), `ninja-build`, and a Python environment that has cogapp and Pillow. Use directories outside this repository.
 
@@ -637,7 +637,7 @@ Build it on Ubuntu 24.04 with the packages from OpenJedaii's [Linux build guide]
     git -C "$OPENJEDAII" submodule update --init --recursive
     python3 -B native/build_jkzone.py --engine "$OPENJEDAII" --work "$WORK" --output "$OUTPUT"
 
-The [script](build_jkzone.py) applies the [bot patch](candidate/bot-openjedaii-v182.patch), builds the client, packs its objects with libsmacker's sources and links the client from that kit. `$OUTPUT` then holds the client, the kit and a build record with their hashes. The two libraries beside the client stay the packaged ones, because OpenJedaii pins the same library sources as before.
+The [script](build_jkzone.py) applies the [bot patch](candidate/bot-openjedaii-v183.patch), builds the client, packs its objects with libsmacker's sources and links the client from that kit. `$OUTPUT` then holds the client, the kit and a build record with their hashes. The two libraries beside the client stay the packaged ones, because OpenJedaii pins the same library sources as before.
 
 To move the bots to a newer OpenJedaii:
 
@@ -647,8 +647,16 @@ To move the bots to a newer OpenJedaii:
 
 From the Arena root, check the packaged files. With a checkout of the base, the second command also checks that the patch fits it.
 
-    python3 -B qa/arena-v182/verify.py
-    python3 -B qa/arena-v182/verify.py --engine "$OPENJEDAII"
+    python3 -B qa/arena-v183/verify.py
+    python3 -B qa/arena-v183/verify.py --engine "$OPENJEDAII"
+
+The source check uses a temporary Git index. It verifies the patched tree and the hashes of all controller inputs and the join synchronization source. It leaves your checkout intact. For a byte match, keep the tags in `lib/SDL_mixer/external/opus`. At the pinned revision, `git describe --tags --match 'v*'` in that submodule should say `v1.4-15-gac9f053e`. A tagless checkout can silently embed `libopus 1.4` instead.
+
+To test the built controller against synthetic states, use the same build directory, engine and link libraries as above. The script first verifies a clean relink. It then compiles a separate test executable in temporary storage and exits before the engine opens game data. Use Python 3.12 or newer with a trusted build.
+
+    python3 -B qa/arena-v183/check_controller.py --engine "$OPENJEDAII" --build "$WORK/build" --noble "$NOBLE_LIBDIR"
+
+Omit `--noble` on a host whose installed libraries already match the target.
 
 To relink the supplied objects on Linux x86-64 with the Ubuntu 24.04 target libraries, set `NOBLE_LIBDIR` to their directory and use an external build directory.
 

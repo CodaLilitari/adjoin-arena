@@ -1,27 +1,27 @@
 --- a/src/AI/jkBot.c
 +++ b/src/AI/jkBot.c
-@@ -259,8 +259,8 @@
-     return clear;
+@@ -281,8 +281,8 @@
+         immersion>=0.0f && immersion<=BOT_FOOT_HEIGHT*0.5f;
  }
  
--static int Bot_Floor(rdVector3 p, SithSector *hint, flex_t depth,
--                     rdVector3 *standing, SithSector **outSector)
-+static int Bot_FloorWithFlags(rdVector3 p, SithSector *hint, flex_t depth,
-+                              rdVector3 *standing, SithSector **outSector, int rayFlags)
+-static int Bot_FloorHit(rdVector3 p, SithSector *hint, flex_t depth,
+-                        rdVector3 *standing, SithSector **outSector, SithSurface *required)
++static int Bot_FloorProbe(rdVector3 p, SithSector *hint, flex_t depth,
++                          rdVector3 *standing, SithSector **outSector, SithSurface *required, int rayFlags)
  {
      rdVector3 down={0,0,-1};
      SithCollision *hit;
-@@ -269,7 +269,7 @@
+@@ -292,7 +292,7 @@
      if (!Bot_SectorSafe(sector)) return 0;
      /* A stationary mesh can overhang its owner sector across an adjoin. */
      sithCollision_SearchForCollisions(sector,NULL,&p,&down,depth,0.0f,
 -        RAYCAST_200|RAYCAST_800|RAYCAST_2000);
 +        RAYCAST_200|RAYCAST_800|RAYCAST_2000|rayFlags);
      while ((hit=sithCollision_PopStack())!=NULL) {
-         if ((hit->type&SITHCOLLISION_ADJOINCROSS) && hit->surface &&
-             hit->surface->pAdjoin && !Bot_SectorSafe(hit->surface->pAdjoin->sector)) break;
-@@ -280,7 +280,7 @@
-             supportSector=hit->surface->pSector;
+         if ((hit->type&SITHCOLLISION_ADJOINCROSS) && hit->surface && hit->surface->pAdjoin) {
+             SithSector *from=hit->surface->pSector, *to=hit->surface->pAdjoin->sector;
+@@ -311,7 +311,7 @@
+             supportSector=surface->pSector;
          } else if ((hit->type&SITHCOLLISION_THING) && Bot_StaticFixture(hit->pThingCollided)) {
              /* Stock catwalks/crates can be mesh COGs with no travel frames. */
 -            if (hit->hitNorm.z<0.55f) continue;
@@ -29,19 +29,25 @@
              supportSector=hit->pThingCollided->sector;
          } else continue;
          *standing=p; standing->z=p.z-hit->distance+BOT_FOOT_HEIGHT;
-@@ -291,6 +291,12 @@
+@@ -325,6 +325,18 @@
      }
      sithCollision_DecreaseStackLevel();
      return found;
 +}
 +
-+static int Bot_Floor(rdVector3 p, SithSector *hint, flex_t depth,
-+                     rdVector3 *standing, SithSector **outSector)
++static int Bot_FloorHit(rdVector3 p, SithSector *hint, flex_t depth,
++                        rdVector3 *standing, SithSector **outSector, SithSurface *required)
 +{
-+    return Bot_FloorWithFlags(p,hint,depth,standing,outSector,0);
++    return Bot_FloorProbe(p,hint,depth,standing,outSector,required,0);
++}
++
++static int Bot_FloorWithFlags(rdVector3 p, SithSector *hint, flex_t depth,
++                              rdVector3 *standing, SithSector **outSector, int rayFlags)
++{
++    return Bot_FloorProbe(p,hint,depth,standing,outSector,NULL,rayFlags);
  }
  
- static int Bot_ForceReady(SithThing *self,int bin,flex_t cost);
+ static int Bot_Floor(rdVector3 p, SithSector *hint, flex_t depth,
 --- a/src/AI/jkBotNavigation.inc
 +++ b/src/AI/jkBotNavigation.inc
 @@ -773,7 +773,12 @@

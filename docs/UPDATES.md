@@ -112,14 +112,21 @@ python scripts/build_release.py --check
 python scripts/build_release.py --output-dir ../releases
 ```
 
+Build the three platform packages from that exact ZIP.
+
+```bash
+v=$(cat VERSION)
+python scripts/build_platform_releases.py --input "../releases/JK_Cross_Server_${v}.zip" --output-dir ../platforms
+```
+
 Commit the generated `release-manifest.json` and `SHA256SUMS` with the source
-changes. Tag that commit `v<VERSION>` and publish a GitLab release with the two
-generated files as release assets:
+changes. Tag the commit `v<VERSION>`. Publish the same commit, tag, four ZIPs
+and four corresponding `.zip.sha256` files on GitHub and on the public GitLab
+mirror. The panel discovers only the GitLab release. The generic archive
+must keep the name `JK_Cross_Server_<VERSION>.zip`. The other three append
+`-linux-x86_64`, `-macos-docker` or `-windows-docker` before `.zip`.
 
-- `JK_Cross_Server_<VERSION>.zip`
-- `JK_Cross_Server_<VERSION>.zip.sha256`
-
-Use GitLab project `89451115` (`codalilitari/adjoin-arena`) for both assets.
+Use GitLab project `89451115` (`codalilitari/adjoin-arena`) for all eight assets.
 For example, the Generic Package Registry asset paths for 0.8.0 are
 `/api/v4/projects/89451115/packages/generic/adjoin-arena/0.8.0/JK_Cross_Server_0.8.0.zip`
 and the same path with `.sha256` appended. On the `v0.8.0` release,
@@ -132,6 +139,20 @@ The automatically generated GitLab
 source archives are not the installable package. The packager excludes local
 state and game archives, rejects symlinks and ambiguous paths, and refuses a
 build if the manifest no longer matches the files.
+
+After both releases are public, run the read-only check from a source checkout.
+
+```bash
+python scripts/check_release_parity.py --download
+```
+
+This reuses the actual panel selector. It fails if the selected tag or commit
+differs, an expected link is missing or duplicated, a checksum names the wrong
+archive, or a mirrored file differs from GitHub's published SHA-256. Omit
+`--download` to fetch metadata and checksum files only. Use `--version 0.8.2`
+when checking the current public update from a newer development checkout.
+No credentials or live installation are needed. Run a disposable upgrade as
+a separate installation test before announcing a release.
 
 See `docs/QUALIFICATION.md` and `qa/update-tests.json` for the updater checks and
 the separate, retained game-compatibility results.

@@ -29,12 +29,13 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "afab1e7ca0cd42d5511d9a0b12f1bb8c88c29f25"
-TREE = "896abed18b08be4897f8dea684453ba92d4dcbf9"
-PATCH = "native/candidate/bot-openjedaii-v182.patch"
+TREE = "f652e402fedc8793919b6c6bb9b8f9157d545a08"
+PATCH = "native/candidate/bot-openjedaii-v183.patch"
 LIBRARIES = "bin/bots-linux-x86_64"
 KIT = "jkzone-relink-linux-x86_64.tar.gz"
 CLIENT = "jk-bot-jkzone"
 CONTROLLER = "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o"
+JOIN_SYNC = "CMakeFiles/sith_engine.dir/src/Dss/sithMulti.c.o"
 # System libraries the client loads, and the names to link when they come from another directory.
 SYSTEM = {
     "openal": "libopenal.so.1", "GL": "libGL.so.1", "gtk-3": "libgtk-3.so.0", "gdk-3": "libgdk-3.so.0",
@@ -69,6 +70,8 @@ subprocess.run(['strip','jk-bot-jkzone'],check=True)
 
 
 def run(*command, **options):
+    if command[0] == "git":
+        options.setdefault("timeout", 120)
     return subprocess.run([str(part) for part in command], check=True, **options)
 
 
@@ -191,6 +194,7 @@ def main() -> None:
         "compiler": text("clang", "--version").splitlines()[0], "linker": text("ld", "--version").splitlines()[0],
         "client_sha256": digest(output / CLIENT), "client_bytes": (output / CLIENT).stat().st_size,
         "kit_sha256": digest(output / KIT), "kit_members": members,
+        "join_object": JOIN_SYNC, "join_object_sha256": digest(kit / JOIN_SYNC),
         "controller_object": CONTROLLER, "controller_object_sha256": digest(kit / CONTROLLER),
     }
     (output / "build.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf8")

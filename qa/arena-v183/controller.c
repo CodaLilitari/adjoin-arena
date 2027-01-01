@@ -1,0 +1,368 @@
+/* Linked controller fixture for the temporary QA client. Run as a separate process before engine startup. */
+#include "AI/jkBot.c"
+#include <stdio.h>
+#include <stdlib.h>
+static int tests;
+#define CHECK(x) do { ++tests; if (!(x)) {fprintf(stderr,"FAIL %d line %u %s\n",tests,(unsigned)__LINE__,#x); _Exit(71);} } while(0)
+static SithWorld world;
+static SithSector sectors[794];
+static SithThing things[5];
+static void grant(int item) {
+    sithInventory_g_aTypes[item].flags|=SITHINVENTORY_TYPE_REGISTERED;
+    jkPlayer_playerInfos[0].aItems[item].amount=100;
+    jkPlayer_playerInfos[0].aItems[item].state|=SITHINVENTORY_ITEM_AVAILABLE;
+}
+static void prepare(void) {
+    bot.world=sithWorld_g_pCurrentWorld=&world;
+    world.numThingsLoaded=5;
+    world.numThings=4;
+    world.numSectors=3;
+    world.aSectors=sectors;
+    world.aThings=things;
+    for(int i=0;i<3;i++) sectors[i].id=i;
+    sithNet_isMulti=1;
+    sithNet_MultiModeFlags=0;
+    Main_bMotsCompat=1;
+    jkPlayer_maxPlayers=2;
+    bot.now=21;
+    bot.elite=1;
+    Bot_ClearTarget();
+    for(int i=0;i<5;i++) {
+        SithThing *t=&things[i];
+        t->idx=i; t->signature=i+1200; t->guid=i+900;
+        t->actorParams.health=t->actorParams.maxHealth=100;
+        t->sector=&sectors[0];
+        t->type=i<2 ? SITH_THING_PLAYER : SITH_THING_ACTOR;
+        t->collide=1; t->collideSize=t->moveSize=.06f;
+        t->controlType=SITH_CT_AI;
+        if(i<2) {
+            SithPlayer *p=&jkPlayer_playerInfos[i];
+            p->flags=1;p->playerNetId=40+i;p->pLocalPlayer=t;
+            t->actorParams.pPlayer=p;
+            Bot_Peer(i);
+        } else t->flags=SITH_TF_DISABLED;
+    }
+    sithPlayer_g_pLocalPlayerThing=&things[0];
+    sithPlayer_g_pLocalPlayer=&jkPlayer_playerInfos[0];
+    grant(JKBM_STRIFLE);grant(JKBM_ENERGY);
+}
+__attribute__((constructor)) static void run_tests(void)
+{
+    prepare();
+    SithThing *self=&things[0],*peer=&things[1],*actor=&things[4];
+    peer->position=(rdVector3){2,0,0};
+    CHECK(Bot_ThingCount()==5);
+    CHECK(Bot_MotsHasHeavierGun(self));
+    CHECK(Bot_EnemyBase(self,1));
+    bot.fairPerception=0;
+    Bot_UpdateObjective(self);
+    CHECK(nav.objective==BOT_OBJECTIVE_INTERCEPT && nav.objectiveThing==1);
+    peer->actorParams.health=0;
+    CHECK(Bot_PeerHealth(peer)==100);
+    Bot_UpdateObjective(self);
+    fprintf(stderr,"Intercept at stale zero HP: %d\n",nav.objective==BOT_OBJECTIVE_INTERCEPT);
+#ifdef BASELINE
+    CHECK(nav.objective!=BOT_OBJECTIVE_INTERCEPT);
+#else
+    CHECK(nav.objective==BOT_OBJECTIVE_INTERCEPT);
+    CHECK(!Bot_KnownWound(peer,70));
+    CHECK(Bot_InterceptStillValid(self));
+#endif
+    sithNet_MultiModeFlags=MULTIMODEFLAG_TEAMS;
+    self->actorParams.pPlayer->teamNum=1;
+    peer->actorParams.pPlayer->teamNum=2;
+    actor->flags=0; actor->userval=1;
+    actor->position=(rdVector3){1,.01f,0};
+    CHECK(!Bot_EnemyActorBase(self,actor));
+#ifndef BASELINE
+    botProtected.count=-1;
+#endif
+    int blocked=Bot_ProtectedNear(self,actor->position,.25f);
+    fprintf(stderr,"Ally in blast protected: %d\n",blocked);
+#ifdef BASELINE
+    CHECK(!blocked);
+#else
+    CHECK(blocked);
+#endif
+    /* No game data, a room with no surfaces. Include active player slots
+       and an actor at the final allocated index. */
+    Main_bMotsCompat=0;
+    peer->actorParams.health=100;
+    actor->position=(rdVector3){1,.38f,0};
+    actor->physicsParams.vel=(rdVector3){0,-1.46f,0};
+    int line=Bot_SafeLine(self,peer,peer->position,0.01f,.02f);
+    actor->position=(rdVector3){1.95f,.20f,0};
+    actor->physicsParams.vel=(rdVector3){0};
+    int splash=Bot_SplashPointSafe(self,peer->position,.50f,.025f,.2f,.015f);
+    fprintf(stderr,"Moving ally shot allowed %d, blast allowed %d\n",line,splash);
+#ifdef BASELINE
+    CHECK(line && splash);
+#else
+    CHECK(!line && !splash);
+    CHECK(Bot_ProtectedVictim(self,actor));
+    CHECK(!Bot_ProtectedVictim(self,peer));
+    CHECK(!Bot_ProtectedVictim(self,NULL));
+    CHECK(Bot_ProtectedCount(self)==1);
+#endif
+    actor->position=(rdVector3){1,1.3f,0};
+    CHECK(Bot_SafeLine(self,peer,peer->position,.01f,.02f));
+    CHECK(Bot_SplashPointSafe(self,peer->position,.50f,.025f,.2f,.015f));
+#ifndef BASELINE
+    actor->position=(rdVector3){1,.04f,0};
+    actor->userval=2;
+    botProtected.count=-1;
+    CHECK(Bot_ProtectedCount(self)==0 && Bot_EnemyActorBase(self,actor));
+    CHECK(Bot_SafeLine(self,peer,peer->position,.01f,.02f));
+    actor->userval=1;
+    actor->flags=SITH_TF_DEAD;
+    botProtected.count=-1;
+    CHECK(!Bot_ProtectedCount(self));
+    actor->flags=0;
+    sithNet_MultiModeFlags=0;
+    CHECK(!Bot_ProtectedActor(self,actor));
+    sithNet_MultiModeFlags=MULTIMODEFLAG_TEAMS;
+    actor->userval=0;
+    static rdModel3 model;
+    strcpy(model.filename,"RED-4.3do");
+    actor->renderData.type=RD_THING_MODEL3;
+    actor->renderData.model3=&model;
+    CHECK(Bot_ProtectedActor(self,actor));
+    strcpy(model.filename,"yel-2.3do");
+    CHECK(!Bot_ProtectedActor(self,actor));
+    CHECK(Bot_EnemyActorBase(self,actor));
+    actor->userval=1;
+    CHECK(Bot_ProtectedActor(self,actor)); /* numeric side wins */
+    actor->renderData.type=0;
+    actor->flags=SITH_TF_DISABLED;
+    botProtected.count=-1;
+    peer->actorParams.pPlayer->teamNum=1;
+    CHECK(Bot_ProtectedCount(self)==1 && Bot_ProtectedVictim(self,peer));
+    CHECK(Bot_ProtectedNear(self,peer->position,.11f));
+    peer->actorParams.pPlayer->teamNum=2;
+    actor->userval=0;
+    Main_bMotsCompat=1;
+    sithNet_MultiModeFlags=0;
+#endif
+#ifndef BASELINE
+    /* Check an incomplete remote health update on the second life. */
+    peer->actorParams.health=0;
+    peer->actorParams.maxHealth=30;
+    CHECK(Bot_PeerHealth(peer)>0 && !Bot_KnownWound(peer,55));
+    bot.fairPerception=1;
+    Bot_ForgetPeerSight(1);
+    Bot_UpdateObjective(self);
+    CHECK(nav.objective==BOT_OBJECTIVE_NONE);
+    Bot_NoteEnemySeen(1,peer->position,1);
+    peer->position.x=9;
+    peer->sector=&sectors[1];
+    sectors[1].flags=SITH_SECTOR_UNDERWATER;
+    Bot_UpdateObjective(self);
+    CHECK(nav.objective==BOT_OBJECTIVE_INTERCEPT && nav.objectiveThing==1);
+    CHECK(nav.objectivePos.x==2 && nav.objectiveSector==&sectors[0]);
+    CHECK(Bot_InterceptStillValid(self));
+    ++peer->actorParams.pPlayer->playerNetId;
+    CHECK(!Bot_InterceptStillValid(self));
+    bot.goal=1;bot.routeCount=4;
+    Bot_CheckPursuit(self);
+    CHECK(nav.objective==BOT_OBJECTIVE_NONE && bot.goal==-1 && bot.routeCount==0);
+    CHECK(Bot_Peer(1) && !Bot_HasPeerSight(1,10));
+    peer->sector=&sectors[0];peer->position.x=2;
+    Bot_NoteEnemySeen(1,peer->position,1); ++peer->signature;
+    CHECK(Bot_Peer(1) && !Bot_HasPeerSight(1,10));
+    Bot_NoteEnemySeen(1,peer->position,1); ++peer->guid;
+    CHECK(Bot_Peer(1) && !Bot_HasPeerSight(1,10));
+    Bot_NoteEnemySeen(1,peer->position,1);
+    peer->flags=SITH_TF_DEAD;
+    CHECK(!Bot_PeerHealth(peer));
+    Bot_ObservePeers(self);
+    CHECK(!Bot_HasPeerSight(1,10));
+    peer->flags=0;
+    CHECK(Bot_Peer(1));
+    CHECK(!Bot_HasPeerSight(1,10));
+    Bot_NoteEnemySeen(1,peer->position,1);
+    bot.now+=10.0f;
+    CHECK(!Bot_HasPeerSight(1,10));
+    Bot_UpdateObjective(self);
+    CHECK(nav.objective==BOT_OBJECTIVE_NONE);
+    Bot_NoteEnemySeen(1,peer->position,1);
+    peer->actorParams.pPlayer->flags=0;
+    CHECK(!Bot_Peer(1) && !Bot_HasPeerSight(1,10));
+    /* Actor independent of our selected target. Walk behind a corner. */
+    actor->position=(rdVector3){3,0,0};
+    actor->flags=0;actor->actorParams.health=40;
+    CHECK(Bot_KnownWound(actor,55) && !Bot_KnownWound(actor,30));
+    bot.targetActorIdx=4;
+    Bot_RecordActorSight(actor);
+    Bot_ClearTarget();
+    CHECK(!Bot_HasTarget() && Bot_HasActorSight(actor,6));
+    actor->position.x=12;
+    actor->sector=&sectors[1];
+    bot.now+=2.5f;
+    Bot_UpdateObjective(self);
+    CHECK(nav.objective==BOT_OBJECTIVE_INTERCEPT && nav.objectiveThing==4);
+    CHECK(nav.objectivePos.x==3 && nav.objectiveSector==&sectors[0]);
+    CHECK(Bot_InterceptStillValid(self));
+    actor->flags=SITH_TF_DEAD;
+    CHECK(!Bot_InterceptStillValid(self) && !Bot_HasActorSight(actor,6));
+    Bot_CheckPursuit(self);
+    CHECK(!nav.objectiveValid && nav.objective==BOT_OBJECTIVE_NONE);
+    actor->flags=0;
+    ++actor->signature;
+    CHECK(!Bot_HasActorSight(actor,6));
+    --actor->signature; ++actor->guid;
+    CHECK(!Bot_HasActorSight(actor,6));
+    --actor->guid;
+    int pslot=-1;
+    SithThing *chosen=NULL;
+    bot.nNodes=3;
+    bot.nodes[1].sector=&sectors[0];bot.nodes[1].pos.x=3;
+    bot.nodes[2].sector=&sectors[1];bot.nodes[2].pos.x=12;
+    flex_t costs[]={0,10,1};
+    int pick=Bot_ElitePursuit(self,0,costs,&pslot,&chosen);
+    CHECK(pick==1 && chosen==actor && pslot==-1);
+    nav.pursuitActor=5;nav.pursuitActorGuid=actor->guid;nav.pursuitActorSignature=actor->signature;
+    Bot_CheckPursuit(self);
+    CHECK(nav.pursuitActor==5);
+    bot.now+=3.5f;
+    Bot_CheckPursuit(self);
+    CHECK(!nav.pursuitActor && !Bot_HasActorSight(actor,6));
+    CHECK(Bot_ElitePursuit(self,0,costs,&pslot,&chosen)<0);
+    CHECK(Bot_HasActorSight(actor,10));
+    bot.now+=4.0f;
+    Bot_UpdateObjective(self);
+    CHECK(!Bot_HasActorSight(actor,10) && nav.objective==BOT_OBJECTIVE_NONE);
+    CHECK(!Bot_HasActorSight(NULL,6) && !Bot_HasPeerSight(-1,6) && !Bot_HasPeerSight(JKPLAYER_NUM_INFOS,6));
+#endif
+#ifndef BASELINE
+    /* The service controller is opt-in by geometry, mode and rules. */
+    bot.fairPerception=0;
+    Main_bMotsCompat=0;
+    nav.ctf=1;
+    bot.forceEnabled=0;
+    c3Access.dry=0;
+    CHECK(!C3_Enabled());
+    c3Access.dry=1;
+    CHECK(C3_Enabled());
+    bot.forceEnabled=1;CHECK(!C3_Enabled());bot.forceEnabled=0;
+    Main_bMotsCompat=1;CHECK(!C3_Enabled());Main_bMotsCompat=0;
+    nav.ctf=0;CHECK(!C3_Enabled());nav.ctf=1;
+    mano.version=3;CHECK(!C3_Enabled());mano.version=0;
+    companion.policy.mode=CP_RESOURCE;CHECK(!C3_Enabled());companion.policy.mode=0;
+    CHECK(C3_Enabled());
+    /* Both bots approach the same deck. Board one at a time. */
+    peer->actorParams.pPlayer->teamNum=1;
+    peer->actorParams.pPlayer->flags=1;
+    peer->sector=self->sector=&sectors[0];
+    sectors[0].id=700;
+    sectors[1].id=790;
+    nav.flag[0]=2;nav.flag[1]=3;
+    things[2].flags=things[3].flags=0;
+    things[2].type=things[3].type=SITH_THING_ITEM;
+    peer->position=self->position=(rdVector3){-5.618f,-1.055f,-1.281f};
+#define YIELDS(t) C3_YieldLift(t,790,-5.614f,-.83f,-1.281f)
+    CHECK(YIELDS(peer) && !YIELDS(self));
+    things[3].attach_flags=SITH_ATTACH_THING;
+    things[3].attachedThing=peer;
+    CHECK(YIELDS(self) && !YIELDS(peer));
+    self->sector=&sectors[1];
+    CHECK(!YIELDS(self) && YIELDS(peer));
+    peer->sector=&sectors[1];
+    CHECK(YIELDS(self) && !YIELDS(peer));
+    peer->flags=SITH_TF_DEAD;
+    CHECK(!YIELDS(self));
+    peer->flags=0;
+    peer->position.z=2.38f;
+    CHECK(!YIELDS(self));
+    peer->position.z=-1.28f;
+    peer->actorParams.pPlayer->teamNum=2;
+    CHECK(!YIELDS(self));
+#undef YIELDS
+#endif
+#ifndef BASELINE
+    /* A route recovered on the wrong side of a colored door may have no key. */
+    CHECK(!C3_TeamTraffic(self));
+    CHECK(!C3_DirectReturn(self,2));
+    self->sector=&sectors[0]; self->sector->id=605;
+    C3_Locate(self,2);
+    CHECK(c3.stage==C3_GOLD_EXIT && c3.step==2);
+    C3_Start(C3_TO_RED,0);
+    CHECK(C3_Next(self,1)==C3_RED_FREIGHT);
+    grant(83);grant(84);
+    CHECK(C3_DirectReturn(self,1) && C3_DirectReturn(self,2));
+    CHECK(C3_Next(self,1)==C3_DOWN_RED);
+    C3_Locate(self,2);
+    CHECK(c3.stage==C3_DOWN_GOLD && c3.step==3);
+    peer->actorParams.pPlayer->teamNum=self->actorParams.pPlayer->teamNum;
+    CHECK(C3_TeamTraffic(self) && !C3_DirectReturn(self,1) && !C3_DirectReturn(self,2));
+    C3_Locate(self,2);
+    CHECK(c3.stage==C3_GOLD_EXIT && c3.step==2);
+    C3_Start(C3_TO_RED,0);
+    CHECK(C3_Next(self,1)==C3_RED_FREIGHT);
+    peer->actorParams.pPlayer->flags=0;
+    CHECK(!C3_TeamTraffic(self));
+    /* Replay the last ring waypoint on both bases. Defenders can
+       finish their route. An actual carrier still needs to cross. */
+    world.numSectors=794;
+    bot.graphDone=1;
+    nav.ctf=1;
+    for (int side=1;side<=2;side++) {
+        int leg=side==1 ? C3_RED_RING : C3_GOLD_RING;
+        int hop=side==1 ? C3_RED_HOP : C3_GOLD_HOP;
+        int clear=side==1 ? C3_RED_CLEAR : C3_GOLD_CLEAR;
+        int idx=side==1 ? 455 : 439;
+        self->actorParams.pPlayer->teamNum=side;
+        self->sector=&sectors[idx];self->sector->id=idx;
+        self->position=side==1 ? (rdVector3){-4.840f,-2.771f,-1.281f} :
+                                (rdVector3){1.756f,-.052f,-1.206f};
+        c3.team=side;c3.life=red.life;
+        things[2].attach_flags=things[3].attach_flags=0;
+        things[2].attachedThing=things[3].attachedThing=NULL;
+        nav.objective=BOT_OBJECTIVE_DEFEND;
+        C3_Start(leg,4);
+        C3_Route(self,0);
+        fprintf(stderr,"Defender %d at post: %d\n",side,c3.stage==C3_NONE);
+        CHECK(c3.stage==C3_NONE);
+        C3_Start(clear,0);
+        C3_Route(self,0);
+        CHECK(c3.stage==C3_NONE);
+        nav.objective=BOT_OBJECTIVE_ESCORT;
+        C3_Start(C3_HOLD,0);
+        C3_Route(self,0);
+        CHECK(c3.stage==C3_NONE);
+        SithThing *carried=&things[side==1 ? 3 : 2];
+        carried->attach_flags=SITH_ATTACH_THING;
+        carried->attachedThing=self;
+        CHECK(Bot_ObjectiveCarrier(self));
+        nav.objective=BOT_OBJECTIVE_RETURN;
+        C3_Start(leg,4);
+        C3_Route(self,0);
+        CHECK(c3.stage==hop);
+        nav.objective=BOT_OBJECTIVE_DEFEND; /* Stale objective, carrier wins. */
+        C3_Start(leg,4);
+        C3_Route(self,0);
+        CHECK(c3.stage==hop);
+    }
+    /* A carrier standing on the gold elevator skipped the last dry
+       approach mark. It should leave immediately at the upper landing. */
+    self->actorParams.pPlayer->teamNum=c3.team=1;
+    self->sector=&sectors[793];self->sector->id=793;
+    self->position=(rdVector3){2.185f,.646f,2.069f};
+    things[2].attach_flags=0;
+    things[3].attach_flags=SITH_ATTACH_THING;
+    things[3].attachedThing=self;
+    nav.objective=BOT_OBJECTIVE_RETURN;
+    C3_Start(C3_GOLD_CLEAR,2);
+    C3_Route(self,0);
+    CHECK(c3.stage==C3_GOLD_EXIT);
+    for(int side=1;side<=2;side++){
+        for(int s=0;s<794;s++){
+            self->sector->id=s;C3_Start(C3_NONE,0);C3_Locate(self,side);
+            if(c3.stage && (c3.step<0 || c3.step>=c3Legs[c3.stage].count)){
+                fprintf(stderr,"invalid route start %d %d\n",s,side);_Exit(72);
+            }
+        }
+    }
+    fprintf(stderr,"checked 1588 route entries\n");
+#endif
+    fprintf(stderr,"PASS %d tests\n",tests);_Exit(0);
+}

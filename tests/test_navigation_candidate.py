@@ -1,6 +1,8 @@
 """Protect the shipped engine pins and reproduce candidate staging when source is available."""
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -11,6 +13,33 @@ from scripts.bot_development import stage_navigation_candidate as candidate
 class NavigationCandidateTest(unittest.TestCase):
     def setUp(self):
         self.receipt = json.loads((candidate.ROOT / "qa/navigation-candidate-source.json").read_text())
+
+    @unittest.skipUnless(shutil.which("git") and shutil.which("patch"), "requires git and GNU patch")
+    def test_web_navigation_stages_from_shipped_overlays(self):
+        """Recreate just these three files from the release, without a game checkout."""
+        manifest, hashes = candidate.packaged("web_bots")
+        patches = json.loads(manifest.read_bytes())["patches"]
+        with tempfile.TemporaryDirectory(prefix="arena-web-nav-") as tmp:
+            source = Path(tmp) / "source"
+            source.mkdir()
+            for name in patches:
+                subprocess.run(["git", "apply", "--no-index", "--whitespace=nowarn",
+                                *["--include=" + path for path in candidate.BASE_FILES],
+                                str(candidate.ROOT / name)], cwd=source, timeout=20, check=True)
+            for path, expected in hashes.items():
+                self.assertEqual(candidate.sha(source / path), expected)
+            for stage, options in (("candidate", {}), ("landing", {"jhs_landing": True}),
+                                   ("landing-step", {"jhs_landing_step": True})):
+                with self.subTest(stage=stage):
+                    out = Path(tmp) / stage
+                    row = candidate.stage("web_bots", source, out, **options)
+                    receipt = candidate.ROOT / "qa" / f"navigation-{stage}-source.json"
+                    self.assertEqual(row, json.loads(receipt.read_bytes())["web_bots"])
+                    code = (out / "src/AI/jkBot.c").read_text()
+                    self.assertIn("Bot_ShallowBed(surface,hit->distance-waterEntry,*outSector)", code)
+                    self.assertIn("if (required && surface!=required) break;", code)
+                    self.assertIn("Bot_StandingFloor(", code)
+                    self.assertIn("SITH_TF_STANDABLE", code)
 
     def test_packaged_and_candidate_inputs_match_receipts(self):
         for target, row in self.receipt.items():

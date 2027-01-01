@@ -43,9 +43,9 @@
   },
   "web_bots": {
     "target": "web_bots",
-    "packaged_manifest_sha256": "0b0065880d4055afade23f6debb60e21a89696043fec17b50a0193898d9fbb34",
+    "packaged_manifest_sha256": "fc6b5d5999b0fed9687dc959a44ca770dfc7a7a91088ccf218d3c8d143a81ef4",
     "input_files": {
-      "src/AI/jkBot.c": "5dda91a988cfea338200d26a8d4a9eb4fa651d2e2db65b55dea9f9698f89e77b",
+      "src/AI/jkBot.c": "e530cc9ab5521c884748c299686c76f371949ab463e6aabd40a9806d7668a6ce",
       "src/AI/jkBotNavigate.inc": "7b0d42bc7e5bdd0b9d5351f47e83daacda6f3db782cdd27697c9f94d27ad94dd",
       "src/AI/jkBotNavigation.inc": "9af259356ee7859fa11a25e155bee08747954d1df62c4287c5cfecad9b1542d4"
     },
@@ -68,16 +68,16 @@
       {
         "operation": "apply",
         "path": "web_bots/candidate/supported-ramp.patch",
-        "sha256": "d82bbf3b498c7ea697aec90682dc87dba380e6a149becb2c03889abd378bb7f9"
+        "sha256": "913ccccd6a7aa0cd27b458a38dcd33fe42f27734ac2fd2ae70bb02d3af5f86fb"
       },
       {
         "operation": "apply",
         "path": "web_bots/candidate/competitive-route-hints.patch",
-        "sha256": "658d0664c6ba1d879b33a2aeb46275bd7c8d91c50c131d8ecfd950bc767d24b7"
+        "sha256": "53dfb38b1465963ed739dc6b898e25a3736d5f83aa984d7ca6be9e1cc31ae505"
       }
     ],
     "output_files": {
-      "src/AI/jkBot.c": "b9fa10e2fc13365d3c509a2ce6367467e3ff7595f212f23d3342ef84ca27e640",
+      "src/AI/jkBot.c": "39ef0485d416b9c9eb8bad38085c30767ce9f550eb2a4ce8f18b2d4a2b17b97a",
       "src/AI/jkBotNavigate.inc": "4d03227a0e39053decf7b579e9e16feb0d13a603f53b99447e4ae24101f3987e",
       "src/AI/jkBotNavigation.inc": "e6926c5658e4b7820e8cac649bfa0641e8e23fb1759de4dbb061bc4049378c5c",
       "src/AI/jkBotRouteHints.inc": "8b3aebe1af208a76c40280e3faa2b62b542b6f462fd94501edb45d351a5e7086"
