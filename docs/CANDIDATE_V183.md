@@ -1,6 +1,6 @@
 # Native JKZone candidate v183
 
-Version `0.8.3-dev.183.1` is a local development build. Public 0.8.2 contains
+Version `0.8.3-dev.183.2` is a local development build. Public 0.8.2 contains
 [v182](CANDIDATE_V182.md). The [v183 receipt](../native/jkzone-openjedaii-v183-build.json)
 pins the engine, full patch, client, controller and synchronization objects,
 relink kit, and [test inputs](../qa/arena-v183/). The [build guide](../native/README.md#native-headless-jkzone-build-openjedaii)
@@ -30,6 +30,10 @@ filename fails the geometry check. Other maps keep the general navigator.
   If it stepped on an overlook plate while the lift was moving, it can
   hop to call the lift again once it parks below. This requires solid
   footing and allows two attempts per approach.
+  In revision 183.2 a joining player can also hop once to re-trigger a
+  stationary base lift. This needs a centered, grounded rider on the right
+  car after at least 0.92 seconds. It replaces the first of three reboarding
+  attempts. The host keeps its previous behavior.
   After a fall into the flooded route it can use normal swimming controls.
   A missed waypoint times out and gives the general navigator a chance
   to recover. A timeout is not itself a capture or proof of a stuck bot.

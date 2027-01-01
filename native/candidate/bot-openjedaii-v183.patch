@@ -10007,10 +10007,10 @@ index 00000000..0144a7fe
 +
 diff --git a/src/AI/jkBotC3.inc b/src/AI/jkBotC3.inc
 new file mode 100644
-index 00000000..31b4e281
+index 00000000..9823a6bd
 --- /dev/null
 +++ b/src/AI/jkBotC3.inc
-@@ -0,0 +1,832 @@
+@@ -0,0 +1,859 @@
 +/* Copyright (c) 2027 Coda Lilitari. SPDX-License-Identifier: MIT
 +   Stock C3, no Force. The straight-line approach under each flag ends in
 +   a flooded shaft. These corridors and moving decks connect the dry sides
@@ -10472,6 +10472,25 @@ index 00000000..31b4e281
 +        fabsf(car->position.z-(red ? -1.431f : -1.356f))<.047f;
 +}
 +
++/* A joining player's floor contact may reach the host before its
++   position clears the deck lip. If the car turns back, try one landing
++   over the center instead of walking through the same edge again. */
++static int C3_DeckTap(const SithThing *self,int leg,int step,flex_t age)
++{
++    if (!sithNet_isMulti || sithNet_isServer || age<.92f ||
++        !(self->attach_flags&SITH_ATTACH_THINGFACE) || !self->sector ||
++        c3.reboard || bot.now<c3.stepOffUntil) return 0;
++    int red=leg==C3_RED_LIFT && step==1 && self->sector->id==790;
++    if (!red && !(leg==C3_GOLD_LIFT && step==2 && self->sector->id==793)) return 0;
++    const SithThing *car=Bot_NavThing(red ? 29 : 30);
++    if (!car || self->attachedThing!=car || car->curframe!=0 || car->trackParams.flags ||
++        fabsf(car->position.z-(red ? -1.4313f : -1.3563f))>.025f) return 0;
++    return fabsf(self->position.x-car->position.x)<.045f &&
++           fabsf(self->position.y-car->position.y)<.045f &&
++           fabsf(self->position.z-car->position.z-.150f)<.03f &&
++           Bot_Horizontal(self->physicsParams.vel)<.14f;
++}
++
 +static int C3_Wait(SithThing *self, C3Mark *mark)
 +{
 +    int leg=c3.stage, i=c3.step;
@@ -10743,6 +10762,14 @@ index 00000000..31b4e281
 +            }
 +            continue;
 +        }
++        if (!waiting && C3_DeckTap(self,leg,c3.step,age)) {
++            ++c3.reboard;
++            C3_Trace(self,"tap");
++            c3.since=bot.now;
++            C3_Steer(self,mark.x,mark.y,C3_TAKEOFF|C3_BRAKE,engaged,0);
++            return;
++        }
++
 +        if (waiting && c3.reboard<2 && C3_RecallOverlook(self,leg,c3.step,age)) {
 +            ++c3.reboard;
 +            C3_Trace(self,"recall");

@@ -6,16 +6,16 @@
   "game_assets_included": false,
   "qa": "qa/arena-v183/verify.py",
   "patch": "native/candidate/bot-openjedaii-v183.patch",
-  "patched_tree": "7e04c8e12519b94c527b61d9fe1b120077d9535d",
+  "patched_tree": "5d03db261507a2f2bd6996f152f4b2b66a79bd3f",
   "build_script": "native/build_jkzone.py",
   "source_origin": "Check out base_commit and apply the patch. patched_tree is the resulting git tree.",
   "build": "Rebuilt using native/build_jkzone.py with Ubuntu 24.04 (Noble) target libraries. The packaged executable also matches an independent relink of the v182 kit after recompiling only jkBot.c and sithMulti.c.",
   "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
   "linker": "GNU ld (GNU Binutils for Ubuntu) 2.46",
-  "client_sha256": "4bbbff11fa1c42252d57c844450434b9260837a3218018c1819d88d9cbe92cde",
+  "client_sha256": "3dea9106233681c40128df772ffe920103ab8edca44d7203d25aa55669adf847",
   "kit_members": 354,
   "controller_object": "CMakeFiles/sith_engine.dir/src/AI/jkBot.c.o",
-  "controller_object_sha256": "e0db94b8edb265d39837596b9b39ab6db31d0c20498b43d1e012ae630347c7f6",
+  "controller_object_sha256": "94da7e58e265b8d5615e59cb881639652163b0857799421d9e3b7d0be788a793",
   "baseline_receipt": "native/jkzone-openjedaii-v182-build.json",
   "baseline_client_sha256": "57e5dcb0a5ccf2a1d8b4a39a31380ef875f83a3ed7f761868841c2c1acddf86d",
   "changed_controller_sources": [
@@ -38,7 +38,7 @@
     "jkBotBehavior.inc": "0fc7445b566ac8bf2119ae12e1bd3c8097d434429a3d30697703f872f7a87041",
     "jkBotBrain.inc": "46fa1ba396f5f7952cf44faa2d697afbeb24cfe7102a84886b572ef042414ea9",
     "jkBotBrainModel.h": "bcdde813d1c7c4dafce0ead106b269d30fe767cc3ea5cdd3ccc56772769281ec",
-    "jkBotC3.inc": "e25e607a919922566e23807d3ac3738b0735b7f5fbe9cb9a069494a5be572040",
+    "jkBotC3.inc": "fe5ceb224e452cb12350e6e9c9b81eaab8d0b0f73b86449b214d9c4071eeec34",
     "jkBotC3Door.h": "7ea2203107941d713883da63c047e85b7dc32ebb273e48cb4eaa702f8c56ffd6",
     "jkBotCombat.inc": "89e09a9d02310d8f31f65d3fda04cc4c0d19943ad81867d39580c3286348fc15",
     "jkBotCompanion.inc": "786289a538c311daec06844771ee2b9bc43e776badc03185de13fa10d1516c79",
@@ -66,6 +66,7 @@
     "jkBotWaterExit.inc": "a49b9f685e10cb71228d722638140b1a54d32fe04c1220d76d0e5ef075478941"
   },
   "notes": [
+    "Only a joining player stalled on the correct bottom car can request a single centered hop. A hop uses the first ordinary reboarding attempt.",
     "MotS weapon selection ignores apparent wounds on remote players after respawn. Close contact and immobility remain independent reasons to draw.",
     "Stock JK1CTF C3 no-Force service routes use normal controls and checked map resources.",
     "Multiplayer pursuit rechecks respawn state and remembers recent observations. Friendly RBots share weapon and splash protection.",
@@ -75,7 +76,7 @@
   "files": {
     "bin/bots-linux-x86_64/jk-bot-jkzone": {
       "bytes": 10420960,
-      "sha256": "4bbbff11fa1c42252d57c844450434b9260837a3218018c1819d88d9cbe92cde"
+      "sha256": "3dea9106233681c40128df772ffe920103ab8edca44d7203d25aa55669adf847"
     },
     "bin/bots-linux-x86_64/libGameNetworkingSockets.so": {
       "bytes": 3687248,
@@ -86,32 +87,32 @@
       "sha256": "2efb3ee2d1b391eb5edef59cdf41a34127c1cb8ed57c92a8d806456e8d09b6d4"
     },
     "docs/CANDIDATE_V183.md": {
-      "bytes": 5402,
-      "sha256": "6a3d4d3b514104fc8170adbc5923b0c1656378062ed7ab6db03f251019f29867"
+      "bytes": 5675,
+      "sha256": "5fb880e836d681363dc8936a92f94d0cbc18b02aea32a3ab13bb6b358b05f196"
     },
     "native/build_jkzone.py": {
       "bytes": 10198,
-      "sha256": "362f956aafb7a93d4090ef6673b73d2e50e1f8193a8b1a68ca343081e2af3aa9"
+      "sha256": "3287bc98bcc75128917236c8306bbd97498bd74340fc2dbe00e32edc5dcb7c7a"
     },
     "native/candidate/bot-openjedaii-v183.patch": {
-      "bytes": 2340567,
-      "sha256": "3df97da4f33510b955444cee213e81b277605318d0a2438e765abf301f9a240b"
+      "bytes": 2341934,
+      "sha256": "9907b9b48dfbce661e4310ee3e98140d99d430ce4c62a31bddf563d14aa9dcd5"
     },
     "native/jkzone-openjedaii-v182-build.json": {
       "bytes": 6154,
       "sha256": "076872804a517af5b992118717465c17517b0b95da79219cad018685f4348ef3"
     },
     "native/jkzone-relink-linux-x86_64.tar.gz": {
-      "bytes": 7799046,
-      "sha256": "b439d436e925275ce9e5e0e531b64084cd53d1a728714636ed56532884c42ede"
+      "bytes": 7799321,
+      "sha256": "9a2803308de59a26da4df9d609f4e3366e6168c1a6cfe86a19b8548d034eb93c"
     },
     "qa/arena-v183/check_controller.py": {
       "bytes": 3142,
       "sha256": "f83d97dd65babd2a02a8dfc146c4aad59ca7c3ca611d63c3394fc4cd34d105ca"
     },
     "qa/arena-v183/controller.c": {
-      "bytes": 19348,
-      "sha256": "3f962d87679078674ba8f4832f40b4a98fe46331e5d64619d28fe3560c9ca99f"
+      "bytes": 21902,
+      "sha256": "77abb4b7a78f4fb49f4ac00402b207159d82eb0a99aabd5e610d3214bfbad613"
     },
     "qa/arena-v183/verify.py": {
       "bytes": 6181,
@@ -119,8 +120,8 @@
     }
   },
   "join_source_sha256": "225462b25286f5d69fcd4efecd19c74d6f83c5838a43b84a9c97d44db0eae158",
-  "kit_sha256": "b439d436e925275ce9e5e0e531b64084cd53d1a728714636ed56532884c42ede",
-  "patch_sha256": "3df97da4f33510b955444cee213e81b277605318d0a2438e765abf301f9a240b",
+  "kit_sha256": "9a2803308de59a26da4df9d609f4e3366e6168c1a6cfe86a19b8548d034eb93c",
+  "patch_sha256": "9907b9b48dfbce661e4310ee3e98140d99d430ce4c62a31bddf563d14aa9dcd5",
   "join_object": "CMakeFiles/sith_engine.dir/src/Dss/sithMulti.c.o",
   "join_object_sha256": "e254d066dcf263e5514ed54c566c482ea0f6e10d078789ff92f14217f9629fd5"
 }

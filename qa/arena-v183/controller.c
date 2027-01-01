@@ -362,6 +362,46 @@ __attribute__((constructor)) static void run_tests(void)
     world.numThingsLoaded=35;
     world.numThings=34;
     world.numSectors=794;
+    /* A centered guest can make one landing attempt. A host, bystander,
+       moving platform, off-center rider or wrong car never requests a hop. */
+    {
+        int server=sithNet_isServer;
+        rdVector3 savedPos=self->position, savedVel=self->physicsParams.vel;
+        SithThing *savedCar=self->attachedThing;
+        for (int side=1;side<=2;side++) {
+            int carIdx=side==1?29:30,sec=side==1?790:793;
+            SithThing *car=&things[carIdx];
+            int lift=side==1?C3_RED_LIFT:C3_GOLD_LIFT;
+            car->idx=carIdx;car->type=SITH_THING_COG;car->curframe=0;
+            car->position=side==1?(rdVector3){-5.614f,-.831f,-1.431f}:(rdVector3){2.15f,.65f,-1.356f};
+            self->sector=&sectors[sec];self->sector->id=sec;
+            self->position=car->position;self->position.z+=.15f;
+            self->physicsParams.vel=(rdVector3){0};
+            self->attachedThing=car;self->attach_flags=SITH_ATTACH_THINGFACE;
+            c3.reboard=0;c3.stepOffUntil=0;
+            sithNet_isServer=0;
+            CHECK(C3_DeckTap(self,lift,side,1.01f));
+            CHECK(!C3_DeckTap(self,lift,side,.9f));
+            CHECK(!C3_DeckTap(self,lift,side-1,1.1f));
+            CHECK(!C3_DeckTap(self,C3_GOLD_LOOK,side,1.1f));
+            sithNet_isServer=1;CHECK(!C3_DeckTap(self,lift,side,1.1f));sithNet_isServer=0;
+            sithNet_isMulti=0;CHECK(!C3_DeckTap(self,lift,side,1.1f));sithNet_isMulti=1;
+            self->attach_flags=SITH_ATTACH_SURFACE;CHECK(!C3_DeckTap(self,lift,side,1.1f));
+            self->attach_flags=SITH_ATTACH_THINGFACE;
+            self->attachedThing=&things[4];CHECK(!C3_DeckTap(self,lift,side,1.1f));self->attachedThing=car;
+            car->trackParams.flags=5;CHECK(!C3_DeckTap(self,lift,side,1.1f));car->trackParams.flags=0;
+            car->curframe=1;CHECK(!C3_DeckTap(self,lift,side,1.1f));car->curframe=0;
+            self->position.x+=.08f;CHECK(!C3_DeckTap(self,lift,side,1.1f));self->position.x=car->position.x;
+            self->position.y+=.08f;CHECK(!C3_DeckTap(self,lift,side,1.1f));self->position.y=car->position.y;
+            self->physicsParams.vel.y=.3f;CHECK(!C3_DeckTap(self,lift,side,1.1f));self->physicsParams.vel.y=0;
+            CHECK(C3_DeckTap(self,lift,side,1.1f));
+            c3.reboard=1;CHECK(!C3_DeckTap(self,lift,side,1.1f));c3.reboard=0;
+            memset(car,0,sizeof(*car));
+        }
+        sithNet_isServer=server;
+        self->position=savedPos;self->physicsParams.vel=savedVel;self->attachedThing=savedCar;
+        memcpy(&c3,savedRoute,sizeof c3);
+    }
     for (int side=1; side<=2; ++side) {
         int leg=side==1 ? C3_RED_LOOK : C3_GOLD_LOOK;
         int plate=side==1 ? 529 : 517;
